@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from intiligence_mcp.research.facade import ResearchFacade
+from intiligence_mcp.storage.intelligence import IntelligenceStore
 
 SOLANA_TOPICS: tuple[dict[str, str], ...] = (
     {
@@ -88,6 +89,7 @@ class SolanaIntelligenceService:
     def __init__(self, research: ResearchFacade, database_path: str | Path) -> None:
         self.research = research
         self.database_path = str(database_path)
+        self.intelligence_store = IntelligenceStore(database_path)
         Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
@@ -184,6 +186,14 @@ class SolanaIntelligenceService:
                         "acquisition_status": evidence.get("acquisition_status", "unknown"),
                     }
                     findings_by_id.setdefault(evidence_id, item)
+                    if item["url"].startswith(("http://", "https://")):
+                        self.intelligence_store.propose_source(
+                            item["url"],
+                            item["title"],
+                            "daily-solana-agent",
+                            f"Discovered during topic scan: {topic['label']}",
+                            0.5,
+                        )
                     topic_links.add((evidence_id, topic["key"]))
                     topic_findings.append(item)
                 topic_results.append(

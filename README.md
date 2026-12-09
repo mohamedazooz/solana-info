@@ -100,3 +100,7 @@ The current daily sweep is a collection and indexing workflow. It does **not** y
 ## License and third-party notices
 
 No repository-wide license has been selected. Until a license is added, all rights are reserved. Existing third-party components retain their own licenses and notices; see [third_party/NOTICE.md](third_party/NOTICE.md) and the accompanying license/provenance files.
+
+## Intelligence services
+
+- [Intelligence services and agent integration](docs/INTELLIGENCE_OPERATIONS.md)
