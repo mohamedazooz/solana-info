@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import importlib
 import json
+import re
 import secrets
 import time
 from typing import Any
@@ -96,28 +97,38 @@ class RobotsPolicy:
         parsed = urlsplit(unquote(url))
         target = quote(urlunsplit(("", "", parsed.path, parsed.query, parsed.fragment)) or "/")
         user_agent = settings.user_agent.split("/", maxsplit=1)[0].lower()
-        matching_entries = [
-            entry
-            for entry in parser.entries
-            if any(agent == "*" or agent.lower() in user_agent for agent in entry.useragents)
-        ]
+        specific_entries = []
+        wildcard_entries = []
+        for entry in parser.entries:
+            agents = [agent.lower() for agent in entry.useragents]
+            if any(agent != "*" and agent in user_agent for agent in agents):
+                specific_entries.append(entry)
+            elif "*" in agents:
+                wildcard_entries.append(entry)
+        matching_entries = specific_entries or wildcard_entries
         if not matching_entries and parser.default_entry is not None:
             matching_entries = [parser.default_entry]
         if not matching_entries:
             return True
 
-        matching_rules = [
-            rule
-            for entry in matching_entries
-            for rule in entry.rulelines
-            if rule.path == "*" or target.startswith(rule.path)
-        ]
+        matching_rules: list[tuple[int, Any]] = []
+        for entry in matching_entries:
+            for rule in entry.rulelines:
+                rule_path = rule.path.replace("%2A", "*").replace("%2a", "*").replace("%24", "$")
+                end_anchor = rule_path.endswith("$") or getattr(rule, "fullmatch", False)
+                path_pattern = rule_path.removesuffix("$")
+                pattern = "^" + re.escape(path_pattern).replace(r"\*", ".*")
+                if end_anchor:
+                    pattern += "$"
+                if re.match(pattern, target):
+                    specificity = len(path_pattern.replace("*", "").encode("utf-8"))
+                    matching_rules.append((specificity, rule))
         if not matching_rules:
             return True
 
         # RFC 9309: the most specific matching path wins; Allow wins an equal-length tie.
-        specificity = max(len(rule.path) for rule in matching_rules)
-        most_specific = [rule for rule in matching_rules if len(rule.path) == specificity]
+        specificity = max(length for length, _rule in matching_rules)
+        most_specific = [rule for length, rule in matching_rules if length == specificity]
         return any(rule.allowance for rule in most_specific)
 
     async def _fetch_policy(self, robots_url: str) -> tuple[int, str]:
