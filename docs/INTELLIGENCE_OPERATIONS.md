@@ -4,7 +4,7 @@
 
 - **Knowledge graph:** typed entities (projects, protocols, wallets, tokens, people, organizations, validators) and typed relationships. Relations can cite an existing evidence ID and carry a confidence value and rationale. The first iteration exposes graph curation/search tools; automated entity resolution and relationship extraction are follow-on work.
 - **Evidence-grounded reports:** reports accept 1-20 existing evidence IDs, persist their provenance, and never silently fetch unrelated material. With no model configuration the system writes an explicit evidence inventory. An optional OpenAI-compatible Chat Completions endpoint enables generated analysis; the prompt treats source text as untrusted and requires inline evidence IDs.
-- **Source review queue:** the daily Solana sweep now proposes discovered URLs to a deduplicated review queue. Approval/rejection/needs-review decisions require an operator identity and rationale and are recorded as events. Only an approved candidate is added through the review tool to the scheduled-refresh registry. Existing discovery/fetch behavior remains subject to URL, DNS, robots, and acquisition policies.
+- **Source review queue:** the daily Solana sweep now proposes discovered URLs to a deduplicated review queue. Approval/rejection/needs-review decisions require an operator identity and rationale and are recorded as events. Approval idempotently ensures the candidate is registered for scheduled refresh. Important boundary: the current research fa?ade can register and acquire a URL during its initial discovery before the daily sweep records that URL in the review queue. The queue is therefore an auditable governance workflow, not yet a hard pre-fetch gate. Existing discovery/fetch behavior remains subject to URL, DNS, robots, and acquisition policies.
 - **MCP interface:** the capabilities are exposed as MCP tools, so an MCP-capable agent can use them without a bespoke integration.
 
 ## New MCP tools
@@ -76,7 +76,7 @@ The worker entry point remains `solana-info-worker`. Run it only after configuri
 
 ## Current boundaries
 
-- No browser dashboard UI is included; the source-review and graph/report functions are exposed as MCP tools for an agent or future dashboard backend.
+- No browser dashboard UI or automatic source-quality scoring is included; the source-review and graph/report functions are exposed as MCP tools for an agent or future dashboard backend. A future hard pre-fetch approval gate must be implemented in ResearchFacade before describing candidate approval as a crawl gate.
 - Graph nodes/edges are currently curated through MCP calls. Automatic entity extraction, wallet attribution, alias resolution, and confidence calibration need a separately validated enrichment pipeline.
 - LLM reports are optional and require operator-supplied endpoint/model credentials. They are evidence-grounded drafts, not independent verification or financial advice.
 - Production deployment, live daily collection, alert delivery, and operational SLOs still require environment-specific setup and an explicit rollout.
