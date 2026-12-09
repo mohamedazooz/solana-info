@@ -1,0 +1,51 @@
+version: 1
+description: "Solana ecosystem research taxonomy. Domain definitions are planning metadata, not proof of coverage."
+domains:
+  - id: protocol
+    label: "Protocol, runtime and governance"
+    topics: [releases, runtime, validator_clients, simd, governance, performance]
+    source_families: [official_docs, github, governance, status, research]
+  - id: defi
+    label: "DeFi and liquidity"
+    topics: [dex, amm, lending, borrowing, perps, stablecoins, staking, liquid_staking, yield, risk]
+    source_families: [protocol_docs, github, dashboards, onchain_data, governance]
+  - id: trading
+    label: "Trading and market structure"
+    topics: [market_data, liquidity, slippage, routing, token_launches, execution]
+    source_families: [market_data, dex_docs, explorers, analytics, research]
+  - id: mev
+    label: "MEV and arbitrage research"
+    topics: [searchers, bundles, priority_fees, order_flow, arbitrage, transaction_ordering]
+    source_families: [client_docs, github, research, onchain_data]
+  - id: tokens
+    label: "Tokens and on-chain analytics"
+    topics: [spl_tokens, token_extensions, wallets, holders, programs, transactions, flows]
+    source_families: [docs, explorers, rpc, indexers, analytics]
+  - id: nft_gaming
+    label: "NFTs, gaming and consumer apps"
+    topics: [nfts, compressed_nfts, marketplaces, gaming, creator_economy, consumer_apps]
+    source_families: [project_docs, github, marketplaces, explorers, community]
+  - id: rewards
+    label: "Airdrops, points and rewards"
+    topics: [airdrops, points, incentives, eligibility, snapshots, grants]
+    source_families: [official_announcements, project_docs, governance, onchain_data]
+  - id: developers
+    label: "Developer tools and application engineering"
+    topics: [rust, anchor, sdk, apis, rpc, testing, deployment, indexing, observability]
+    source_families: [official_docs, github, package_docs, examples, issue_trackers]
+  - id: infrastructure
+    label: "Validators and infrastructure"
+    topics: [validators, rpc_providers, clients, hosting, snapshots, performance, monitoring]
+    source_families: [client_docs, provider_docs, status, telemetry, github]
+  - id: security
+    label: "Security and incidents"
+    topics: [audits, vulnerabilities, exploits, incident_response, postmortems, bug_bounties]
+    source_families: [security_advisories, audit_reports, github, postmortems, research]
+  - id: ecosystem
+    label: "Projects, funding and ecosystem"
+    topics: [projects, teams, grants, accelerators, integrations, partnerships, events]
+    source_families: [official_sites, foundation, governance, github, community]
+  - id: research
+    label: "Research, metrics and education"
+    topics: [papers, datasets, dashboards, metrics, tutorials, benchmarks, trend_analysis]
+    source_families: [research, datasets, analytics, docs, community]

@@ -1,0 +1,200 @@
+services:
+  egress-proxy:
+    build:
+      context: ./deploy/egress-proxy
+    restart: unless-stopped
+    read_only: true
+    user: "13:13"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /run/squid:uid=13,gid=13,mode=0755
+      - /var/log/squid:uid=13,gid=13,mode=0755
+      - /var/cache/squid:uid=13,gid=13,mode=0755
+      - /tmp:uid=13,gid=13,mode=1777
+    networks:
+      internal_net:
+        ipv4_address: 172.30.0.2
+      egress_net: {}
+    healthcheck:
+      test: ["CMD-SHELL", "squidclient -h 127.0.0.1 -p 3128 mgr:info >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  searxng:
+    image: searxng/searxng:2026.11.21-c6ee3e9fd
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 96
+    mem_limit: 768m
+    cpus: 1.0
+    tmpfs:
+      - /tmp:mode=1777
+      - /var/cache/searxng:mode=0750
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?Set SEARXNG_SECRET in the local .env file}
+      SEARXNG_BASE_URL: http://searxng:8080/
+    volumes:
+      - ./deploy/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+    networks:
+      - internal_net
+
+  tor-gateway:
+    profiles: ["onion"]
+    build:
+      context: ./deploy/tor-gateway
+    restart: unless-stopped
+    read_only: true
+    user: "10001:10001"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: 0.5
+    tmpfs:
+      - /var/lib/tor:uid=10001,gid=10001,mode=0700
+      - /tmp:uid=10001,gid=10001,mode=1777
+    networks:
+      - internal_net
+      - egress_net
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    read_only: true
+    user: "999:999"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--save", "60", "1", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis_data:/data
+    tmpfs:
+      - /tmp:uid=999,gid=999,mode=1777
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    networks:
+      - redis_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  intiligence-mcp:
+    build:
+      context: .
+    restart: "no"
+    init: true
+    stdin_open: true
+    tty: false
+    read_only: true
+    user: "10001:10001"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: 1.5
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=1777
+    environment:
+      INTILIGENCE_EGRESS_PROXY_URL: http://egress-proxy:3128
+      INTILIGENCE_REQUIRE_EGRESS_PROXY: "true"
+      INTILIGENCE_ALLOW_PRIVATE_NETWORKS: "false"
+      INTILIGENCE_SOURCE_REGISTRY_PATH: /app/.data/sources.sqlite3
+      INTILIGENCE_REDIS_URL: redis://redis:6379/0
+      INTILIGENCE_REQUIRE_SHARED_RATE_LIMIT: "true"
+      INTILIGENCE_REQUIRE_SHARED_ROBOTS_CACHE: "true"
+      INTILIGENCE_SEARXNG_URL: http://searxng:8080
+      INTILIGENCE_TOR_SOCKS_URL: socks5://tor-gateway:9050
+      INTILIGENCE_ENABLE_ONION_OSINT: "false"
+    volumes:
+      - intiligence_data:/app/.data
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      searxng:
+        condition: service_started
+    networks:
+      - internal_net
+      - redis_net
+
+  solana-intelligence-worker:
+    build:
+      context: .
+    entrypoint: ["intiligence-solana-worker"]
+    restart: unless-stopped
+    init: true
+    read_only: true
+    user: "10001:10001"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 96
+    mem_limit: 512m
+    cpus: 0.5
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=1777
+    environment:
+      INTILIGENCE_EGRESS_PROXY_URL: http://egress-proxy:3128
+      INTILIGENCE_REQUIRE_EGRESS_PROXY: "true"
+      INTILIGENCE_ALLOW_PRIVATE_NETWORKS: "false"
+      INTILIGENCE_SOURCE_REGISTRY_PATH: /app/.data/sources.sqlite3
+      INTILIGENCE_REDIS_URL: redis://redis:6379/0
+      INTILIGENCE_REQUIRE_SHARED_RATE_LIMIT: "true"
+      INTILIGENCE_REQUIRE_SHARED_ROBOTS_CACHE: "true"
+      INTILIGENCE_SEARXNG_URL: http://searxng:8080
+      INTILIGENCE_TOR_SOCKS_URL: socks5://tor-gateway:9050
+      INTILIGENCE_ENABLE_ONION_OSINT: "false"
+      INTILIGENCE_SOLANA_DAILY_ENABLED: "true"
+      INTILIGENCE_SOLANA_DAILY_INTERVAL_SECONDS: "86400"
+      INTILIGENCE_SOLANA_DAILY_MAX_SOURCES_PER_TOPIC: "2"
+    volumes:
+      - intiligence_data:/app/.data
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      searxng:
+        condition: service_started
+    networks:
+      - internal_net
+      - redis_net
+
+networks:
+  internal_net:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  egress_net: {}
+  redis_net:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.0.0/24
+
+volumes:
+  intiligence_data:
+  redis_data:

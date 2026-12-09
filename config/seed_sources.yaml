@@ -1,0 +1,69 @@
+version: 1
+description: "Initial source discovery seeds. Candidates must be re-reviewed before production activation."
+sources:
+  - id: solana-home
+    url: https://solana.com/
+    family: official_docs
+    tier: 1
+    domains: [protocol, developers, ecosystem]
+    status: candidate
+  - id: solana-docs
+    url: https://solana.com/docs
+    family: official_docs
+    tier: 1
+    domains: [protocol, developers, infrastructure]
+    status: candidate
+  - id: solana-developers
+    url: https://solana.com/developers
+    family: official_docs
+    tier: 1
+    domains: [developers, ecosystem]
+    status: candidate
+  - id: solana-labs-github
+    url: https://github.com/solana-labs
+    family: github
+    tier: 1
+    domains: [protocol, developers, tokens]
+    status: candidate
+  - id: anza-github
+    url: https://github.com/anza-xyz
+    family: github
+    tier: 1
+    domains: [protocol, infrastructure, developers]
+    status: candidate
+  - id: solana-simd
+    url: https://github.com/solana-foundation/solana-improvement-documents
+    family: governance
+    tier: 1
+    domains: [protocol, ecosystem]
+    status: candidate
+  - id: solana-status
+    url: https://status.solana.com/
+    family: status
+    tier: 1
+    domains: [protocol, infrastructure, security]
+    status: candidate
+  - id: jito-docs
+    url: https://www.jito.wtf/
+    family: protocol_docs
+    tier: 1
+    domains: [mev, defi, infrastructure]
+    status: candidate
+  - id: jito-github
+    url: https://github.com/jito-foundation
+    family: github
+    tier: 1
+    domains: [mev, developers, infrastructure]
+    status: candidate
+  - id: anchor-docs
+    url: https://www.anchor-lang.com/
+    family: official_docs
+    tier: 1
+    domains: [developers, security]
+    status: candidate
+  - id: anchor-github
+    url: https://github.com/coral-xyz/anchor
+    family: github
+    tier: 1
+    domains: [developers, security]
+    status: candidate
