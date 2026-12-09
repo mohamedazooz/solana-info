@@ -28,6 +28,7 @@ from intiligence_mcp.research.passive_osint import (
     PassiveOSINTService,
 )
 from intiligence_mcp.research.refresh import RefreshService
+from intiligence_mcp.research.reports import build_report
 from intiligence_mcp.research.search import SearchProviderError, search_web
 from intiligence_mcp.research.solana_intelligence import SolanaIntelligenceService
 from intiligence_mcp.security.url_policy import validate_url
@@ -40,6 +41,7 @@ from intiligence_mcp.storage.claims import (
 from intiligence_mcp.storage.evidence import EvidenceStore
 from intiligence_mcp.storage.freshness import FreshnessStore
 from intiligence_mcp.storage.indicators import IndicatorStore, extract_indicators
+from intiligence_mcp.storage.intelligence import IntelligenceStore
 from intiligence_mcp.storage.source_registry import SourceRegistry
 
 _source_registry = SourceRegistry(settings.source_registry_path)
@@ -48,6 +50,7 @@ _claim_ledger = ClaimLedger(settings.source_registry_path)
 _indicator_store = IndicatorStore(settings.source_registry_path)
 _freshness_store = FreshnessStore(settings.source_registry_path)
 _challenge_store = AccessChallengeStore(settings.source_registry_path)
+_intelligence_store = IntelligenceStore(settings.source_registry_path)
 _passive_osint = PassiveOSINTService(_source_registry, _evidence_store)
 _refresh_service = RefreshService(
     _source_registry, _evidence_store, _freshness_store, _challenge_store
@@ -658,6 +661,101 @@ async def research_solana_intelligence(max_sources_per_topic: int = 2) -> dict:
     """Run one bounded Solana ecosystem sweep and store a deduplicated daily evidence report."""
     service = SolanaIntelligenceService(_research_facade, settings.source_registry_path)
     return await service.run_daily(max_sources_per_topic=max_sources_per_topic)
+
+
+@mcp.tool(annotations=_WRITE_LOCAL_IDEMPOTENT)
+async def intelligence_upsert_entity(name: str, entity_type: str, description: str = "") -> dict:
+    """Create or update a Solana project, protocol, wallet, token, validator, or organization node."""
+    return _intelligence_store.upsert_entity(name, entity_type, description)
+
+
+@mcp.tool(annotations=_WRITE_LOCAL_IDEMPOTENT)
+async def intelligence_add_relation(
+    source_entity_id: str,
+    target_entity_id: str,
+    relation_type: str,
+    evidence_id: str | None = None,
+    confidence: float = 0.5,
+    rationale: str = "",
+) -> dict:
+    """Connect two graph entities with a typed, optionally evidence-linked relationship."""
+    if evidence_id and _evidence_store.get(evidence_id) is None:
+        raise ValueError("evidence_id does not exist")
+    return _intelligence_store.add_relation(
+        source_entity_id, target_entity_id, relation_type, evidence_id, confidence, rationale
+    )
+
+
+@mcp.tool(annotations=_READ_ONLY_LOCAL)
+async def intelligence_search_graph(query: str = "", limit: int = 50) -> dict:
+    """Search graph nodes and their connected relationships."""
+    return _intelligence_store.graph_search(query, limit)
+
+
+@mcp.tool(annotations=_WRITE_LOCAL_IDEMPOTENT)
+async def intelligence_propose_source(
+    url: str, title: str = "", discovered_by: str = "agent", rationale: str = "", score: float = 0.0
+) -> dict:
+    """Add a newly discovered public source to the human-review queue; it is not crawled or trusted yet."""
+    return _intelligence_store.propose_source(url, title, discovered_by, rationale, score)
+
+
+@mcp.tool(annotations=_READ_ONLY_LOCAL)
+async def intelligence_list_sources(status: str = "pending", limit: int = 50) -> dict:
+    """List pending, approved, rejected, or all source candidates for the review dashboard."""
+    items = _intelligence_store.list_source_candidates(status, limit)
+    return {"status": "ok", "count": len(items), "items": items}
+
+
+@mcp.tool(annotations=_WRITE_LOCAL)
+async def intelligence_review_source(candidate_id: str, status: str, rationale: str) -> dict:
+    """Approve, reject, or flag a candidate source; approval registers it for scheduled refresh."""
+    if not settings.reviewer_id.strip():
+        return {
+            "status": "reviewer_identity_not_configured",
+            "message": "Set INTILIGENCE_REVIEWER_ID before reviewing sources.",
+        }
+    reviewed = _intelligence_store.review_source(
+        candidate_id, status, settings.reviewer_id, rationale
+    )
+    if reviewed is None:
+        return {"status": "not_found", "candidate_id": candidate_id}
+    if status == "approved":
+        source = _source_registry.add(reviewed["url"], reviewed["title"] or None)
+        _freshness_store.ensure(source.source_id)
+        reviewed["registered_source_id"] = source.source_id
+    return {"status": "ok", "candidate": reviewed}
+
+
+@mcp.tool(annotations=_WRITE_LOCAL_IDEMPOTENT)
+async def intelligence_generate_report(
+    title: str, evidence_ids: list[str], report_type: str = "ecosystem_brief"
+) -> dict:
+    """Generate and persist an evidence-cited report; uses configured LLM or a transparent no-LLM fallback."""
+    if len(evidence_ids) > 20:
+        raise ValueError("A report may include at most 20 evidence records")
+    return build_report(
+        evidence_ids,
+        _evidence_store,
+        _intelligence_store,
+        title=title,
+        report_type=report_type,
+        model_endpoint=settings.report_model_endpoint,
+        model_api_key=settings.report_model_api_key,
+        model_name=settings.report_model_name,
+        timeout=settings.report_model_timeout_seconds,
+    )
+
+
+@mcp.tool(annotations=_READ_ONLY_LOCAL)
+async def intelligence_get_report(report_id: str) -> dict:
+    """Retrieve a generated report and its evidence references."""
+    report = _intelligence_store.get_report(report_id)
+    return (
+        {"status": "ok", "report": report}
+        if report
+        else {"status": "not_found", "report_id": report_id}
+    )
 
 
 def _strip_initial_utf8_bom(stream: BinaryIO) -> None:

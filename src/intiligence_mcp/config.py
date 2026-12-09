@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     solana_daily_enabled: bool = True
     solana_daily_interval_seconds: int = Field(default=86400, ge=3600, le=604800)
     solana_daily_max_sources_per_topic: int = Field(default=2, ge=1, le=3)
+    report_model_endpoint: str = ""
+    report_model_api_key: str = ""
+    report_model_name: str = ""
+    report_model_timeout_seconds: int = Field(default=45, ge=5, le=120)
 
     @field_validator("searxng_url")
     @classmethod
