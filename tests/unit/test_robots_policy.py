@@ -3,11 +3,12 @@ from urllib.robotparser import RobotFileParser
 from intiligence_mcp.policy.robots import RobotsPolicy
 
 
-def test_robots_parser_respects_disallow_rules():
+def test_robots_policy_prefers_the_most_specific_matching_rule():
     parser = RobotFileParser()
     parser.parse(["User-agent: *", "Disallow: /private", "Allow: /private/public"])
-    assert not parser.can_fetch("IntiligenceResearchBot", "https://example.org/private/data")
-    assert parser.can_fetch("IntiligenceResearchBot", "https://example.org/private/public/page")
+    policy = RobotsPolicy()
+    assert not policy._allowed("https://example.org/private/data", parser, False)
+    assert policy._allowed("https://example.org/private/public/page", parser, False)
 
 
 def test_robots_cache_returns_cached_allow_all(tmp_path):

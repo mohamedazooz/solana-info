@@ -6,10 +6,11 @@ import asyncio
 import hashlib
 import importlib
 import json
+import re
 import secrets
 import time
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 
 from intiligence_mcp.acquisition.http import AcquisitionError, fetch_response
@@ -84,7 +85,41 @@ class RobotsPolicy:
         return parser, False
 
     def _allowed(self, url: str, parser: RobotFileParser | None, allow_all: bool) -> bool:
-        return allow_all if parser is None else parser.can_fetch(settings.user_agent, url)
+        if parser is None:
+            return allow_all
+        if parser.disallow_all:
+            return False
+        if parser.allow_all:
+            return True
+        if not parser.last_checked:
+            return False
+
+        parsed = urlsplit(unquote(url))
+        target = quote(urlunsplit(("", "", parsed.path, parsed.query, parsed.fragment)) or "/")
+        user_agent = settings.user_agent.split("/", maxsplit=1)[0].lower()
+        matching_entries = [
+            entry
+            for entry in parser.entries
+            if any(agent == "*" or agent.lower() in user_agent for agent in entry.useragents)
+        ]
+        if not matching_entries and parser.default_entry is not None:
+            matching_entries = [parser.default_entry]
+        if not matching_entries:
+            return True
+
+        matching_rules = [
+            rule
+            for entry in matching_entries
+            for rule in entry.rulelines
+            if rule.path == "*" or target.startswith(rule.path)
+        ]
+        if not matching_rules:
+            return True
+
+        # RFC 9309: the most specific matching path wins; Allow wins an equal-length tie.
+        specificity = max(len(rule.path) for rule in matching_rules)
+        most_specific = [rule for rule in matching_rules if len(rule.path) == specificity]
+        return any(rule.allowance for rule in most_specific)
 
     async def _fetch_policy(self, robots_url: str) -> tuple[int, str]:
         try:
