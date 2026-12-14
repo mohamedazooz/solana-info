@@ -20,10 +20,34 @@ python -m pytest -q
 The existing runtime reads settings with the INTILIGENCE_ prefix. The daily worker settings include:
 - INTILIGENCE_SOLANA_DAILY_ENABLED
 - INTILIGENCE_SOLANA_DAILY_INTERVAL_SECONDS
-- INTILIGENCE_SOLANA_DAILY_MAX_SOURCES_PER_TOPIC
+- INTILIGENCE_SOLANA_DAILY_MAX_SOURCES_PER_TOPIC (1-10)
+- INTILIGENCE_MAX_SEARCH_RESULTS
 - INTILIGENCE_SOURCE_REGISTRY_PATH
+- INTILIGENCE_KNOWLEDGE_WRITE_ENABLED
+- INTILIGENCE_KNOWLEDGE_DIR
+- INTILIGENCE_KNOWLEDGE_MAX_PAGE_CHARS
+- INTILIGENCE_FEED_DISCOVERY_ENABLED
+- INTILIGENCE_DISCOVERY_FEEDS
+- INTILIGENCE_FEED_MAX_ITEMS_PER_FEED
+- INTILIGENCE_FEED_MAX_ITEMS_PER_HOST
+- INTILIGENCE_FEED_MAX_AGE_DAYS
 
 Search acquisition requires an operator-configured SearXNG endpoint. The .env.example contains a placeholder for the SearXNG service secret; generate a unique secret locally and never commit it. Optional browser, distributed, and Tor dependencies are not installed by default.
+
+Search results pass a Solana relevance gate before source registration: the title,
+snippet or URL must mention a configured ecosystem term. A curated RSS/Atom
+fallback (`INTILIGENCE_DISCOVERY_FEEDS`) supplies recent news, release and incident
+items when the search engine is unavailable or returns query-ignoring results.
+Use `INTILIGENCE_SOLANA_RELEVANCE_TERMS` to tune the term set and
+`INTILIGENCE_DOMAIN_DENYLIST` to block known off-topic host suffixes. Each sweep
+also tracks URLs it has already used, so later topics prefer fresh evidence, and
+`INTILIGENCE_FEED_MAX_ITEMS_PER_HOST` (default 2) stops one prolific blog from
+filling every topic. The purge helper removes existing sources that fail the gate:
+
+```powershell
+python scripts/purge_irrelevant_sources.py --database .data/sources.sqlite3 --dry-run
+python scripts/purge_irrelevant_sources.py --database .data/sources.sqlite3 --apply
+```
 
 ## Run the worker
 
@@ -32,6 +56,24 @@ The package exposes solana-info-worker and compatibility entry points. The worke
 ```powershell
 python -m intiligence_mcp.worker --once
 ```
+
+The worker writes Markdown knowledge pages to `INTILIGENCE_KNOWLEDGE_DIR` (default
+`knowledge/`). Each page records the original URL, capture timestamp, content hash
+and extracted text; `knowledge/topics/` and `knowledge/README.md` are rebuilt as
+indexes.
+
+## Optional GitHub knowledge export
+
+`.github/workflows/knowledge.yml` runs daily at 03:17 UTC (and on manual dispatch),
+executes one bounded worker cycle and commits new `knowledge/` pages to `main`.
+The workflow only runs after it is committed to the default branch and the
+`INTILIGENCE_SEARXNG_URL` repository secret is configured; otherwise it skips
+capture. An optional `INTILIGENCE_EGRESS_PROXY_URL` secret is passed through when
+the operator requires an egress proxy.
+
+This export is separate from the VPS deployment. The VPS worker writes knowledge
+pages under its own `INTILIGENCE_KNOWLEDGE_DIR` (for example
+`/app/.data/knowledge`) and does not push them to GitHub.
 
 ## Docker
 

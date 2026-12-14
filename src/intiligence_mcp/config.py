@@ -27,7 +27,16 @@ class Settings(BaseSettings):
     domain_denylist: str = ""
     searxng_url: str = ""
     searxng_timeout_seconds: float = Field(default=10.0, gt=0, le=30)
-    max_search_results: int = Field(default=10, ge=1, le=20)
+    searxng_engines: str = ""
+    solana_relevance_filter_enabled: bool = True
+    solana_relevance_terms: str = ""
+    feed_discovery_enabled: bool = True
+    discovery_feeds: str = ""
+    feed_cache_seconds: int = Field(default=900, ge=60, le=86_400)
+    feed_max_items_per_feed: int = Field(default=20, ge=1, le=100)
+    feed_max_items_per_host: int = Field(default=2, ge=1, le=10)
+    feed_max_age_days: int = Field(default=180, ge=1, le=3_650)
+    max_search_results: int = Field(default=20, ge=1, le=20)
     enable_onion_osint: bool = False
     tor_socks_url: str = ""
     onion_source_allowlist: str = ""
@@ -36,7 +45,10 @@ class Settings(BaseSettings):
     refresh_worker_batch_size: int = Field(default=10, ge=1, le=100)
     solana_daily_enabled: bool = True
     solana_daily_interval_seconds: int = Field(default=86400, ge=3600, le=604800)
-    solana_daily_max_sources_per_topic: int = Field(default=2, ge=1, le=3)
+    solana_daily_max_sources_per_topic: int = Field(default=10, ge=1, le=10)
+    knowledge_write_enabled: bool = True
+    knowledge_dir: str = "knowledge"
+    knowledge_max_page_chars: int = Field(default=60_000, ge=1_000, le=500_000)
     report_model_endpoint: str = ""
     report_model_api_key: str = ""
     report_model_name: str = ""

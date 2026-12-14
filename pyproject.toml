@@ -34,6 +34,7 @@ solana-info-worker = "intiligence_mcp.worker:main"
 intiligence-mcp = "intiligence_mcp.server:main"
 intiligence-refresh-worker = "intiligence_mcp.worker:main"
 intiligence-solana-worker = "intiligence_mcp.worker:main"
+intiligence-telegram-bot = "intiligence_mcp.telegram_bot:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/intiligence_mcp"]

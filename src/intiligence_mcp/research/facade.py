@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from intiligence_mcp.config import settings
 from intiligence_mcp.research.deep_web import search_deep_web
+from intiligence_mcp.research.feeds import discover_feed_items
 from intiligence_mcp.research.refresh import RefreshService
-from intiligence_mcp.research.search import SearchProviderError, search_web
+from intiligence_mcp.research.relevance import matches_terms
+from intiligence_mcp.research.search import SearchProviderError, SearchResult, search_web
+from intiligence_mcp.security.url_policy import URLPolicyError, validate_url
 from intiligence_mcp.storage.evidence import EvidenceStore
 from intiligence_mcp.storage.freshness import FreshnessStore
 from intiligence_mcp.storage.source_registry import SourceRegistry
@@ -31,9 +35,12 @@ class ResearchFacade:
         self,
         intent: str,
         *,
-        max_sources: int = 3,
+        max_sources: int = 10,
         freshness_mode: str = "balanced",
         include_specialist_databases: bool = True,
+        exclude_urls: set[str] | None = None,
+        focus_terms: tuple[str, ...] | None = None,
+        seed_urls: tuple[str, ...] | None = None,
     ) -> dict[str, Any]:
         normalized = " ".join(intent.split()) if isinstance(intent, str) else ""
         if not normalized or len(normalized) > 1000:
@@ -41,19 +48,82 @@ class ResearchFacade:
         if (
             isinstance(max_sources, bool)
             or not isinstance(max_sources, int)
-            or not 1 <= max_sources <= 5
+            or not 1 <= max_sources <= 10
         ):
-            raise ValueError("max_sources must be between 1 and 5")
+            raise ValueError("max_sources must be between 1 and 10")
         if freshness_mode not in {"balanced", "strict"}:
             raise ValueError("freshness_mode must be balanced or strict")
+        already_used = exclude_urls or set()
+        focus = focus_terms or ()
 
         web_results = []
         web_status = "not_configured"
         try:
-            web_results = await search_web(normalized, limit=min(10, max_sources * 2))
+            web_results = await search_web(
+                normalized, limit=min(settings.max_search_results, max_sources * 2)
+            )
+            if focus:
+                web_results = [
+                    result
+                    for result in web_results
+                    if matches_terms(result.title, result.url, terms=focus)
+                ]
             web_status = "ok"
         except SearchProviderError:
             web_status = "provider_unavailable"
+
+        feed_results: list[Any] = []
+        feed_status = "disabled"
+        if settings.feed_discovery_enabled:
+            try:
+                feed_results = await discover_feed_items(
+                    normalized,
+                    limit=min(settings.max_search_results, max_sources * 2),
+                    exclude_urls=already_used,
+                    focus_terms=focus or None,
+                )
+                feed_status = "ok" if feed_results else "empty"
+            except Exception:  # noqa: BLE001 - feed discovery is a fallback, not a hard dependency.
+                feed_status = "failed"
+
+        seed_results: list[SearchResult] = []
+        for raw in seed_urls or ():
+            candidate = raw.strip()
+            if not candidate:
+                continue
+            try:
+                validate_url(
+                    candidate,
+                    allow_private=settings.allow_private_networks,
+                    allowlist=settings.domains(settings.domain_allowlist),
+                    denylist=settings.domains(settings.domain_denylist),
+                    allow_temporary_dns_failure=(
+                        settings.require_egress_proxy and bool(settings.egress_proxy_url.strip())
+                    ),
+                )
+            except URLPolicyError:
+                continue
+            label = candidate.split("://", 1)[-1].rstrip("/")
+            seed_results.append(
+                SearchResult(
+                    title=label,
+                    url=candidate,
+                    snippet="",
+                    engine="seed",
+                    published_at=None,
+                )
+            )
+
+        ordered_results = [*web_results, *feed_results, *seed_results]
+        ordered_results.sort(key=lambda result: result.url in already_used)
+
+        discovery_results = []
+        seen_discovery: set[str] = set()
+        for result in ordered_results:
+            if result.url in seen_discovery:
+                continue
+            seen_discovery.add(result.url)
+            discovery_results.append(result)
 
         specialist_payload: dict[str, Any] = {
             "status": "not_requested",
@@ -67,7 +137,7 @@ class ResearchFacade:
         acquisition_outcomes: list[dict[str, str]] = []
         seen_urls: set[str] = set()
 
-        for result in web_results:
+        for result in discovery_results:
             if len(evidence_packets) >= max_sources:
                 break
             if result.url in seen_urls:
@@ -134,6 +204,13 @@ class ResearchFacade:
                 "provider": "local_searxng",
                 "status": web_status,
                 "result_count": len(web_results),
+            },
+            "feeds": {
+                "status": feed_status,
+                "result_count": len(feed_results),
+            },
+            "seeds": {
+                "result_count": len(seed_results),
             },
             "acquisition": {
                 "attempted_sources": len(seen_urls),

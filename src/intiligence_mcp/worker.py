@@ -10,6 +10,7 @@ from typing import Any
 
 from intiligence_mcp.config import settings
 from intiligence_mcp.research.facade import ResearchFacade
+from intiligence_mcp.research.knowledge_base import KnowledgeBase
 from intiligence_mcp.research.refresh import RefreshService
 from intiligence_mcp.research.solana_intelligence import SolanaIntelligenceService
 from intiligence_mcp.storage.challenges import AccessChallengeStore
@@ -28,7 +29,20 @@ def _build_services() -> tuple[RefreshService, SolanaIntelligenceService]:
     challenges = AccessChallengeStore(settings.source_registry_path)
     refresh = RefreshService(sources, evidence, freshness, challenges)
     research = ResearchFacade(sources, evidence, freshness, refresh)
-    solana = SolanaIntelligenceService(research, settings.source_registry_path)
+    knowledge = (
+        KnowledgeBase(
+            settings.knowledge_dir,
+            evidence,
+            max_page_chars=settings.knowledge_max_page_chars,
+        )
+        if settings.knowledge_write_enabled
+        else None
+    )
+    solana = SolanaIntelligenceService(
+        research,
+        settings.source_registry_path,
+        knowledge=knowledge,
+    )
     return refresh, solana
 
 
@@ -53,6 +67,16 @@ async def _run_daily(service: SolanaIntelligenceService) -> dict[str, Any]:
         result["evidence_count"],
         result["new_evidence_count"],
     )
+    knowledge = result.get("knowledge") or {}
+    if knowledge:
+        logger.info(
+            "knowledge base: status=%s written=%s existing=%s total=%s root=%s",
+            knowledge.get("status"),
+            knowledge.get("pages_written"),
+            knowledge.get("pages_existing"),
+            knowledge.get("total_pages"),
+            knowledge.get("root"),
+        )
     return result
 
 

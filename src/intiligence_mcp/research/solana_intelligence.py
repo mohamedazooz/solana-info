@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from intiligence_mcp.research.facade import ResearchFacade
+from intiligence_mcp.research.knowledge_base import KnowledgeBase
 from intiligence_mcp.storage.intelligence import IntelligenceStore
 
 SOLANA_TOPICS: tuple[dict[str, str], ...] = (
@@ -29,6 +30,16 @@ SOLANA_TOPICS: tuple[dict[str, str], ...] = (
         "key": "defi_markets",
         "label": "DeFi, DEX, lending, liquidity & yield",
         "query": "Solana DeFi DEX AMM lending borrowing perpetuals stablecoins staking liquid staking yield risk updates",
+    },
+    {
+        "key": "meteora",
+        "focus": "meteora,meteoraag,meteora.ag",
+        "seeds": "https://docs.meteora.ag/,https://github.com/MeteoraAg/dlmm-sdk",
+        "label": "Meteora: DLMM, DAMM, vaults, SDK & program functions",
+        "query": (
+            "Meteora Solana DLMM DAMM dynamic AMM vault SDK program instructions "
+            "functions documentation GitHub source code"
+        ),
     },
     {
         "key": "trading_market_structure",
@@ -82,13 +93,184 @@ SOLANA_TOPICS: tuple[dict[str, str], ...] = (
     },
 )
 
+SOLANA_PROTOCOL_TOPICS: tuple[dict[str, str], ...] = (
+    {
+        "key": "raydium",
+        "focus": "raydium",
+        "seeds": "https://docs.raydium.io/,https://github.com/raydium-io/raydium-sdk-V2",
+        "label": "Raydium: AMM, CLMM, pools & launchpad",
+        "query": (
+            "Raydium Solana AMM CLMM concentrated liquidity pools launchpad farm "
+            "SDK program releases updates latest"
+        ),
+    },
+    {
+        "key": "orca",
+        "focus": "orca-so,orca.so,whirlpools",
+        "seeds": "https://docs.orca.so/,https://github.com/orca-so/whirlpools",
+        "label": "Orca: Whirlpools, CLMM & liquidity",
+        "query": (
+            "Orca Solana Whirlpools concentrated liquidity AMM pools liquidity "
+            "SDK releases updates latest"
+        ),
+    },
+    {
+        "key": "jupiter",
+        "focus": "jup-ag,jupiter exchange,jupiter swap,jupiter aggregator,jupiter-exchange",
+        "seeds": "https://station.jup.ag/docs,https://github.com/jup-ag",
+        "label": "Jupiter: aggregator, routing & perps",
+        "query": (
+            "Jupiter Solana aggregator routing swaps limit orders DCA perpetuals "
+            "API SDK releases updates latest"
+        ),
+    },
+    {
+        "key": "phoenix",
+        "focus": "ellipsis labs,ellipsis-labs,phoenix-v1,phoenix dex",
+        "seeds": "https://docs.phoenix.trade/,https://github.com/Ellipsis-Labs/phoenix-v1",
+        "label": "Phoenix: order book DEX & CLOB",
+        "query": (
+            "Phoenix Solana DEX order book CLOB matching engine trader API SDK updates latest"
+        ),
+    },
+    {
+        "key": "lifinity",
+        "focus": "lifinity",
+        "seeds": "https://docs.lifinity.io/,https://lifinity.io/",
+        "label": "Lifinity: proactive market maker DEX",
+        "query": ("Lifinity Solana DEX proactive market maker AMM pools liquidity updates latest"),
+    },
+    {
+        "key": "openbook",
+        "focus": "openbook",
+        "seeds": "https://github.com/openbook-dex/program,https://github.com/openbook-dex",
+        "label": "OpenBook: CLOB & market infrastructure",
+        "query": (
+            "OpenBook Solana DEX central limit order book CLOB markets matching "
+            "engine SDK updates latest"
+        ),
+    },
+    {
+        "key": "drift",
+        "focus": "drift protocol,drift-protocol,driftprotocol,drift labs,drift-labs",
+        "seeds": "https://docs.drift.trade/,https://github.com/drift-labs/protocol-v2",
+        "label": "Drift: perpetuals, lending & order book",
+        "query": (
+            "Drift Protocol Solana perpetuals DEX lending borrowing order book "
+            "SDK releases updates latest"
+        ),
+    },
+    {
+        "key": "zeta",
+        "focus": "zeta markets,zeta-markets,zetamarkets",
+        "seeds": "https://docs.zeta.markets/,https://github.com/zetamarkets",
+        "label": "Zeta: perpetuals, options & order book",
+        "query": (
+            "Zeta Markets Solana perpetuals DEX options order book SDK releases updates latest"
+        ),
+    },
+    {
+        "key": "saros",
+        "focus": "saros",
+        "seeds": "https://docs.saros.xyz/",
+        "label": "Saros: DEX, DLMM & liquidity",
+        "query": "Saros Solana DEX AMM DLMM swaps liquidity pools updates latest",
+    },
+    {
+        "key": "crema",
+        "focus": "crema finance,crema-finance,cremafinance",
+        "seeds": "https://github.com/CremaFinance,https://crema.finance/",
+        "label": "Crema: CLMM DEX & liquidity",
+        "query": (
+            "Crema Finance Solana CLMM concentrated liquidity DEX pools swaps updates latest"
+        ),
+    },
+    {
+        "key": "goosefx",
+        "focus": "goosefx",
+        "seeds": "https://docs.goosefx.io/,https://github.com/GooseFX1",
+        "label": "GooseFX: DEX, swaps & liquidity",
+        "query": "GooseFX Solana DEX AMM swaps liquidity pools updates latest",
+    },
+    {
+        "key": "saber",
+        "focus": "saber-hq,saber.so,saber finance",
+        "seeds": "https://docs.saber.so/,https://github.com/saber-hq/stable-swap",
+        "label": "Saber: stablecoin AMM & swaps",
+        "query": ("Saber Solana stablecoin AMM swaps liquidity pools stable pools updates latest"),
+    },
+    {
+        "key": "kamino",
+        "focus": "kamino",
+        "seeds": "https://github.com/Kamino-Finance/klend",
+        "label": "Kamino: lending, borrowing & flash loans",
+        "query": (
+            "Kamino Solana lending borrowing flash loan liquidity vaults "
+            "leverage SDK releases updates latest"
+        ),
+    },
+    {
+        "key": "marginfi",
+        "focus": "marginfi,mrgnlabs",
+        "seeds": "https://docs.marginfi.com/,https://github.com/mrgnlabs/marginfi-v2",
+        "label": "MarginFi: lending, borrowing & flash loans",
+        "query": (
+            "MarginFi Solana lending borrowing flash loan points risk SDK releases updates latest"
+        ),
+    },
+    {
+        "key": "solend",
+        "focus": "solend,solendprotocol,save finance,save-finance",
+        "seeds": "https://github.com/solendprotocol",
+        "label": "Solend / Save: lending & flash loans",
+        "query": (
+            "Solend Save Solana lending borrowing flash loan markets SDK releases updates latest"
+        ),
+    },
+    {
+        "key": "mango",
+        "focus": "mango markets,mango-markets,mango v4,mango-v4",
+        "seeds": "https://github.com/blockworks-foundation/mango-v4",
+        "label": "Mango Markets: lending, perps & flash loans",
+        "query": (
+            "Mango Markets Solana lending borrowing perpetuals flash loan risk updates latest"
+        ),
+    },
+    {
+        "key": "port_finance",
+        "focus": "port finance,port-finance",
+        "seeds": "https://github.com/port-finance,https://docs.port.finance/",
+        "label": "Port Finance: lending & flash loans",
+        "query": ("Port Finance Solana lending borrowing flash loan markets SDK updates latest"),
+    },
+    {
+        "key": "flashloans",
+        "focus": "flash loan,flash-loan,flashloan,kamino,marginfi,solend,mango markets,port finance",
+        "seeds": "https://docs.port.finance/,https://www.helius.dev/blog/solana-defi",
+        "label": "Flash loans: providers, arbitrage & liquidations",
+        "query": (
+            "Solana flash loan providers flash loan arbitrage liquidations "
+            "lending protocols transaction instructions latest"
+        ),
+    },
+)
+
+SOLANA_TOPICS = SOLANA_TOPICS + SOLANA_PROTOCOL_TOPICS
+
 
 class SolanaIntelligenceService:
     """Run a bounded daily sweep and retain a deduplicated evidence index."""
 
-    def __init__(self, research: ResearchFacade, database_path: str | Path) -> None:
+    def __init__(
+        self,
+        research: ResearchFacade,
+        database_path: str | Path,
+        *,
+        knowledge: KnowledgeBase | None = None,
+    ) -> None:
         self.research = research
         self.database_path = str(database_path)
+        self.knowledge = knowledge
         self.intelligence_store = IntelligenceStore(database_path)
         Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
@@ -146,29 +328,41 @@ class SolanaIntelligenceService:
     async def run_daily(
         self,
         *,
-        max_sources_per_topic: int = 2,
+        max_sources_per_topic: int = 10,
         topics: tuple[dict[str, str], ...] = SOLANA_TOPICS,
     ) -> dict[str, Any]:
         if (
             isinstance(max_sources_per_topic, bool)
             or not isinstance(max_sources_per_topic, int)
-            or not 1 <= max_sources_per_topic <= 3
+            or not 1 <= max_sources_per_topic <= 10
         ):
-            raise ValueError("max_sources_per_topic must be between 1 and 3")
+            raise ValueError("max_sources_per_topic must be between 1 and 10")
 
         started_at = datetime.now(UTC).isoformat()
         run_id = str(uuid.uuid4())
         topic_results: list[dict[str, Any]] = []
         findings_by_id: dict[str, dict[str, Any]] = {}
         topic_links: set[tuple[str, str]] = set()
+        used_urls: set[str] = set()
 
         for topic in topics:
             try:
+                focus_raw = topic.get("focus", "").strip()
+                focus_terms = (
+                    tuple(item.strip() for item in focus_raw.split(",") if item.strip()) or None
+                )
+                seeds_raw = topic.get("seeds", "").strip()
+                seed_urls = (
+                    tuple(item.strip() for item in seeds_raw.split(",") if item.strip()) or None
+                )
                 packet = await self.research.research(
                     topic["query"],
                     max_sources=max_sources_per_topic,
                     freshness_mode="balanced",
                     include_specialist_databases=False,
+                    exclude_urls=used_urls,
+                    focus_terms=focus_terms,
+                    seed_urls=seed_urls,
                 )
                 topic_findings = []
                 for evidence in packet.get("evidence", []):
@@ -187,6 +381,7 @@ class SolanaIntelligenceService:
                     }
                     findings_by_id.setdefault(evidence_id, item)
                     if item["url"].startswith(("http://", "https://")):
+                        used_urls.add(item["url"])
                         self.intelligence_store.propose_source(
                             item["url"],
                             item["title"],
@@ -202,6 +397,8 @@ class SolanaIntelligenceService:
                         "label": topic["label"],
                         "status": packet.get("status", "unknown"),
                         "search": packet.get("search", {}),
+                        "feeds": packet.get("feeds", {}),
+                        "seeds": packet.get("seeds", {}),
                         "evidence_count": len(topic_findings),
                         "findings": topic_findings,
                     }
@@ -219,6 +416,18 @@ class SolanaIntelligenceService:
                 )
 
         completed_at = datetime.now(UTC).isoformat()
+        knowledge_result: dict[str, Any] | None = None
+        if self.knowledge is not None:
+            try:
+                knowledge_result = self.knowledge.write_run(
+                    run_id=run_id,
+                    completed_at=completed_at,
+                    findings=findings_by_id.values(),
+                    topics=topics,
+                    topic_links=topic_links,
+                )
+            except Exception as exc:  # noqa: BLE001 - knowledge export must not abort the sweep.
+                knowledge_result = {"status": "error", "error_type": type(exc).__name__}
         new_count = 0
         with self._connect() as db:
             for item in findings_by_id.values():
@@ -257,6 +466,7 @@ class SolanaIntelligenceService:
                 "evidence_count": len(findings_by_id),
                 "new_evidence_count": new_count,
                 "repeat_evidence_count": len(findings_by_id) - new_count,
+                "knowledge": knowledge_result,
                 "topics": topic_results,
                 "notice": (
                     "Findings are source-linked evidence, not verified investment advice or "

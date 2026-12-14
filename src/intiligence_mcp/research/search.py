@@ -9,6 +9,7 @@ from urllib.parse import urlsplit, urlunsplit
 import aiohttp
 
 from intiligence_mcp.config import settings
+from intiligence_mcp.research.relevance import is_relevant
 from intiligence_mcp.security.url_policy import URLPolicyError, validate_url
 
 
@@ -62,12 +63,16 @@ async def search_web(query: str, limit: int = 10) -> list[SearchResult]:
     endpoint = _endpoint()
     timeout = aiohttp.ClientTimeout(total=settings.searxng_timeout_seconds)
     headers = {"Accept": "application/json", "User-Agent": settings.user_agent}
+    params = {"q": query, "format": "json", "safesearch": "1", "pageno": "1"}
+    engines = settings.searxng_engines.strip()
+    if engines:
+        params["engines"] = engines
     try:
         async with (
             aiohttp.ClientSession(timeout=timeout, headers=headers, trust_env=False) as client,
             client.get(
                 endpoint,
-                params={"q": query, "format": "json", "safesearch": "1", "pageno": "1"},
+                params=params,
                 allow_redirects=False,
             ) as response,
         ):
@@ -100,6 +105,9 @@ async def search_web(query: str, limit: int = 10) -> list[SearchResult]:
         title = item.get("title")
         if not isinstance(raw_url, str) or not isinstance(title, str) or not title.strip():
             continue
+        snippet = item.get("content")
+        if not is_relevant(title, snippet if isinstance(snippet, str) else "", raw_url):
+            continue
         try:
             host = validate_url(
                 raw_url,
@@ -115,7 +123,6 @@ async def search_web(query: str, limit: int = 10) -> list[SearchResult]:
         if host.endswith(".onion") or raw_url in seen:
             continue
         seen.add(raw_url)
-        snippet = item.get("content")
         engine = item.get("engine")
         published = item.get("publishedDate")
         accepted.append(

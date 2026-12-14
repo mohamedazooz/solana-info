@@ -1,0 +1,163 @@
+services:
+  egress-proxy:
+    image: solana-info-egress-proxy:main
+    container_name: solana-info-egress-proxy
+    restart: unless-stopped
+    read_only: true
+    user: "13:13"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /run/squid:uid=13,gid=13,mode=0755
+      - /var/log/squid:uid=13,gid=13,mode=0755
+      - /var/cache/squid:uid=13,gid=13,mode=0755
+      - /tmp:uid=13,gid=13,mode=1777
+    networks:
+      internal_net:
+        ipv4_address: 172.30.0.2
+      egress_net: {}
+    healthcheck:
+      test: ["CMD-SHELL", "squidclient -h 127.0.0.1 -p 3128 mgr:info >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  searxng:
+    image: searxng/searxng:latest
+    pull_policy: never
+    container_name: solana-info-searxng
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 96
+    mem_limit: 512m
+    cpus: 0.75
+    tmpfs:
+      - /tmp:mode=1777
+      - /var/cache/searxng:mode=0750
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?Set SEARXNG_SECRET in /opt/solana-info-stack/.env}
+      SEARXNG_BASE_URL: http://searxng:8080/
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml:ro
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+    networks: [internal_net]
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: solana-info-redis
+    restart: unless-stopped
+    read_only: true
+    user: "999:999"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--save", "60", "1", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis_data:/data
+    tmpfs:
+      - /tmp:uid=999,gid=999,mode=1777
+    mem_limit: 192m
+    cpus: 0.35
+    pids_limit: 64
+    networks: [redis_net]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  solana-intelligence-worker:
+    image: solana-info-platform:main
+    container_name: solana-intelligence-worker
+    entrypoint: ["intiligence-solana-worker"]
+    restart: unless-stopped
+    init: true
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 96
+    mem_limit: 512m
+    cpus: 0.75
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=1777
+    environment:
+      INTILIGENCE_EGRESS_PROXY_URL: http://egress-proxy:3128
+      INTILIGENCE_REQUIRE_EGRESS_PROXY: "true"
+      INTILIGENCE_ALLOW_PRIVATE_NETWORKS: "false"
+      INTILIGENCE_SOURCE_REGISTRY_PATH: /app/.data/sources.sqlite3
+      INTILIGENCE_REDIS_URL: redis://redis:6379/0
+      INTILIGENCE_REQUIRE_SHARED_RATE_LIMIT: "true"
+      INTILIGENCE_REQUIRE_SHARED_ROBOTS_CACHE: "true"
+      INTILIGENCE_SEARXNG_URL: http://searxng:8080
+      INTILIGENCE_SOLANA_DAILY_ENABLED: "false"
+      INTILIGENCE_REFRESH_WORKER_INTERVAL_SECONDS: "60"
+      INTILIGENCE_REFRESH_WORKER_BATCH_SIZE: "10"
+    volumes:
+      - solana_info_data:/app/.data
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      searxng:
+        condition: service_started
+    networks: [internal_net, redis_net]
+    profiles: ["worker"]
+
+  intiligence-mcp:
+    image: solana-info-platform:main
+    container_name: solana-info-mcp
+    restart: "no"
+    stdin_open: true
+    tty: false
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      INTILIGENCE_EGRESS_PROXY_URL: http://egress-proxy:3128
+      INTILIGENCE_REQUIRE_EGRESS_PROXY: "true"
+      INTILIGENCE_ALLOW_PRIVATE_NETWORKS: "false"
+      INTILIGENCE_SOURCE_REGISTRY_PATH: /app/.data/sources.sqlite3
+      INTILIGENCE_REDIS_URL: redis://redis:6379/0
+      INTILIGENCE_REQUIRE_SHARED_RATE_LIMIT: "true"
+      INTILIGENCE_REQUIRE_SHARED_ROBOTS_CACHE: "true"
+      INTILIGENCE_SEARXNG_URL: http://searxng:8080
+    volumes:
+      - solana_info_data:/app/.data
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      searxng:
+        condition: service_started
+    networks: [internal_net, redis_net]
+    profiles: ["mcp"]
+
+networks:
+  internal_net:
+    name: solana-info-internal
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  egress_net:
+    name: solana-info-egress
+  redis_net:
+    name: solana-info-redis-net
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.0.0/24
+
+volumes:
+  solana_info_data:
+    name: solana-info-data
+  redis_data:
+    name: solana-info-redis-data
