@@ -118,11 +118,12 @@ services:
       INTILIGENCE_EGRESS_PROXY_URL: http://egress-proxy:3128
       INTILIGENCE_REQUIRE_EGRESS_PROXY: "true"
       INTILIGENCE_ALLOW_PRIVATE_NETWORKS: "false"
-      INTILIGENCE_SOURCE_REGISTRY_PATH: /app/.data/sources.sqlite3
+      INTILIGENCE_SOURCE_REGISTRY_PATH: /app/.data/solana-intelligence.sqlite3
       INTILIGENCE_REDIS_URL: redis://redis:6379/0
       INTILIGENCE_REQUIRE_SHARED_RATE_LIMIT: "true"
       INTILIGENCE_REQUIRE_SHARED_ROBOTS_CACHE: "true"
       INTILIGENCE_SEARXNG_URL: http://searxng:8080
+      INTILIGENCE_SEARXNG_ENGINES: ${INTILIGENCE_SEARXNG_ENGINES:-}
       INTILIGENCE_TOR_SOCKS_URL: socks5://tor-gateway:9050
       INTILIGENCE_ENABLE_ONION_OSINT: "false"
     volumes:
@@ -159,16 +160,75 @@ services:
       INTILIGENCE_EGRESS_PROXY_URL: http://egress-proxy:3128
       INTILIGENCE_REQUIRE_EGRESS_PROXY: "true"
       INTILIGENCE_ALLOW_PRIVATE_NETWORKS: "false"
-      INTILIGENCE_SOURCE_REGISTRY_PATH: /app/.data/sources.sqlite3
+      INTILIGENCE_SOURCE_REGISTRY_PATH: /app/.data/solana-intelligence.sqlite3
       INTILIGENCE_REDIS_URL: redis://redis:6379/0
       INTILIGENCE_REQUIRE_SHARED_RATE_LIMIT: "true"
       INTILIGENCE_REQUIRE_SHARED_ROBOTS_CACHE: "true"
       INTILIGENCE_SEARXNG_URL: http://searxng:8080
+      INTILIGENCE_SEARXNG_ENGINES: ${INTILIGENCE_SEARXNG_ENGINES:-}
+      INTILIGENCE_SOLANA_RELEVANCE_FILTER_ENABLED: "true"
+      INTILIGENCE_DOMAIN_DENYLIST: ${INTILIGENCE_DOMAIN_DENYLIST:-}
+      INTILIGENCE_FEED_DISCOVERY_ENABLED: "true"
+      INTILIGENCE_FEED_MAX_ITEMS_PER_FEED: "20"
+      INTILIGENCE_FEED_MAX_ITEMS_PER_HOST: "2"
+      INTILIGENCE_FEED_MAX_AGE_DAYS: "180"
       INTILIGENCE_TOR_SOCKS_URL: socks5://tor-gateway:9050
       INTILIGENCE_ENABLE_ONION_OSINT: "false"
       INTILIGENCE_SOLANA_DAILY_ENABLED: "true"
       INTILIGENCE_SOLANA_DAILY_INTERVAL_SECONDS: "86400"
-      INTILIGENCE_SOLANA_DAILY_MAX_SOURCES_PER_TOPIC: "2"
+      INTILIGENCE_SOLANA_DAILY_MAX_SOURCES_PER_TOPIC: "10"
+      INTILIGENCE_MAX_SEARCH_RESULTS: "20"
+      INTILIGENCE_KNOWLEDGE_WRITE_ENABLED: "true"
+      INTILIGENCE_KNOWLEDGE_DIR: /app/.data/knowledge
+    volumes:
+      - intiligence_data:/app/.data
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      searxng:
+        condition: service_started
+    networks:
+      - internal_net
+      - redis_net
+
+  telegram-bot:
+    profiles: ["telegram"]
+    build:
+      context: .
+    entrypoint: ["intiligence-telegram-bot"]
+    restart: unless-stopped
+    init: true
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 96
+    mem_limit: 384m
+    cpus: 0.5
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=1777
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ALLOWED_USER_IDS: ${TELEGRAM_ALLOWED_USER_IDS:-}
+      INTILIGENCE_EGRESS_PROXY_URL: http://egress-proxy:3128
+      INTILIGENCE_REQUIRE_EGRESS_PROXY: "true"
+      INTILIGENCE_ALLOW_PRIVATE_NETWORKS: "false"
+      INTILIGENCE_SOURCE_REGISTRY_PATH: /app/.data/solana-intelligence.sqlite3
+      INTILIGENCE_REDIS_URL: redis://redis:6379/0
+      INTILIGENCE_REQUIRE_SHARED_RATE_LIMIT: "true"
+      INTILIGENCE_REQUIRE_SHARED_ROBOTS_CACHE: "true"
+      INTILIGENCE_SEARXNG_URL: http://searxng:8080
+      INTILIGENCE_SEARXNG_ENGINES: ${INTILIGENCE_SEARXNG_ENGINES:-}
+      INTILIGENCE_SOLANA_RELEVANCE_FILTER_ENABLED: "true"
+      INTILIGENCE_DOMAIN_DENYLIST: ${INTILIGENCE_DOMAIN_DENYLIST:-}
+      INTILIGENCE_FEED_DISCOVERY_ENABLED: "true"
+      INTILIGENCE_FEED_MAX_ITEMS_PER_FEED: "20"
+      INTILIGENCE_FEED_MAX_ITEMS_PER_HOST: "2"
+      INTILIGENCE_FEED_MAX_AGE_DAYS: "180"
+      INTILIGENCE_KNOWLEDGE_WRITE_ENABLED: "true"
+      INTILIGENCE_KNOWLEDGE_DIR: /app/.data/knowledge
     volumes:
       - intiligence_data:/app/.data
     depends_on:

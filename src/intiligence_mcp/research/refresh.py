@@ -15,7 +15,8 @@ from intiligence_mcp.acquisition.http import (
 from intiligence_mcp.acquisition.onion import fetch_onion_response
 from intiligence_mcp.config import settings
 from intiligence_mcp.extraction.trafilatura_adapter import extract_main_text
-from intiligence_mcp.policy.robots import robots_policy
+from intiligence_mcp.policy.robots import RobotsPolicyError, robots_policy
+from intiligence_mcp.research.relevance import is_relevant
 from intiligence_mcp.storage.challenges import AccessChallengeStore
 from intiligence_mcp.storage.evidence import EvidenceStore
 from intiligence_mcp.storage.freshness import FreshnessStore
@@ -65,7 +66,7 @@ class RefreshService:
                     policy_check=robots_policy.can_fetch,
                     conditional_headers=self.freshness.conditional_headers(source_id),
                 )
-        except AcquisitionPolicyDenied:
+        except (AcquisitionPolicyDenied, RobotsPolicyError):
             state = self.freshness.mark_failure(source_id, error_code="robots_denied")
             return {
                 "status": "blocked_by_robots_txt",
@@ -187,12 +188,22 @@ class RefreshService:
 
     async def refresh_due(self, limit: int = 10) -> dict[str, Any]:
         excluded = () if settings.enable_onion_osint else ("onion",)
-        due = self.freshness.due(limit, exclude_policy_names=excluded)
+        # Fetch a wider pool so irrelevant registered sources do not starve the
+        # bounded batch after they are skipped by the relevance gate.
+        pool = self.freshness.due(min(100, max(limit, limit * 5)), exclude_policy_names=excluded)
         results = []
-        for item in due:
+        skipped_irrelevant = 0
+        for item in pool:
+            source = self.sources.get(item.source_id)
+            if source is not None and not is_relevant(source.title or "", source.url):
+                skipped_irrelevant += 1
+                continue
             results.append(await self.refresh_source(item.source_id, force=True))
+            if len(results) >= limit:
+                break
         return {
             "status": "ok",
             "checked": len(results),
+            "skipped_irrelevant": skipped_irrelevant,
             "results": results,
         }

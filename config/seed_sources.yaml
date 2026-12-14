@@ -67,3 +67,27 @@ sources:
     tier: 1
     domains: [developers, security]
     status: candidate
+  - id: meteora-docs
+    url: https://docs.meteora.ag/
+    family: protocol_docs
+    tier: 1
+    domains: [defi, developers]
+    status: candidate
+  - id: meteora-github
+    url: https://github.com/MeteoraAg
+    family: github
+    tier: 1
+    domains: [defi, developers]
+    status: candidate
+  - id: meteora-dlmm-sdk
+    url: https://github.com/MeteoraAg/dlmm-sdk
+    family: github
+    tier: 1
+    domains: [defi, developers]
+    status: candidate
+  - id: meteora-dynamic-amm
+    url: https://github.com/MeteoraAg/dynamic-amm
+    family: github
+    tier: 1
+    domains: [defi, developers]
+    status: candidate

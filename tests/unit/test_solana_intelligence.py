@@ -60,11 +60,12 @@ def test_daily_sweep_uses_single_evidence_pipeline(tmp_path):
 
     assert result["status"] == "completed"
     assert len(research.calls) == 1
-    assert research.calls[0][1] == {
-        "max_sources": 3,
-        "freshness_mode": "balanced",
-        "include_specialist_databases": False,
-    }
+    kwargs = research.calls[0][1]
+    assert kwargs["max_sources"] == 3
+    assert kwargs["freshness_mode"] == "balanced"
+    assert kwargs["include_specialist_databases"] is False
+    assert kwargs["focus_terms"] is None
+    assert isinstance(kwargs["exclude_urls"], set)
 
 
 def test_daily_sweep_validates_source_budget(tmp_path):
@@ -75,7 +76,7 @@ def test_daily_sweep_validates_source_budget(tmp_path):
     import pytest
 
     with pytest.raises(ValueError):
-        asyncio.run(service.run_daily(max_sources_per_topic=4))
+        asyncio.run(service.run_daily(max_sources_per_topic=11))
 
 
 def test_same_evidence_is_linked_to_every_matching_topic(tmp_path):
@@ -97,3 +98,63 @@ def test_same_evidence_is_linked_to_every_matching_topic(tmp_path):
         ).fetchall()
 
     assert [row[0] for row in links] == ["defi", "protocol"]
+
+
+class RotatingResearch:
+    def __init__(self):
+        self.exclude_snapshots = []
+
+    async def research(self, intent, **kwargs):
+        used = kwargs["exclude_urls"]
+        self.exclude_snapshots.append(set(used))
+        index = len(used)
+        return {
+            "status": "ok",
+            "search": {"status": "ok"},
+            "evidence": [
+                {
+                    "evidence_id": f"ev-{index}",
+                    "source_id": f"src-{index}",
+                    "title": f"Solana item {index}",
+                    "url": f"https://example.org/item-{index}",
+                    "captured_at": "2026-12-09T00:00:00Z",
+                    "freshness": "fresh",
+                    "acquisition_status": "updated",
+                }
+            ],
+        }
+
+
+def test_daily_sweep_prefers_unused_urls_across_topics(tmp_path):
+    import asyncio
+
+    topics = (
+        {"key": "protocol", "label": "Protocol", "query": "protocol updates"},
+        {"key": "defi", "label": "DeFi", "query": "defi markets"},
+    )
+    research = RotatingResearch()
+    service = SolanaIntelligenceService(research, tmp_path / "distinct.sqlite3")
+    report = asyncio.run(service.run_daily(topics=topics))
+
+    assert research.exclude_snapshots[0] == set()
+    assert research.exclude_snapshots[1] == {"https://example.org/item-0"}
+    assert report["evidence_count"] == 2
+    assert [item["url"] for item in report["topics"][1]["findings"]] == [
+        "https://example.org/item-1"
+    ]
+
+
+def test_daily_sweep_passes_protocol_focus_terms(tmp_path):
+    import asyncio
+
+    research = FakeResearch()
+    service = SolanaIntelligenceService(research, tmp_path / "focus.sqlite3")
+    raydium = next(topic for topic in SOLANA_TOPICS if topic["key"] == "raydium")
+
+    asyncio.run(service.run_daily(topics=(raydium,)))
+
+    assert research.calls[0][1]["focus_terms"] == ("raydium",)
+    assert research.calls[0][1]["seed_urls"] == (
+        "https://docs.raydium.io/",
+        "https://github.com/raydium-io/raydium-sdk-V2",
+    )

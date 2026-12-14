@@ -23,6 +23,7 @@ from intiligence_mcp.research.archive import ArchiveLookupError, search_web_arch
 from intiligence_mcp.research.deep_web import search_deep_web
 from intiligence_mcp.research.facade import ResearchFacade
 from intiligence_mcp.research.github import GitHubResearchError, inspect_public_repository
+from intiligence_mcp.research.knowledge_base import KnowledgeBase
 from intiligence_mcp.research.passive_osint import (
     PassiveOSINTError,
     PassiveOSINTService,
@@ -657,9 +658,22 @@ async def research_fetch_onion(url: str) -> dict:
 
 
 @mcp.tool(annotations=_WRITE_OPEN_WORLD)
-async def research_solana_intelligence(max_sources_per_topic: int = 2) -> dict:
+async def research_solana_intelligence(max_sources_per_topic: int = 10) -> dict:
     """Run one bounded Solana ecosystem sweep and store a deduplicated daily evidence report."""
-    service = SolanaIntelligenceService(_research_facade, settings.source_registry_path)
+    knowledge = (
+        KnowledgeBase(
+            settings.knowledge_dir,
+            _evidence_store,
+            max_page_chars=settings.knowledge_max_page_chars,
+        )
+        if settings.knowledge_write_enabled
+        else None
+    )
+    service = SolanaIntelligenceService(
+        _research_facade,
+        settings.source_registry_path,
+        knowledge=knowledge,
+    )
     return await service.run_daily(max_sources_per_topic=max_sources_per_topic)
 
 

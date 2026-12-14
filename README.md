@@ -58,6 +58,7 @@ src/intiligence_mcp/       Reused, tested research/acquisition runtime
   policy/                  Access and crawl policy
 config/                    Runtime and source/domain configuration
 docs/                      Product, operator, source and research guides
+knowledge/                 Generated Markdown knowledge base (sources + topics)
 tests/unit/                Offline unit tests
 scripts/                   Health and maintenance utilities
 deploy/                    Deployment assets
@@ -94,6 +95,17 @@ Configure environment variables using `.env.example` as a reference. Never commi
 ## Current capabilities and limitations
 
 The reused runtime provides bounded research through a shared source/evidence pipeline, URL and network safeguards, extraction, freshness-aware refresh, a SQLite registry, a daily Solana sweep, and a background worker. It is intentionally provider-neutral until the operator configures supported services.
+
+Each sweep captures up to 10 sources per topic and exports every captured page to the
+Markdown knowledge base under `knowledge/`, including the original URL, capture
+timestamp, content hash, extracted text and detected code symbols. Search results
+pass a Solana relevance gate and a curated RSS/Atom fallback supplies recent
+ecosystem news and releases. Within a sweep, topics prefer evidence that no other
+topic has used yet, and a per-host cap spreads findings across sources. The
+optional GitHub workflow
+`.github/workflows/knowledge.yml` can run the worker daily and commit updated pages
+to `knowledge/` on `main`; it is inactive until the workflow is present on the
+default branch and its repository secret is configured.
 
 The current daily sweep is a collection and indexing workflow. It does **not** yet automatically verify every claim, synthesize a complete analyst report with an LLM, compute reliable trading signals, monitor every on-chain event, or execute transactions. These are explicit roadmap items with validation gates.
 

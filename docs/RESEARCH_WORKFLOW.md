@@ -68,3 +68,13 @@ A useful digest contains:
 ## Current behavior
 
 The carried-over worker currently runs the existing bounded Solana topic sweep and refreshes due registered sources. The full source-discovery review queue, analyst synthesis, entity graph, and digest publishing are target capabilities; they must not be described as live until implemented and tested.
+
+## Markdown knowledge export
+
+Each sweep captures up to 10 sources per topic and writes a Markdown page per
+captured page under `knowledge/sources/`, plus topic indexes under
+`knowledge/topics/` and a root `knowledge/README.md` index. Pages include the
+original URL, source/evidence IDs, capture timestamps, content hash, extracted
+text and a heuristic list of detected code symbols (for example Rust `fn`
+signatures and TypeScript functions) so protocol docs and SDK repositories such
+as Meteora's documentation and GitHub sources can be reviewed from the repository.
