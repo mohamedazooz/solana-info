@@ -55,6 +55,16 @@ def test_required_shared_limiter_fails_without_redis_url():
         create_host_rate_limiter(1.0, require_shared=True)
 
 
+def test_shared_rate_limiter_uses_limiter_env_name(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("INTILIGENCE_REQUIRE_SHARED_RATE_LIMITER", raising=False)
+    monkeypatch.setenv("INTILIGENCE_REQUIRE_SHARED_RATE_LIMIT", "true")
+    assert Settings().require_shared_rate_limiter is False
+
+    monkeypatch.setenv("INTILIGENCE_REQUIRE_SHARED_RATE_LIMITER", "true")
+    assert Settings().require_shared_rate_limiter is True
+
+
 def test_redis_url_validation_accepts_redis_and_rediss():
     assert Settings(redis_url="redis://cache:6379/0").redis_url == "redis://cache:6379/0"
     assert Settings(redis_url="rediss://user:secret@cache.example:6380/2").redis_url.startswith(

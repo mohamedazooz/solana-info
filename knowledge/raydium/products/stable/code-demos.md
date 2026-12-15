@@ -1,0 +1,302 @@
+---
+source: https://docs.raydium.io/products/stable/code-demos
+markdown_source: https://docs.raydium.io/products/stable/code-demos.md
+title: "Stable AMM code demos"
+section: products
+nav: "Products / Products / Stable AMM"
+collected: 2026-12-15
+---
+
+> **ملخص:** هذه صفحة أمثلة كود بعنوان «Stable AMM code demos». الأمثلة تشرح الاستدعاء بحزمة TypeScript كما هو منشور. كتل الكود بقيت في المتن كما نُشرت، وهذا الملخص لا يستبدلها. من عناوينها: Setup، Identifying a Stable pool، Find a pool by mint pair، Swap through a Stable pool.
+
+# Stable AMM code demos
+
+> How to identify a Stable AMM pool from the API, swap through it via the Liquidity module (it handles version=5 pools natively), and use the off-chain stable-curve helpers.
+
+> [!NOTE]
+>
+> **Version banner.**
+>
+> * SDK: `@raydium-io/raydium-sdk-v2@0.2.64-alpha`
+> * Cluster: Solana `mainnet-beta`
+> * Stable AMM program ID: `5quBtoiQqxF9Jv6KYKctB59NT3gtJD2Y65kdnB1Uev3h` (see [`reference/program-addresses`](https://docs.raydium.io/reference/program-addresses))
+> * Last verified: **2026-09-09** against SDK `0.2.64-alpha` source and the `raydium-sdk-V2-demo` amm/trade demos
+>
+> The SDK's `liquidity` module handles Stable AMM pools natively. Stable pools surface as **`version: 5`** (or `pooltype: "StablePool"`) on `ApiV3PoolInfoStandardItem`; the same `addLiquidity` / `removeLiquidity` / swap helpers work for them as for AMM v4 (`version: 4`) constant-product pools — the SDK detects the variant and emits the correct instructions automatically. The off-chain stable-curve math lives in `src/raydium/liquidity/stable.ts`.
+
+## Setup
+
+```bash theme={null}
+npm install @raydium-io/raydium-sdk-v2 @solana/web3.js @solana/spl-token
+```
+
+```ts theme={null}
+import { Raydium, TxVersion } from "@raydium-io/raydium-sdk-v2";
+import { Connection, Keypair, clusterApiUrl } from "@solana/web3.js";
+import BN from "bn.js";
+import bs58 from "bs58";
+
+const connection = new Connection(clusterApiUrl("mainnet-beta"));
+const owner = Keypair.fromSecretKey(bs58.decode(process.env.PRIVATE_KEY!));
+
+const raydium = await Raydium.load({ connection, owner, cluster: "mainnet" });
+
+// REQUIRED before any Stable-pool quoting. initLayout() fetches the on-chain
+// ModelDataInfo lookup table into raydium.liquidity.stableLayout.
+await raydium.liquidity.initLayout();
+```
+
+> [!WARNING]
+>
+> **`initLayout()` is not optional for Stable pools.** `liquidity.computeAmountOut` branches on `poolInfo.version`: for version 4 it uses the constant-product formula, and for anything else it reads `this.stableLayout.stableModelData` and interpolates the lookup table. That cache is empty until `initLayout()` runs, so quoting a v5 pool without it produces garbage rather than an error. It is idempotent and cheap — call it once at startup.
+>
+> The transaction *builders* (`swap`, `addLiquidity`, `removeLiquidity`) do not need it: they dispatch on `pooltype.includes("StablePool")` and emit `AmmV5*` instructions, and the amount bounds you pass in are already computed.
+
+> [!WARNING]
+>
+> **`liquidity.computeAmountIn` does not support Stable pools.** Unlike `computeAmountOut`, it has no version branch — it always applies the constant-product inverse, so on a v5 pool it returns a wrong `maxAmountIn`. For an exact-output swap against a Stable pool, invert with `getDxByDyBaseIn` yourself (see [Off-chain quote helpers](#off-chain-quote-helpers-stablets) below) and pass the result to `swap` with `fixedSide: "out"`.
+
+## Identifying a Stable pool
+
+Two equivalent signals on `ApiV3PoolInfoStandardItem`:
+
+```ts theme={null}
+const isStable =
+  pool.version === 5 ||
+  pool.pooltype.includes("StablePool"); // the SDK uses this string check internally
+
+// Alternatively, by program ID:
+const STABLE_AMM_PROGRAM_ID = "5quBtoiQqxF9Jv6KYKctB59NT3gtJD2Y65kdnB1Uev3h";
+const isStableByProgram = pool.programId === STABLE_AMM_PROGRAM_ID;
+```
+
+Both AMM v4 (`version: 4`, constant-product) and Stable AMM (`version: 5`) flow through the same `LiquidityModule` API on the SDK. Internally the module dispatches to:
+
+* `InstructionType.AmmV4AddLiquidity` / `AmmV4RemoveLiquidity` for v4 pools
+* `InstructionType.AmmV5AddLiquidity` / `AmmV5RemoveLiquidity` for v5 (Stable) pools
+
+The pool's `programId` (returned with the pool keys) tells the SDK which program to CPI into; you do not need to hardcode it.
+
+## Find a pool by mint pair
+
+```ts theme={null}
+import { PublicKey } from "@solana/web3.js";
+import type { ApiV3PoolInfoStandardItem } from "@raydium-io/raydium-sdk-v2";
+
+// Two common mints to use as an example
+const mintA = new PublicKey("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"); // USDT — see reference/program-addresses
+const mintB = new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"); // USDC
+
+// fetchPoolByMints returns a paged envelope: { count, data, hasNextPage }
+const res = await raydium.api.fetchPoolByMints({
+  mint1: mintA.toBase58(),
+  mint2: mintB.toBase58(),
+});
+
+const stablePool = res.data.find(
+  (p) => p.version === 5 || p.pooltype.includes("StablePool"),
+) as ApiV3PoolInfoStandardItem | undefined;
+
+if (!stablePool) {
+  throw new Error("No Stable pool exists for this mint pair");
+}
+
+console.log("Stable pool id:", stablePool.id);
+console.log("Stable pool programId:", stablePool.programId);
+console.log("TVL:", stablePool.tvl);
+```
+
+If the mint pair has both a v4 (constant-product) pool and a v5 (stable) pool, the response includes both — pick the one your flow needs, or hand them to the [AMM Routing](https://docs.raydium.io/products/routing.md) program and let it pick the best route.
+
+## Swap through a Stable pool
+
+The `LiquidityModule.swap` flow is the same shape as for v4 pools — just hand it a v5 pool object. Two details are easy to get wrong: `computeAmountOut` needs the pool's **live reserves** grafted onto the pool info (the API item alone does not carry them), and its `slippage` is a plain **number**, not a `Percent`:
+
+```ts theme={null}
+import BN from "bn.js";
+
+const amountIn = new BN(1_000_000); // 1 USDT (6 decimals), raw units
+
+// Live reserves + status. On mainnet you can also take poolKeys from
+// getAmmPoolKeys(poolId) and reserves from getRpcPoolInfo(poolId).
+const rpcData  = await raydium.liquidity.getRpcPoolInfo(stablePool.id);
+const poolKeys = await raydium.liquidity.getAmmPoolKeys(stablePool.id);
+
+const out = raydium.liquidity.computeAmountOut({
+  poolInfo: {
+    ...stablePool,
+    baseReserve:  rpcData.baseReserve,
+    quoteReserve: rpcData.quoteReserve,
+    status:       rpcData.status.toNumber(),
+    version:      5, // 5 = Stable; the curve branch is selected on this
+  },
+  amountIn,
+  mintIn:  stablePool.mintA.address,
+  mintOut: stablePool.mintB.address,
+  slippage: 0.005, // plain number: 0.005 = 0.5% (range 1 ~ 0.0001)
+});
+
+// amountOut / minAmountOut are BN in raw units, not TokenAmount.
+console.log("Expected out:", out.amountOut.toString());
+console.log("Minimum out:", out.minAmountOut.toString());
+
+// Build & sign the swap transaction. `inputMint` is required — without it the
+// SDK cannot tell which side of the pool you are selling.
+const { transaction, execute } = await raydium.liquidity.swap({
+  poolInfo:  stablePool,
+  poolKeys,
+  amountIn,
+  amountOut: out.minAmountOut, // out.amountOut is the pre-slippage figure
+  inputMint: stablePool.mintA.address,
+  fixedSide: "in",
+  txVersion: TxVersion.V0,
+});
+
+const { txId } = await execute({ sendAndConfirm: true });
+console.log("Stable swap tx:", txId);
+```
+
+The SDK reads the pool's `programId` from the pool keys and dispatches into the Stable AMM program. No special `programId` argument is needed.
+
+## Add and remove liquidity
+
+`addLiquidity` and `removeLiquidity` work identically across v4 and v5 pools:
+
+```ts theme={null}
+import { Percent, TokenAmount, toToken } from "@raydium-io/raydium-sdk-v2";
+import Decimal from "decimal.js";
+
+const inputAmount = "100"; // 100 USDT, in human units — computePairAmount takes a decimal string
+
+// Compute the matching B amount the curve requires for this size of A.
+// Note: computePairAmount's slippage IS a Percent (unlike computeAmountOut's).
+const r = raydium.liquidity.computePairAmount({
+  poolInfo: stablePool,
+  amount:   inputAmount,
+  baseIn:   true,
+  slippage: new Percent(50, 10_000), // 0.5%
+});
+
+const { execute } = await raydium.liquidity.addLiquidity({
+  poolInfo: stablePool,
+  poolKeys,
+  amountInA: new TokenAmount(
+    toToken(stablePool.mintA),
+    new Decimal(inputAmount).mul(10 ** stablePool.mintA.decimals).toFixed(0),
+  ),
+  amountInB: new TokenAmount(
+    toToken(stablePool.mintB),
+    new Decimal(r.maxAnotherAmount.toExact()).mul(10 ** stablePool.mintB.decimals).toFixed(0),
+  ),
+  otherAmountMin: r.minAnotherAmount,
+  fixedSide:      "a",
+  txVersion:      TxVersion.V0,
+});
+
+const { txId } = await execute({ sendAndConfirm: true });
+console.log("Add-liquidity tx:", txId);
+```
+
+Internally the SDK emits `InstructionType.AmmV5AddLiquidity` because `pooltype.includes("StablePool")` is true. The corresponding `removeLiquidity` flow is symmetric — feed in `lpAmount` and the minimum amounts you will accept on each side.
+
+## Off-chain quote helpers (stable.ts)
+
+For server-side quoting or backtesting, the SDK exposes the underlying stable-curve math:
+
+```ts theme={null}
+import {
+  getStablePrice,
+  getDxByDyBaseIn,
+  getDyByDxBaseIn,
+} from "@raydium-io/raydium-sdk-v2";
+
+// You must call initLayout() once before using these (loads the on-chain
+// `ModelDataInfo` PDA into the SDK's StableLayout cache).
+await raydium.liquidity.initLayout();
+
+// initLayout() populates the StableLayout instance; the plain data object the
+// three helpers below expect is its `stableModelData` getter, NOT the instance.
+const modelData = raydium.liquidity.stableLayout.stableModelData;
+
+// Reserves are passed as plain numbers in human units (not BN, not raw units).
+const coinReserve = 1_200_000; // pool's coin-side reserve
+const pcReserve   = 1_150_000; // pool's pc-side reserve
+
+// Spot price at the pool's current reserves. The 4th argument is `baseCoin`:
+// true returns coin-per-pc, false returns the reciprocal.
+const price = getStablePrice(modelData, coinReserve, pcReserve, true);
+console.log("Spot price:", price);
+
+// Quote: given dx in, how much dy out (no fee applied here)?
+const dyOut = getDyByDxBaseIn(modelData, coinReserve, pcReserve, 1_000);
+
+// Quote: given dy out target, how much dx in is needed?
+const dxIn  = getDxByDyBaseIn(modelData, coinReserve, pcReserve, 1_000);
+```
+
+These are pure functions — no RPC, no signing. The on-chain `ModelDataInfo` is fetched once by `initLayout()` and cached inside `raydium.liquidity.stableLayout`, readable as `.stableModelData`. `initStableModelLayout()` is idempotent: it re-fetches only while `validDataCount === 0`, so calling `initLayout()` again is free. Pass current reserves (`x`, `y`) and the helpers compute by binary-searching the lookup table and linearly interpolating between the two surrounding `DataElement` rows. See [`products/stable/math`](https://docs.raydium.io/products/stable/math) for the underlying algorithm.
+
+## Routing through AMM Routing (multi-hop / best-price)
+
+If you do not want to pick a venue yourself, the [AMM Routing](https://docs.raydium.io/products/routing.md) program will consider every Raydium AMM (v4 / CPMM / CLMM / Stable) and route through whichever combination is best:
+
+The router is a five-call pipeline rather than a single `swap()`, and it is written out in full — with the caching advice that makes it usable in production — on [`products/routing/code-demos`](https://docs.raydium.io/products/routing/code-demos). The shape is:
+
+```ts theme={null}
+import { Router } from "@raydium-io/raydium-sdk-v2";
+
+const poolData = await raydium.tradeV2.fetchRoutePoolBasicInfo(); // cache this
+const routes   = raydium.tradeV2.getAllRoute({ inputMint: mintA, outputMint: mintB, ...poolData });
+const ctx      = await raydium.tradeV2.fetchSwapRoutesData({ routes, inputMint: mintA, outputMint: mintB });
+const quotes   = raydium.tradeV2.getAllRouteComputeAmountOut({ /* ...ctx, amount, slippage, ... */ });
+
+const best = quotes[0]; // sorted best-first
+if (!best) throw new Error("no swap routes were found");
+
+// best.poolInfoList entries carry `version` — 5 marks a Stable pool in the path.
+console.log(best.routeType, best.poolInfoList.map((p) => p.version));
+
+const poolKeys = await raydium.tradeV2.computePoolToPoolKeys({
+  pools: best.poolInfoList,
+  ammRpcData:  ctx.ammPoolsRpcInfo,
+  clmmRpcData: ctx.clmmPoolsRpcInfo,
+});
+
+const { execute } = await raydium.tradeV2.swap({
+  routeProgram: Router,
+  swapInfo:     best,
+  swapPoolKeys: poolKeys,
+  ownerInfo:    { associatedOnly: true, checkCreateATAOwner: true },
+  txVersion:    TxVersion.V0,
+});
+
+// tradeV2.swap can return several transactions; the first creates intermediate ATAs.
+const { txIds } = await execute({ sequentially: true });
+```
+
+> [!WARNING]
+>
+> There is no `raydium.tradeV2.fetchRoutes`, and `tradeV2.swap` does **not** accept `inputMint` / `outputMint` / `slippage` — it takes an already-computed `swapInfo` from `getAllRouteComputeAmountOut`. For a **single** known pool, use that pool type's own builder (`raydium.liquidity.swap` for AMM v4 and Stable, `raydium.cpmm.swap`, `raydium.clmm.swap`) as shown earlier on this page.
+
+This is the recommended path for production swappers and aggregators — you never need to manually decide whether a Stable pool exists or whether it is the better venue today.
+
+## Recommendations
+
+1. **For end-user swaps**, prefer the [`tradeV2`](https://docs.raydium.io/products/routing) routing flow. It handles every Raydium pool type including Stable.
+2. **For pool-specific operations** (LP add / remove on a known Stable pool), use the `LiquidityModule` directly — it auto-detects v5 pools.
+3. **For off-chain quoting / analytics**, call `getStablePrice` / `getDyByDxBaseIn` / `getDxByDyBaseIn` after `initLayout()`. No RPC traffic per quote after the model data is cached.
+4. **Do not hand-encode raw `SwapBaseIn` instructions.** The [2026-06-22 upgrade](https://docs.raydium.io/reference/changelog.md) removed the dead OpenBook accounts, so the new swap layout takes **9 accounts** (the old 18-account layout still parses for backwards compatibility). `Deposit` is now 12 accounts (old 14 compatible), `Withdraw` 12 (old 21/22 compatible), and `WithdrawPnl` 10 with **no** compatibility path. The SDK's pre-built helpers select the correct layout and ordering for you; rolling your own is error-prone. See [`products/stable/instructions`](https://docs.raydium.io/products/stable/instructions) for the full account tables.
+
+## Where to go next
+
+* [Math](https://docs.raydium.io/products/stable/math.md) — how the lookup-table interpolation works.
+* [Instructions](https://docs.raydium.io/products/stable/instructions.md) — full instruction reference.
+* [AMM Routing](https://docs.raydium.io/products/routing.md) — multi-pool routing across AMM v4, CPMM, CLMM, Stable.
+
+Sources:
+
+* [`raydium-sdk-V2/src/raydium/liquidity/liquidity.ts`](https://github.com/raydium-io/raydium-sdk-V2/blob/master/src/raydium/liquidity/liquidity.ts) — module entry point; v4 / v5 dispatch.
+* [`raydium-sdk-V2/src/raydium/liquidity/stable.ts`](https://github.com/raydium-io/raydium-sdk-V2/blob/master/src/raydium/liquidity/stable.ts) — `StableLayout`, `getStablePrice`, `getDxByDyBaseIn`, `getDyByDxBaseIn`.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

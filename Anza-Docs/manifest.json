@@ -1,0 +1,5363 @@
+{
+  "source": "https://docs.anza.xyz",
+  "sitemap": "https://docs.anza.xyz/sitemap.xml",
+  "retrieved": "2026-12-15",
+  "sitemap_http_status": 200,
+  "sitemap_url_count": 128,
+  "saved_count": 128,
+  "extra_saved_count": 0,
+  "failure_count": 0,
+  "asset_saved_count": 10,
+  "asset_failures": [],
+  "pages": [
+    {
+      "url": "https://docs.anza.xyz/",
+      "file": "pages/index.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Agave Validator Documentation",
+      "bytes": 2639,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Agave Validator Documentation"
+        },
+        {
+          "level": 2,
+          "text": "Command Line Interface and Tool Suite"
+        },
+        {
+          "level": 2,
+          "text": "Understanding the Architecture"
+        },
+        {
+          "level": 2,
+          "text": "Running a Validator"
+        },
+        {
+          "level": 2,
+          "text": "Learn more"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/architecture",
+      "file": "pages/architecture.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Agave Validator Architecture",
+      "bytes": 327,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Agave Validator Architecture"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/backwards-compatibility",
+      "file": "pages/backwards-compatibility.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Backward Compatibility Policy",
+      "bytes": 5805,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Backward Compatibility Policy"
+        },
+        {
+          "level": 3,
+          "text": "Expectations"
+        },
+        {
+          "level": 3,
+          "text": "Deprecation Process"
+        },
+        {
+          "level": 3,
+          "text": "Release Cadence"
+        },
+        {
+          "level": 4,
+          "text": "Release Channels"
+        },
+        {
+          "level": 4,
+          "text": "Major Releases (x.0.0)"
+        },
+        {
+          "level": 4,
+          "text": "Minor Releases (1.x.0)"
+        },
+        {
+          "level": 4,
+          "text": "Patch Releases (1.0.x)"
+        },
+        {
+          "level": 3,
+          "text": "RPC API"
+        },
+        {
+          "level": 3,
+          "text": "Rust Crates"
+        },
+        {
+          "level": 3,
+          "text": "CLI Tools"
+        },
+        {
+          "level": 3,
+          "text": "Runtime Features"
+        },
+        {
+          "level": 3,
+          "text": "Infrastructure Changes"
+        },
+        {
+          "level": 4,
+          "text": "Local cluster scripts and Docker images"
+        },
+        {
+          "level": 3,
+          "text": "Exceptions"
+        },
+        {
+          "level": 4,
+          "text": "Web3 JavaScript SDK"
+        },
+        {
+          "level": 4,
+          "text": "Attack Vectors"
+        },
+        {
+          "level": 4,
+          "text": "CLI Tooling Output"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/blog",
+      "file": "pages/blog.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Blog",
+      "bytes": 234,
+      "headings": []
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/",
+      "file": "pages/cli/index.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Solana CLI Tool Suite",
+      "bytes": 1174,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Solana CLI Tool Suite"
+        },
+        {
+          "level": 2,
+          "text": "Getting Started"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/examples/choose-a-cluster",
+      "file": "pages/cli/examples/choose-a-cluster.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Connecting to a Cluster with the Solana CLI",
+      "bytes": 1307,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Connecting to a Cluster with the Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Configure the command-line tool"
+        },
+        {
+          "level": 2,
+          "text": "Ensure Versions Match"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/examples/delegate-stake",
+      "file": "pages/cli/examples/delegate-stake.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Staking SOL with the Solana CLI",
+      "bytes": 9486,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Staking SOL with the Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Create a Stake Account"
+        },
+        {
+          "level": 3,
+          "text": "Set Stake and Withdraw Authorities"
+        },
+        {
+          "level": 3,
+          "text": "Advanced: Derive Stake Account Addresses"
+        },
+        {
+          "level": 2,
+          "text": "Delegate Stake"
+        },
+        {
+          "level": 2,
+          "text": "Deactivate Stake"
+        },
+        {
+          "level": 2,
+          "text": "Withdraw Stake"
+        },
+        {
+          "level": 2,
+          "text": "Split Stake"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/examples/deploy-a-program",
+      "file": "pages/cli/examples/deploy-a-program.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Deploy a Solana Program with the CLI",
+      "bytes": 340,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Deploy a Solana Program with the CLI"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/examples/durable-nonce",
+      "file": "pages/cli/examples/durable-nonce.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Durable Transaction Nonces in the Solana CLI",
+      "bytes": 7335,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Durable Transaction Nonces in the Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Usage Examples"
+        },
+        {
+          "level": 3,
+          "text": "Nonce Authority"
+        },
+        {
+          "level": 3,
+          "text": "Nonce Account Creation"
+        },
+        {
+          "level": 3,
+          "text": "Querying the Stored Nonce Value"
+        },
+        {
+          "level": 3,
+          "text": "Advancing the Stored Nonce Value"
+        },
+        {
+          "level": 3,
+          "text": "Display Nonce Account"
+        },
+        {
+          "level": 3,
+          "text": "Withdraw Funds from a Nonce Account"
+        },
+        {
+          "level": 3,
+          "text": "Assign a New Authority to a Nonce Account"
+        },
+        {
+          "level": 2,
+          "text": "Other Commands Supporting Durable Nonces"
+        },
+        {
+          "level": 3,
+          "text": "Example Pay Using Durable Nonce"
+        },
+        {
+          "level": 4,
+          "text": "- Create accounts"
+        },
+        {
+          "level": 4,
+          "text": "- Fund Alice's account"
+        },
+        {
+          "level": 4,
+          "text": "- Create Alice's nonce account"
+        },
+        {
+          "level": 4,
+          "text": "- A failed first attempt to pay Bob"
+        },
+        {
+          "level": 4,
+          "text": "- Nonce to the rescue!"
+        },
+        {
+          "level": 4,
+          "text": "- Success!"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/examples/offline-signing",
+      "file": "pages/cli/examples/offline-signing.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Offline Transaction Signing with the Solana CLI",
+      "bytes": 6366,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Offline Transaction Signing with the Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Commands Supporting Offline Signing"
+        },
+        {
+          "level": 2,
+          "text": "Signing Transactions Offline"
+        },
+        {
+          "level": 3,
+          "text": "Example: Offline Signing a Payment"
+        },
+        {
+          "level": 2,
+          "text": "Submitting Offline Signed Transactions to the Network"
+        },
+        {
+          "level": 3,
+          "text": "Example: Submitting an Offline Signed Payment"
+        },
+        {
+          "level": 2,
+          "text": "Offline Signing Over Multiple Sessions"
+        },
+        {
+          "level": 3,
+          "text": "Example: Transfer with Two Offline Signing Sessions"
+        },
+        {
+          "level": 2,
+          "text": "Buying More Time to Sign"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/examples/sign-offchain-message",
+      "file": "pages/cli/examples/sign-offchain-message.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Off-Chain Message Signing with the Solana CLI",
+      "bytes": 3690,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Off-Chain Message Signing with the Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Sign Off-Chain Message"
+        },
+        {
+          "level": 2,
+          "text": "Verify Off-Chain Message Signature"
+        },
+        {
+          "level": 2,
+          "text": "Protocol Specification"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/examples/test-validator",
+      "file": "pages/cli/examples/test-validator.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Solana Test Validator",
+      "bytes": 5256,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Solana Test Validator"
+        },
+        {
+          "level": 2,
+          "text": "Advantages"
+        },
+        {
+          "level": 2,
+          "text": "Installation"
+        },
+        {
+          "level": 2,
+          "text": "Running"
+        },
+        {
+          "level": 2,
+          "text": "Interacting"
+        },
+        {
+          "level": 4,
+          "text": "Configure the CLI Tool Suite to target a local cluster by default"
+        },
+        {
+          "level": 4,
+          "text": "Verify the CLI Tool Suite configuration"
+        },
+        {
+          "level": 4,
+          "text": "Check the wallet balance"
+        },
+        {
+          "level": 4,
+          "text": "Perform a basic transfer transaction"
+        },
+        {
+          "level": 4,
+          "text": "Monitor `msg!()` output from on-chain programs"
+        },
+        {
+          "level": 2,
+          "text": "Appendix I: Status Output"
+        },
+        {
+          "level": 2,
+          "text": "Appendix II: Runtime Features"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/examples/transfer-tokens",
+      "file": "pages/cli/examples/transfer-tokens.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Send and Receive Tokens with the Solana CLI",
+      "bytes": 7636,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Send and Receive Tokens with the Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Testing your Wallet"
+        },
+        {
+          "level": 4,
+          "text": "Airdrop some tokens to get started"
+        },
+        {
+          "level": 4,
+          "text": "Check your balance"
+        },
+        {
+          "level": 4,
+          "text": "Create a second wallet address"
+        },
+        {
+          "level": 4,
+          "text": "Transfer tokens from your first wallet to the second address"
+        },
+        {
+          "level": 4,
+          "text": "Full example of test transfer"
+        },
+        {
+          "level": 2,
+          "text": "Receive Tokens"
+        },
+        {
+          "level": 2,
+          "text": "Send Tokens"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/install",
+      "file": "pages/cli/install.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Install the Solana CLI",
+      "bytes": 8176,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Install the Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Use The Solana Install Tool"
+        },
+        {
+          "level": 3,
+          "text": "MacOS & Linux"
+        },
+        {
+          "level": 3,
+          "text": "Windows"
+        },
+        {
+          "level": 2,
+          "text": "Download Prebuilt Binaries"
+        },
+        {
+          "level": 3,
+          "text": "Linux"
+        },
+        {
+          "level": 3,
+          "text": "MacOS"
+        },
+        {
+          "level": 3,
+          "text": "Windows"
+        },
+        {
+          "level": 2,
+          "text": "Build From Source"
+        },
+        {
+          "level": 3,
+          "text": "Prerequisites"
+        },
+        {
+          "level": 4,
+          "text": "Rust"
+        },
+        {
+          "level": 4,
+          "text": "For Debian and Other Linux Distributions:"
+        },
+        {
+          "level": 4,
+          "text": "For Other Linux Distributions:"
+        },
+        {
+          "level": 4,
+          "text": "For macOS:"
+        },
+        {
+          "level": 4,
+          "text": "For Windows:"
+        },
+        {
+          "level": 3,
+          "text": "Building from Source"
+        },
+        {
+          "level": 2,
+          "text": "Use Homebrew"
+        },
+        {
+          "level": 3,
+          "text": "MacOS & Linux"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/intro",
+      "file": "pages/cli/intro.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Introduction to the Solana CLI",
+      "bytes": 2755,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Introduction to the Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Keypair conventions"
+        },
+        {
+          "level": 2,
+          "text": "Paper Wallet"
+        },
+        {
+          "level": 2,
+          "text": "File System Wallet"
+        },
+        {
+          "level": 2,
+          "text": "Hardware Wallet"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/wallets/",
+      "file": "pages/cli/wallets/index.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Solana Wallets with the CLI",
+      "bytes": 2867,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Solana Wallets with the CLI"
+        },
+        {
+          "level": 2,
+          "text": "File System Wallet"
+        },
+        {
+          "level": 3,
+          "text": "File System Wallet Security"
+        },
+        {
+          "level": 2,
+          "text": "Paper Wallet"
+        },
+        {
+          "level": 3,
+          "text": "Paper Wallet Security"
+        },
+        {
+          "level": 2,
+          "text": "Hardware Wallet"
+        },
+        {
+          "level": 3,
+          "text": "Hardware Wallet Security"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/wallets/file-system",
+      "file": "pages/cli/wallets/file-system.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "File System Wallets using the CLI",
+      "bytes": 2530,
+      "headings": [
+        {
+          "level": 1,
+          "text": "File System Wallets using the CLI"
+        },
+        {
+          "level": 2,
+          "text": "Before you Begin"
+        },
+        {
+          "level": 2,
+          "text": "Generate a File System Wallet Keypair"
+        },
+        {
+          "level": 2,
+          "text": "Verify your Address against your Keypair file"
+        },
+        {
+          "level": 2,
+          "text": "Creating Multiple File System Wallet Addresses"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/wallets/hardware/",
+      "file": "pages/cli/wallets/hardware/index.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Using Hardware Wallets in the Solana CLI",
+      "bytes": 2390,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Using Hardware Wallets in the Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Supported Hardware Wallets"
+        },
+        {
+          "level": 2,
+          "text": "Specify a Keypair URL"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/wallets/hardware/keystone",
+      "file": "pages/cli/wallets/hardware/keystone.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Using Keystone Hardware Wallets with the Solana CLI",
+      "bytes": 3238,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Using Keystone Hardware Wallets with the Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Prerequisites"
+        },
+        {
+          "level": 2,
+          "text": "Using Keystone with the Solana CLI"
+        },
+        {
+          "level": 3,
+          "text": "View Wallet Address"
+        },
+        {
+          "level": 3,
+          "text": "Wallet Operations"
+        },
+        {
+          "level": 2,
+          "text": "Troubleshooting"
+        },
+        {
+          "level": 3,
+          "text": "Linux USB permissions"
+        },
+        {
+          "level": 3,
+          "text": "`?` is ignored in zsh"
+        },
+        {
+          "level": 2,
+          "text": "Support"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/wallets/hardware/ledger",
+      "file": "pages/cli/wallets/hardware/ledger.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Using Ledger Nano Hardware Wallets in the Solana CLI",
+      "bytes": 8766,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Using Ledger Nano Hardware Wallets in the Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Before You Begin"
+        },
+        {
+          "level": 2,
+          "text": "Use Ledger Nano with Solana CLI"
+        },
+        {
+          "level": 3,
+          "text": "View your Wallet ID"
+        },
+        {
+          "level": 3,
+          "text": "View your Wallet Addresses"
+        },
+        {
+          "level": 3,
+          "text": "View your Balance"
+        },
+        {
+          "level": 3,
+          "text": "Send SOL from a Nano"
+        },
+        {
+          "level": 2,
+          "text": "Advanced Operations"
+        },
+        {
+          "level": 3,
+          "text": "Manage Multiple Hardware Wallets"
+        },
+        {
+          "level": 2,
+          "text": "Troubleshooting"
+        },
+        {
+          "level": 3,
+          "text": "Keypair URL parameters are ignored in zsh"
+        },
+        {
+          "level": 2,
+          "text": "Support"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/wallets/hardware/trezor",
+      "file": "pages/cli/wallets/hardware/trezor.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Using Trezor Hardware Wallets in the Solana CLI",
+      "bytes": 4526,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Using Trezor Hardware Wallets in the Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Before You Begin"
+        },
+        {
+          "level": 2,
+          "text": "Use Trezor Model T, Safe 3, or Safe 5 with Solana CLI"
+        },
+        {
+          "level": 3,
+          "text": "View your Wallet Addresses"
+        },
+        {
+          "level": 3,
+          "text": "Wallet Operations"
+        },
+        {
+          "level": 2,
+          "text": "Troubleshooting"
+        },
+        {
+          "level": 3,
+          "text": "Keypair URL parameters are ignored in zsh"
+        },
+        {
+          "level": 2,
+          "text": "Support"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/cli/wallets/paper",
+      "file": "pages/cli/wallets/paper.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Paper Wallets using the Solana CLI",
+      "bytes": 7789,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Paper Wallets using the Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Overview"
+        },
+        {
+          "level": 2,
+          "text": "Paper Wallet Usage"
+        },
+        {
+          "level": 2,
+          "text": "Before You Begin"
+        },
+        {
+          "level": 3,
+          "text": "Check your installation"
+        },
+        {
+          "level": 2,
+          "text": "Creating a Paper Wallet"
+        },
+        {
+          "level": 3,
+          "text": "Seed Phrase Generation"
+        },
+        {
+          "level": 3,
+          "text": "Public Key Derivation"
+        },
+        {
+          "level": 3,
+          "text": "Hierarchical Derivation"
+        },
+        {
+          "level": 2,
+          "text": "Verifying the Keypair"
+        },
+        {
+          "level": 2,
+          "text": "Checking Account Balance"
+        },
+        {
+          "level": 2,
+          "text": "Creating Multiple Paper Wallet Addresses"
+        },
+        {
+          "level": 2,
+          "text": "Support"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/clusters/",
+      "file": "pages/clusters/index.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Overview of a Solana Cluster",
+      "bytes": 5372,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Overview of a Solana Cluster"
+        },
+        {
+          "level": 2,
+          "text": "Creating a Cluster"
+        },
+        {
+          "level": 2,
+          "text": "Joining a Cluster"
+        },
+        {
+          "level": 2,
+          "text": "Sending Transactions to a Cluster"
+        },
+        {
+          "level": 2,
+          "text": "Confirming Transactions"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/clusters/available",
+      "file": "pages/clusters/available.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Available Solana Clusters",
+      "bytes": 6886,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Available Solana Clusters"
+        },
+        {
+          "level": 2,
+          "text": "Devnet"
+        },
+        {
+          "level": 5,
+          "text": "Example `solana` command-line configuration"
+        },
+        {
+          "level": 5,
+          "text": "Example `agave-validator` command-line"
+        },
+        {
+          "level": 2,
+          "text": "Testnet"
+        },
+        {
+          "level": 5,
+          "text": "Example `solana` command-line configuration"
+        },
+        {
+          "level": 5,
+          "text": "Example `agave-validator` command-line"
+        },
+        {
+          "level": 2,
+          "text": "Mainnet Beta"
+        },
+        {
+          "level": 5,
+          "text": "Example `solana` command-line configuration"
+        },
+        {
+          "level": 5,
+          "text": "Example `agave-validator` command-line"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/clusters/benchmark",
+      "file": "pages/clusters/benchmark.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Benchmark a Cluster",
+      "bytes": 5808,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Benchmark a Cluster"
+        },
+        {
+          "level": 3,
+          "text": "Configuration Setup"
+        },
+        {
+          "level": 3,
+          "text": "Faucet"
+        },
+        {
+          "level": 3,
+          "text": "Singlenode Testnet"
+        },
+        {
+          "level": 3,
+          "text": "Multinode Testnet"
+        },
+        {
+          "level": 3,
+          "text": "Testnet Client Demo"
+        },
+        {
+          "level": 3,
+          "text": "Testnet Debugging"
+        },
+        {
+          "level": 2,
+          "text": "Developer Testnet"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/clusters/metrics",
+      "file": "pages/clusters/metrics.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Solana Cluster Performance Metrics",
+      "bytes": 2344,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Solana Cluster Performance Metrics"
+        },
+        {
+          "level": 2,
+          "text": "TPS"
+        },
+        {
+          "level": 2,
+          "text": "Confirmation Time"
+        },
+        {
+          "level": 2,
+          "text": "Hardware setup"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/clusters/testnet",
+      "file": "pages/clusters/testnet.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Test Network Management",
+      "bytes": 10858,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Test Network Management"
+        },
+        {
+          "level": 3,
+          "text": "Cloud account prerequisites"
+        },
+        {
+          "level": 4,
+          "text": "GCP"
+        },
+        {
+          "level": 4,
+          "text": "AWS"
+        },
+        {
+          "level": 2,
+          "text": "Metrics configuration (Optional)"
+        },
+        {
+          "level": 3,
+          "text": "Preparation"
+        },
+        {
+          "level": 3,
+          "text": "To set up the metrics"
+        },
+        {
+          "level": 3,
+          "text": "To validate that your database and metrics environment variables are set up 100% correctly"
+        },
+        {
+          "level": 2,
+          "text": "Quick Start"
+        },
+        {
+          "level": 1,
+          "text": "In Agave repo"
+        },
+        {
+          "level": 1,
+          "text": "Create a GCE testnet with 4 additional validator nodes (beyond the bootstrap node) and 1 client (billing starts here)"
+        },
+        {
+          "level": 1,
+          "text": "Configure the metrics database and validate credentials using environment variable `SOLANA_METRICS_CONFIG` (skip this if you are not using metrics)"
+        },
+        {
+          "level": 1,
+          "text": "Deploy the network from the local workspace and start processes on all nodes including transaction-bench on the client node"
+        },
+        {
+          "level": 1,
+          "text": "Show a help to ssh into any testnet node to access logs/etc"
+        },
+        {
+          "level": 1,
+          "text": "Stop running processes on all nodes"
+        },
+        {
+          "level": 1,
+          "text": "Dispose of the network (billing stops here)"
+        },
+        {
+          "level": 2,
+          "text": "Full guide"
+        },
+        {
+          "level": 1,
+          "text": "source ip list  use as ${validatorIpList[4]}"
+        },
+        {
+          "level": 1,
+          "text": "airdrop"
+        },
+        {
+          "level": 1,
+          "text": "check feature"
+        },
+        {
+          "level": 1,
+          "text": "activate a feature"
+        },
+        {
+          "level": 1,
+          "text": "check the stakes on current validators"
+        },
+        {
+          "level": 2,
+          "text": "Tips"
+        },
+        {
+          "level": 3,
+          "text": "Automation"
+        },
+        {
+          "level": 1,
+          "text": "Create the testnet with reasonable node sizes for a small test"
+        },
+        {
+          "level": 1,
+          "text": "This particular one will have 7 nodes: 1 bootstrap validator, 4 regular validators, and 2 clients"
+        },
+        {
+          "level": 1,
+          "text": "Patch metrics config from env into config file"
+        },
+        {
+          "level": 1,
+          "text": "Enable metrics and start the network (this will also build software)"
+        },
+        {
+          "level": 3,
+          "text": "Inscrutable \"nothing works everything times out state\""
+        },
+        {
+          "level": 3,
+          "text": "Running the network over public IP addresses"
+        },
+        {
+          "level": 3,
+          "text": "Deploying a tarball-based network"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/consensus/alpenglow",
+      "file": "pages/consensus/alpenglow.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Alpenglow",
+      "bytes": 5239,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Alpenglow"
+        },
+        {
+          "level": 2,
+          "text": "Operator Changes"
+        },
+        {
+          "level": 2,
+          "text": "Consensus Access for Unstaked Validators"
+        },
+        {
+          "level": 3,
+          "text": "Tier 3: Receive Consensus Information Through Blocks"
+        },
+        {
+          "level": 3,
+          "text": "Tier 2: Partner with an Admitted Validator"
+        },
+        {
+          "level": 3,
+          "text": "Tier 1: Become an Admitted Validator"
+        },
+        {
+          "level": 2,
+          "text": "Block Footers and Geyser Plugins"
+        },
+        {
+          "level": 2,
+          "text": "Clock Sysvar"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/consensus/commitments",
+      "file": "pages/consensus/commitments.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Solana Commitment Status",
+      "bytes": 1379,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Solana Commitment Status"
+        },
+        {
+          "level": 2,
+          "text": "Tower BFT"
+        },
+        {
+          "level": 2,
+          "text": "Alpenglow"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/consensus/fork-generation",
+      "file": "pages/consensus/fork-generation.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Fork Generation",
+      "bytes": 15669,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Fork Generation"
+        },
+        {
+          "level": 2,
+          "text": "Overview"
+        },
+        {
+          "level": 3,
+          "text": "Forking example"
+        },
+        {
+          "level": 2,
+          "text": "Message Flow"
+        },
+        {
+          "level": 2,
+          "text": "Partitions, Forks"
+        },
+        {
+          "level": 3,
+          "text": "Validator's View"
+        },
+        {
+          "level": 4,
+          "text": "Time Progression"
+        },
+        {
+          "level": 4,
+          "text": "Time Division"
+        },
+        {
+          "level": 3,
+          "text": "Leader's View"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/consensus/leader-rotation",
+      "file": "pages/consensus/leader-rotation.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Solana Leader Rotation",
+      "bytes": 8196,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Solana Leader Rotation"
+        },
+        {
+          "level": 2,
+          "text": "Leader Schedule Rotation"
+        },
+        {
+          "level": 3,
+          "text": "Leader Schedule Rotation with Epoch Sized Partitions."
+        },
+        {
+          "level": 2,
+          "text": "Leader Schedule Generation at Genesis"
+        },
+        {
+          "level": 2,
+          "text": "Leader Schedule Generation Algorithm"
+        },
+        {
+          "level": 2,
+          "text": "Schedule Attack Vectors"
+        },
+        {
+          "level": 3,
+          "text": "Seed"
+        },
+        {
+          "level": 3,
+          "text": "Active Set"
+        },
+        {
+          "level": 3,
+          "text": "Staking"
+        },
+        {
+          "level": 3,
+          "text": "Validator operational key loss"
+        },
+        {
+          "level": 2,
+          "text": "Appending Entries"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/consensus/managing-forks",
+      "file": "pages/consensus/managing-forks.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Managing Forks",
+      "bytes": 2638,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Managing Forks"
+        },
+        {
+          "level": 2,
+          "text": "Forks"
+        },
+        {
+          "level": 2,
+          "text": "Pruning and Squashing"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/consensus/stake-delegation-and-rewards",
+      "file": "pages/consensus/stake-delegation-and-rewards.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Stake Delegation and Rewards",
+      "bytes": 15411,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Stake Delegation and Rewards"
+        },
+        {
+          "level": 2,
+          "text": "Basic Design"
+        },
+        {
+          "level": 2,
+          "text": "Passive Delegation"
+        },
+        {
+          "level": 2,
+          "text": "Vote and Stake accounts"
+        },
+        {
+          "level": 3,
+          "text": "VoteState"
+        },
+        {
+          "level": 3,
+          "text": "VoteInstruction::Initialize(VoteInit)"
+        },
+        {
+          "level": 3,
+          "text": "VoteInstruction::Authorize(Pubkey, VoteAuthorize)"
+        },
+        {
+          "level": 3,
+          "text": "VoteInstruction::AuthorizeWithSeed(VoteAuthorizeWithSeedArgs)"
+        },
+        {
+          "level": 3,
+          "text": "VoteInstruction::Vote(Vote)"
+        },
+        {
+          "level": 3,
+          "text": "StakeStateV2"
+        },
+        {
+          "level": 3,
+          "text": "StakeStateV2::Stake"
+        },
+        {
+          "level": 3,
+          "text": "StakeStateV2::RewardsPool"
+        },
+        {
+          "level": 3,
+          "text": "StakeInstruction::DelegateStake"
+        },
+        {
+          "level": 3,
+          "text": "StakeInstruction::Authorize(Pubkey, StakeAuthorize)"
+        },
+        {
+          "level": 3,
+          "text": "StakeInstruction::Deactivate"
+        },
+        {
+          "level": 3,
+          "text": "StakeInstruction::Withdraw(u64)"
+        },
+        {
+          "level": 2,
+          "text": "Benefits of the design"
+        },
+        {
+          "level": 2,
+          "text": "Example Callflow"
+        },
+        {
+          "level": 2,
+          "text": "Staking Rewards"
+        },
+        {
+          "level": 3,
+          "text": "Basics"
+        },
+        {
+          "level": 3,
+          "text": "Economics"
+        },
+        {
+          "level": 3,
+          "text": "Earning credits"
+        },
+        {
+          "level": 3,
+          "text": "Stake warmup, cooldown, withdrawal"
+        },
+        {
+          "level": 4,
+          "text": "Warmup example"
+        },
+        {
+          "level": 3,
+          "text": "Withdrawal"
+        },
+        {
+          "level": 3,
+          "text": "Lock-up"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/consensus/synchronization",
+      "file": "pages/consensus/synchronization.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Synchronization",
+      "bytes": 5339,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Synchronization"
+        },
+        {
+          "level": 2,
+          "text": "Relationship to VDFs"
+        },
+        {
+          "level": 2,
+          "text": "Relationship to Consensus Mechanisms"
+        },
+        {
+          "level": 2,
+          "text": "More on Proof of History"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/consensus/turbine-block-propagation",
+      "file": "pages/consensus/turbine-block-propagation.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Turbine Block Propagation",
+      "bytes": 6209,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Turbine Block Propagation"
+        },
+        {
+          "level": 2,
+          "text": "Layer Structure"
+        },
+        {
+          "level": 3,
+          "text": "Layer Assignment - Weighted Selection"
+        },
+        {
+          "level": 3,
+          "text": "Configuration Values"
+        },
+        {
+          "level": 2,
+          "text": "Shred Propagation Flow"
+        },
+        {
+          "level": 2,
+          "text": "Calculating the required FEC rate"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/consensus/vote-signing",
+      "file": "pages/consensus/vote-signing.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Secure Vote Signing",
+      "bytes": 1736,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Secure Vote Signing"
+        },
+        {
+          "level": 2,
+          "text": "Validators, Vote Signers, and Stakeholders"
+        },
+        {
+          "level": 2,
+          "text": "Validator voting"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/faq",
+      "file": "pages/faq.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Validator Frequently Asked Questions",
+      "bytes": 4039,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Validator Frequently Asked Questions"
+        },
+        {
+          "level": 3,
+          "text": "What is Agave? How is it different from other possible Solana validators?"
+        },
+        {
+          "level": 3,
+          "text": "What is a validator?"
+        },
+        {
+          "level": 3,
+          "text": "What is an RPC node?"
+        },
+        {
+          "level": 3,
+          "text": "What is a cluster?"
+        },
+        {
+          "level": 3,
+          "text": "What is Proof of Stake?"
+        },
+        {
+          "level": 3,
+          "text": "What is Proof of Work? Is running a Solana validator the same as mining?"
+        },
+        {
+          "level": 3,
+          "text": "Who can operate a validator?"
+        },
+        {
+          "level": 3,
+          "text": "Is there a validator set or limited number of validators that can operate?"
+        },
+        {
+          "level": 3,
+          "text": "What are the hardware requirements for running a validator?"
+        },
+        {
+          "level": 3,
+          "text": "Can I run my validator at home?"
+        },
+        {
+          "level": 3,
+          "text": "What skills does a Solana validator operator need?"
+        },
+        {
+          "level": 3,
+          "text": "What are the economics of running a validator?"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/",
+      "file": "pages/implemented-proposals/index.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Implemented Design Proposals",
+      "bytes": 811,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Implemented Design Proposals"
+        },
+        {
+          "level": 2,
+          "text": "Not Yet Implemented"
+        },
+        {
+          "level": 2,
+          "text": "Submit a New Proposal"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/abi-management",
+      "file": "pages/implemented-proposals/abi-management.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Problem",
+      "bytes": 7753,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Problem"
+        },
+        {
+          "level": 1,
+          "text": "Requirements and objectives"
+        },
+        {
+          "level": 1,
+          "text": "Solution"
+        },
+        {
+          "level": 1,
+          "text": "Definitions"
+        },
+        {
+          "level": 1,
+          "text": "Example"
+        },
+        {
+          "level": 1,
+          "text": "Developer's workflow"
+        },
+        {
+          "level": 1,
+          "text": "Implementation remarks"
+        },
+        {
+          "level": 1,
+          "text": "Implementation details"
+        },
+        {
+          "level": 1,
+          "text": "The ABI digesting process"
+        },
+        {
+          "level": 1,
+          "text": "References"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/bank-timestamp-correction",
+      "file": "pages/implemented-proposals/bank-timestamp-correction.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Bank Timestamp Correction",
+      "bytes": 4126,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Bank Timestamp Correction"
+        },
+        {
+          "level": 2,
+          "text": "Timestamp Correction"
+        },
+        {
+          "level": 3,
+          "text": "Calculating Stake-Weighted Median Timestamp"
+        },
+        {
+          "level": 3,
+          "text": "Bounding Timestamps"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/commitment",
+      "file": "pages/implemented-proposals/commitment.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Calculation RPC",
+      "bytes": 3933,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Calculation RPC"
+        },
+        {
+          "level": 1,
+          "text": "Computation of commitment metric"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/durable-tx-nonces",
+      "file": "pages/implemented-proposals/durable-tx-nonces.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Durable Transaction Nonces",
+      "bytes": 6496,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Durable Transaction Nonces"
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 2,
+          "text": "Requirements"
+        },
+        {
+          "level": 2,
+          "text": "A Contract-based Solution"
+        },
+        {
+          "level": 3,
+          "text": "Contract Mechanics"
+        },
+        {
+          "level": 3,
+          "text": "Runtime Support"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/ed_overview/",
+      "file": "pages/implemented-proposals/ed_overview/index.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Cluster Economics",
+      "bytes": 3466,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Cluster Economics"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/ed_overview/ed_economic_sustainability",
+      "file": "pages/implemented-proposals/ed_overview/ed_economic_sustainability.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Economic Sustainability",
+      "bytes": 988,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Economic Sustainability"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/ed_overview/ed_mvp",
+      "file": "pages/implemented-proposals/ed_overview/ed_mvp.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Economic Design MVP",
+      "bytes": 1394,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Economic Design MVP"
+        },
+        {
+          "level": 2,
+          "text": "MVP Economic Features"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/ed_overview/ed_references",
+      "file": "pages/implemented-proposals/ed_overview/ed_references.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "References",
+      "bytes": 927,
+      "headings": [
+        {
+          "level": 1,
+          "text": "References"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/ed_overview/ed_storage_rent_economics",
+      "file": "pages/implemented-proposals/ed_overview/ed_storage_rent_economics.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Storage Rent Economics",
+      "bytes": 1735,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Storage Rent Economics"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/ed_overview/ed_validation_client_economics/ed_vce_overview",
+      "file": "pages/implemented-proposals/ed_overview/ed_validation_client_economics/ed_vce_overview.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Validation-client Economics",
+      "bytes": 1681,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Validation-client Economics"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/ed_overview/ed_validation_client_economics/ed_vce_state_validation_protocol_based_rewards",
+      "file": "pages/implemented-proposals/ed_overview/ed_validation_client_economics/ed_vce_state_validation_protocol_based_rewards.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Inflation Schedule",
+      "bytes": 5558,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Inflation Schedule"
+        },
+        {
+          "level": 3,
+          "text": "Adjusted Staking Yield"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/ed_overview/ed_validation_client_economics/ed_vce_state_validation_transaction_fees",
+      "file": "pages/implemented-proposals/ed_overview/ed_validation_client_economics/ed_vce_state_validation_transaction_fees.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "State-validation Transaction Fees",
+      "bytes": 3562,
+      "headings": [
+        {
+          "level": 1,
+          "text": "State-validation Transaction Fees"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/ed_overview/ed_validation_client_economics/ed_vce_validation_stake_delegation",
+      "file": "pages/implemented-proposals/ed_overview/ed_validation_client_economics/ed_vce_validation_stake_delegation.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Validation Stake Delegation",
+      "bytes": 2406,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Validation Stake Delegation"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/epoch_accounts_hash",
+      "file": "pages/implemented-proposals/epoch_accounts_hash.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Epoch Accounts Hash",
+      "bytes": 13993,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Epoch Accounts Hash"
+        },
+        {
+          "level": 2,
+          "text": "Background"
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 2,
+          "text": "Proposed Solution"
+        },
+        {
+          "level": 3,
+          "text": "Implementation"
+        },
+        {
+          "level": 4,
+          "text": "Details"
+        },
+        {
+          "level": 4,
+          "text": "Snapshots"
+        },
+        {
+          "level": 5,
+          "text": "1. `X >= first slot in epoch` and `X < start slot`"
+        },
+        {
+          "level": 5,
+          "text": "2. `X == start slot`"
+        },
+        {
+          "level": 5,
+          "text": "3. `X > start slot` and `X < stop slot`"
+        },
+        {
+          "level": 5,
+          "text": "4. `X == stop slot`"
+        },
+        {
+          "level": 5,
+          "text": "5. `X > stop slot` and `X <= last slot in epoch`"
+        },
+        {
+          "level": 4,
+          "text": "Snapshot Verification"
+        },
+        {
+          "level": 4,
+          "text": "Corner Cases"
+        },
+        {
+          "level": 4,
+          "text": "Minimum Slots per Epoch"
+        },
+        {
+          "level": 4,
+          "text": "Warping"
+        },
+        {
+          "level": 4,
+          "text": "Implementation Alternatives"
+        },
+        {
+          "level": 5,
+          "text": "Perform the EAH calculation in the foreground"
+        },
+        {
+          "level": 5,
+          "text": "Remove `stop offset`"
+        },
+        {
+          "level": 5,
+          "text": "Send EAH requests when making a new bank, instead of a new root"
+        },
+        {
+          "level": 3,
+          "text": "Appendix A: All Warping Scenarios"
+        },
+        {
+          "level": 4,
+          "text": "parent slot: `A`, warp slot: `A`"
+        },
+        {
+          "level": 4,
+          "text": "parent slot: `A`, warp slot: `B`"
+        },
+        {
+          "level": 4,
+          "text": "parent slot: `A`, warp slot: `C` or `D`"
+        },
+        {
+          "level": 4,
+          "text": "parent slot: `A`, warp slot: `E`"
+        },
+        {
+          "level": 4,
+          "text": "parent slot: `A`, warp slot: `F`"
+        },
+        {
+          "level": 4,
+          "text": "parent slot: `B`, warp slot: `B`"
+        },
+        {
+          "level": 4,
+          "text": "parent slot: `B`, warp slot: `C` or `D`"
+        },
+        {
+          "level": 4,
+          "text": "parent slot: `B`, warp slot: `E`"
+        },
+        {
+          "level": 4,
+          "text": "parent slot: `B`, warp slot: `F`"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/installer",
+      "file": "pages/implemented-proposals/installer.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Cluster Software Installation and Updates",
+      "bytes": 8398,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Cluster Software Installation and Updates"
+        },
+        {
+          "level": 2,
+          "text": "Motivating Examples"
+        },
+        {
+          "level": 3,
+          "text": "Fetch and run a pre-built installer using a bootstrap curl/shell script"
+        },
+        {
+          "level": 3,
+          "text": "Fetch and run a pre-built installer from a Github release"
+        },
+        {
+          "level": 3,
+          "text": "Build and run the installer from source"
+        },
+        {
+          "level": 3,
+          "text": "Deploy a new update to a cluster"
+        },
+        {
+          "level": 3,
+          "text": "Run a validator node that auto updates itself"
+        },
+        {
+          "level": 2,
+          "text": "On-chain Update Manifest"
+        },
+        {
+          "level": 2,
+          "text": "Release Archive Contents"
+        },
+        {
+          "level": 2,
+          "text": "agave-install Tool"
+        },
+        {
+          "level": 3,
+          "text": "Command-line Interface"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/instruction_introspection",
+      "file": "pages/implemented-proposals/instruction_introspection.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "instruction introspection",
+      "bytes": 1385,
+      "headings": [
+        {
+          "level": 1,
+          "text": "instruction introspection"
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 2,
+          "text": "Solution"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/leader-leader-transition",
+      "file": "pages/implemented-proposals/leader-leader-transition.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Leader-to-Leader Transition",
+      "bytes": 4553,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Leader-to-Leader Transition"
+        },
+        {
+          "level": 2,
+          "text": "Challenges"
+        },
+        {
+          "level": 2,
+          "text": "Leader timeout"
+        },
+        {
+          "level": 2,
+          "text": "Alternative design options"
+        },
+        {
+          "level": 3,
+          "text": "Guard tick at the end of the slot"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/leader-validator-transition",
+      "file": "pages/implemented-proposals/leader-validator-transition.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Leader-to-Validator Transition",
+      "bytes": 4064,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Leader-to-Validator Transition"
+        },
+        {
+          "level": 2,
+          "text": "BankFork"
+        },
+        {
+          "level": 2,
+          "text": "Validator"
+        },
+        {
+          "level": 2,
+          "text": "Slot Leader"
+        },
+        {
+          "level": 2,
+          "text": "PoH Recorder"
+        },
+        {
+          "level": 3,
+          "text": "PoH Recorder when Validating"
+        },
+        {
+          "level": 3,
+          "text": "PoH Recorder when Leading"
+        },
+        {
+          "level": 2,
+          "text": "Validator Loop"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/persistent-account-storage",
+      "file": "pages/implemented-proposals/persistent-account-storage.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Persistent Account Storage",
+      "bytes": 6163,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Persistent Account Storage"
+        },
+        {
+          "level": 2,
+          "text": "Persistent Account Storage"
+        },
+        {
+          "level": 2,
+          "text": "AppendVec"
+        },
+        {
+          "level": 2,
+          "text": "Account Index"
+        },
+        {
+          "level": 3,
+          "text": "Root Forks"
+        },
+        {
+          "level": 2,
+          "text": "Garbage collection"
+        },
+        {
+          "level": 2,
+          "text": "Index Recovery"
+        },
+        {
+          "level": 2,
+          "text": "Snapshots"
+        },
+        {
+          "level": 2,
+          "text": "Performance"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/readonly-accounts",
+      "file": "pages/implemented-proposals/readonly-accounts.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Read-Only Accounts",
+      "bytes": 2488,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Read-Only Accounts"
+        },
+        {
+          "level": 2,
+          "text": "Runtime handling"
+        },
+        {
+          "level": 2,
+          "text": "Account Lock Optimizations"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/reliable-vote-transmission",
+      "file": "pages/implemented-proposals/reliable-vote-transmission.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Reliable Vote Transmission",
+      "bytes": 5365,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Reliable Vote Transmission"
+        },
+        {
+          "level": 2,
+          "text": "Challenges"
+        },
+        {
+          "level": 2,
+          "text": "Design"
+        },
+        {
+          "level": 2,
+          "text": "How this design solves the Challenges"
+        },
+        {
+          "level": 2,
+          "text": "Performance"
+        },
+        {
+          "level": 2,
+          "text": "Two step implementation rollout"
+        },
+        {
+          "level": 3,
+          "text": "Sub 1k validator network"
+        },
+        {
+          "level": 3,
+          "text": "Sub 20k network"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/rent",
+      "file": "pages/implemented-proposals/rent.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Rent",
+      "bytes": 6051,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Rent"
+        },
+        {
+          "level": 2,
+          "text": "Two-tiered rent regime"
+        },
+        {
+          "level": 2,
+          "text": "Timings of collecting rent"
+        },
+        {
+          "level": 2,
+          "text": "Actual processing of collecting rent"
+        },
+        {
+          "level": 2,
+          "text": "Design considerations"
+        },
+        {
+          "level": 3,
+          "text": "Current design rationale"
+        },
+        {
+          "level": 3,
+          "text": "Ad-hoc collection"
+        },
+        {
+          "level": 3,
+          "text": "System instruction for collecting rent"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/repair-service",
+      "file": "pages/implemented-proposals/repair-service.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Repair Service",
+      "bytes": 5067,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Repair Service"
+        },
+        {
+          "level": 2,
+          "text": "Repair Service"
+        },
+        {
+          "level": 2,
+          "text": "Challenges:"
+        },
+        {
+          "level": 2,
+          "text": "Repair-related primitives"
+        },
+        {
+          "level": 2,
+          "text": "Repair Request Protocols"
+        },
+        {
+          "level": 2,
+          "text": "Repair Response Protocol"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/rpc-transaction-history",
+      "file": "pages/implemented-proposals/rpc-transaction-history.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Long term RPC Transaction History",
+      "bytes": 5630,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Long term RPC Transaction History"
+        },
+        {
+          "level": 2,
+          "text": "Table Schema"
+        },
+        {
+          "level": 2,
+          "text": "Accessing BigTable"
+        },
+        {
+          "level": 2,
+          "text": "Data Population"
+        },
+        {
+          "level": 3,
+          "text": "Block Table: `block`"
+        },
+        {
+          "level": 3,
+          "text": "Account Address Transaction Signature Lookup Table: `tx-by-addr`"
+        },
+        {
+          "level": 3,
+          "text": "Transaction Signature Lookup Table: `tx`"
+        },
+        {
+          "level": 3,
+          "text": "Entries Table: `entries`"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/snapshot-verification",
+      "file": "pages/implemented-proposals/snapshot-verification.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Snapshot Verification",
+      "bytes": 3001,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Snapshot Verification"
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 2,
+          "text": "Solution"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/staking-rewards",
+      "file": "pages/implemented-proposals/staking-rewards.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Staking Rewards",
+      "bytes": 4848,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Staking Rewards"
+        },
+        {
+          "level": 2,
+          "text": "General Overview"
+        },
+        {
+          "level": 2,
+          "text": "Penalties"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/testing-programs",
+      "file": "pages/implemented-proposals/testing-programs.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Testing Programs",
+      "bytes": 2721,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Testing Programs"
+        },
+        {
+          "level": 2,
+          "text": "The AsyncClient and SyncClient Traits"
+        },
+        {
+          "level": 3,
+          "text": "TpuClient for the TPU"
+        },
+        {
+          "level": 2,
+          "text": "Low-level testing"
+        },
+        {
+          "level": 3,
+          "text": "BankClient for the Bank"
+        },
+        {
+          "level": 2,
+          "text": "Unit-testing with the Runtime"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/tower-bft",
+      "file": "pages/implemented-proposals/tower-bft.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Tower BFT",
+      "bytes": 11566,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Tower BFT"
+        },
+        {
+          "level": 2,
+          "text": "Time"
+        },
+        {
+          "level": 2,
+          "text": "Votes"
+        },
+        {
+          "level": 2,
+          "text": "Lockouts"
+        },
+        {
+          "level": 2,
+          "text": "Algorithm"
+        },
+        {
+          "level": 3,
+          "text": "Vote Tower"
+        },
+        {
+          "level": 3,
+          "text": "Cost of Rollback"
+        },
+        {
+          "level": 3,
+          "text": "Threshold Check"
+        },
+        {
+          "level": 3,
+          "text": "Algorithm parameters"
+        },
+        {
+          "level": 3,
+          "text": "Fork Choice"
+        },
+        {
+          "level": 3,
+          "text": "Voting Algorithm"
+        },
+        {
+          "level": 2,
+          "text": "PoH ASIC Resistance"
+        },
+        {
+          "level": 3,
+          "text": "ASIC Rollback"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/transaction-fees",
+      "file": "pages/implemented-proposals/transaction-fees.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Deterministic Transaction Fees",
+      "bytes": 1011,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Deterministic Transaction Fees"
+        },
+        {
+          "level": 2,
+          "text": "Calculating fees"
+        },
+        {
+          "level": 2,
+          "text": "Fee Parameters"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/implemented-proposals/validator-timestamp-oracle",
+      "file": "pages/implemented-proposals/validator-timestamp-oracle.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Validator Timestamp Oracle",
+      "bytes": 5359,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Validator Timestamp Oracle"
+        },
+        {
+          "level": 2,
+          "text": "Recording Time"
+        },
+        {
+          "level": 3,
+          "text": "Vote Accounts"
+        },
+        {
+          "level": 3,
+          "text": "Vote Program"
+        },
+        {
+          "level": 2,
+          "text": "Calculating Stake-Weighted Mean Timestamp"
+        },
+        {
+          "level": 2,
+          "text": "Calculating Estimated Time for a Particular Block"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/",
+      "file": "pages/operations/index.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Operating a Validator",
+      "bytes": 454,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Operating a Validator"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/best-practices/general",
+      "file": "pages/operations/best-practices/general.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Agave Validator Operations Best Practices",
+      "bytes": 8823,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Agave Validator Operations Best Practices"
+        },
+        {
+          "level": 2,
+          "text": "Educational Workshops"
+        },
+        {
+          "level": 2,
+          "text": "Community Validator calls"
+        },
+        {
+          "level": 3,
+          "text": "Solana Foundation Validator Discussion"
+        },
+        {
+          "level": 3,
+          "text": "Community Led Validator Call"
+        },
+        {
+          "level": 2,
+          "text": "Help with the validator command line"
+        },
+        {
+          "level": 2,
+          "text": "Restarting your validator"
+        },
+        {
+          "level": 2,
+          "text": "Upgrading"
+        },
+        {
+          "level": 3,
+          "text": "Building the newest version from source"
+        },
+        {
+          "level": 3,
+          "text": "Restart"
+        },
+        {
+          "level": 3,
+          "text": "Verifying version"
+        },
+        {
+          "level": 2,
+          "text": "Snapshots"
+        },
+        {
+          "level": 3,
+          "text": "Downloading Snapshots"
+        },
+        {
+          "level": 2,
+          "text": "Regularly Check Account Balances"
+        },
+        {
+          "level": 2,
+          "text": "Withdrawing From The Vote Account"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/best-practices/monitoring",
+      "file": "pages/operations/best-practices/monitoring.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Agave Validator Monitoring Best Practices",
+      "bytes": 7108,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Agave Validator Monitoring Best Practices"
+        },
+        {
+          "level": 2,
+          "text": "Agave Watchtower"
+        },
+        {
+          "level": 3,
+          "text": "Getting Started"
+        },
+        {
+          "level": 3,
+          "text": "Best Practices"
+        },
+        {
+          "level": 3,
+          "text": "Setup Telegram Notifications"
+        },
+        {
+          "level": 4,
+          "text": "Create a Bot Using BotFather"
+        },
+        {
+          "level": 4,
+          "text": "Send a Message to The Bot"
+        },
+        {
+          "level": 4,
+          "text": "Create Telegram Group"
+        },
+        {
+          "level": 4,
+          "text": "Set Environment Variables For Watchtower"
+        },
+        {
+          "level": 4,
+          "text": "Restart agave-watchtower"
+        },
+        {
+          "level": 2,
+          "text": "Collecting metrics"
+        },
+        {
+          "level": 3,
+          "text": "metrics.solana.com"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/best-practices/security",
+      "file": "pages/operations/best-practices/security.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Agave Validator Security Best Practices",
+      "bytes": 3055,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Agave Validator Security Best Practices"
+        },
+        {
+          "level": 2,
+          "text": "Keep Your System Up To Date"
+        },
+        {
+          "level": 2,
+          "text": "DO NOT Store Your Withdrawer Key On Your Validator Machine"
+        },
+        {
+          "level": 2,
+          "text": "DO NOT Run The Solana Validator as a Root User"
+        },
+        {
+          "level": 2,
+          "text": "Close Ports That Are Not In Use"
+        },
+        {
+          "level": 2,
+          "text": "Eliminate Brute Force Attacks With fail2ban"
+        },
+        {
+          "level": 2,
+          "text": "DO NOT Use Password Authentication for SSH"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/guides/restart-cluster",
+      "file": "pages/operations/guides/restart-cluster.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Restarting a Solana Cluster",
+      "bytes": 5669,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Restarting a Solana Cluster"
+        },
+        {
+          "level": 3,
+          "text": "Step 1. Identify the latest optimistically confirmed slot for the cluster"
+        },
+        {
+          "level": 3,
+          "text": "Step 2. Stop the validator(s)"
+        },
+        {
+          "level": 3,
+          "text": "Step 3. Optionally install the new solana version"
+        },
+        {
+          "level": 3,
+          "text": "Step 4. Create a new snapshot for slot `SLOT_X` with a hard fork at slot `SLOT_X`"
+        },
+        {
+          "level": 3,
+          "text": "Step 5. Announce the restart on Discord:"
+        },
+        {
+          "level": 3,
+          "text": "Step 7. Wait and listen"
+        },
+        {
+          "level": 2,
+          "text": "Troubleshooting"
+        },
+        {
+          "level": 3,
+          "text": "80% of the stake didn't participate in the restart, now what?"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/guides/validator-failover",
+      "file": "pages/operations/guides/validator-failover.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Validator Guide: Setup Node Failover",
+      "bytes": 5509,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Validator Guide: Setup Node Failover"
+        },
+        {
+          "level": 2,
+          "text": "Changes for Alpenglow"
+        },
+        {
+          "level": 3,
+          "text": "If the Vote History File Is Unavailable"
+        },
+        {
+          "level": 2,
+          "text": "Setup"
+        },
+        {
+          "level": 3,
+          "text": "Generating an Unstaked Secondary Identity"
+        },
+        {
+          "level": 3,
+          "text": "Validator Startup Script Modifications"
+        },
+        {
+          "level": 3,
+          "text": "Creating Identity Symlinks"
+        },
+        {
+          "level": 3,
+          "text": "Transition Preparation Checklist"
+        },
+        {
+          "level": 3,
+          "text": "Transition Process"
+        },
+        {
+          "level": 4,
+          "text": "Active Validator"
+        },
+        {
+          "level": 1,
+          "text": "example script of the above steps - change specifics such as user / IP / ledger path"
+        },
+        {
+          "level": 1,
+          "text": "Tower BFT"
+        },
+        {
+          "level": 1,
+          "text": "Alpenglow"
+        },
+        {
+          "level": 4,
+          "text": "Inactive Validator"
+        },
+        {
+          "level": 1,
+          "text": "example script of the above steps"
+        },
+        {
+          "level": 1,
+          "text": "Tower BFT requires the tower file explicitly"
+        },
+        {
+          "level": 1,
+          "text": "Alpenglow requires the vote history file by default"
+        },
+        {
+          "level": 3,
+          "text": "Verification"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/guides/validator-info",
+      "file": "pages/operations/guides/validator-info.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Validator Guide: Publishing Validator Info",
+      "bytes": 1829,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Validator Guide: Publishing Validator Info"
+        },
+        {
+          "level": 2,
+          "text": "Run solana validator-info"
+        },
+        {
+          "level": 2,
+          "text": "Example Commands"
+        },
+        {
+          "level": 2,
+          "text": "Keybase"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/guides/validator-monitor",
+      "file": "pages/operations/guides/validator-monitor.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Validator Guide: Monitoring a Validator",
+      "bytes": 1976,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Validator Guide: Monitoring a Validator"
+        },
+        {
+          "level": 2,
+          "text": "Check Gossip"
+        },
+        {
+          "level": 2,
+          "text": "Check Your Balance"
+        },
+        {
+          "level": 2,
+          "text": "Check Vote Activity"
+        },
+        {
+          "level": 2,
+          "text": "Get Cluster Info"
+        },
+        {
+          "level": 1,
+          "text": "Similar to solana-gossip, you should see your validator in the list of cluster nodes"
+        },
+        {
+          "level": 1,
+          "text": "If your validator is properly voting, it should appear in the list of `current` vote accounts. If staked, `stake` should be > 0"
+        },
+        {
+          "level": 1,
+          "text": "Returns the current leader schedule"
+        },
+        {
+          "level": 1,
+          "text": "Returns info about the current epoch. slotIndex should progress on subsequent calls."
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/guides/validator-stake",
+      "file": "pages/operations/guides/validator-stake.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Validator Guide: Staking",
+      "bytes": 6982,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Validator Guide: Staking"
+        },
+        {
+          "level": 2,
+          "text": "Monitoring Catch Up"
+        },
+        {
+          "level": 2,
+          "text": "Create Stake Keypair"
+        },
+        {
+          "level": 2,
+          "text": "Delegate Stake"
+        },
+        {
+          "level": 2,
+          "text": "Validator Stake Warm-up"
+        },
+        {
+          "level": 2,
+          "text": "Validator Rewards"
+        },
+        {
+          "level": 2,
+          "text": "Monitor Your Staked Validator"
+        },
+        {
+          "level": 2,
+          "text": "Deactivating Stake"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/guides/validator-start",
+      "file": "pages/operations/guides/validator-start.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Validator Guide: Starting a Validator",
+      "bytes": 15349,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Validator Guide: Starting a Validator"
+        },
+        {
+          "level": 2,
+          "text": "Configure Solana CLI"
+        },
+        {
+          "level": 2,
+          "text": "Confirm The Cluster Is Reachable"
+        },
+        {
+          "level": 2,
+          "text": "System Tuning"
+        },
+        {
+          "level": 3,
+          "text": "Linux"
+        },
+        {
+          "level": 4,
+          "text": "**Optimize sysctl knobs**"
+        },
+        {
+          "level": 1,
+          "text": "Increase max UDP buffer sizes"
+        },
+        {
+          "level": 1,
+          "text": "Increase memory mapped files limit"
+        },
+        {
+          "level": 1,
+          "text": "Increase number of allowed open file descriptors"
+        },
+        {
+          "level": 4,
+          "text": "**Increase systemd and session file limits**"
+        },
+        {
+          "level": 1,
+          "text": "Increase process file descriptor count limit"
+        },
+        {
+          "level": 1,
+          "text": "Increase memory locked limit (kB)"
+        },
+        {
+          "level": 3,
+          "text": "Close all open sessions (log out then, in again) ###"
+        },
+        {
+          "level": 4,
+          "text": "System Clock"
+        },
+        {
+          "level": 2,
+          "text": "Generate identity"
+        },
+        {
+          "level": 3,
+          "text": "Paper Wallet identity"
+        },
+        {
+          "level": 3,
+          "text": "Vanity Keypair"
+        },
+        {
+          "level": 2,
+          "text": "More Solana CLI Configuration"
+        },
+        {
+          "level": 2,
+          "text": "Airdrop & Check Validator Balance"
+        },
+        {
+          "level": 2,
+          "text": "Create Authorized Withdrawer Account"
+        },
+        {
+          "level": 2,
+          "text": "Create Vote Account"
+        },
+        {
+          "level": 2,
+          "text": "Known validators"
+        },
+        {
+          "level": 2,
+          "text": "Connect Your Validator"
+        },
+        {
+          "level": 3,
+          "text": "Controlling local network port allocation"
+        },
+        {
+          "level": 3,
+          "text": "Limiting ledger size to conserve disk space"
+        },
+        {
+          "level": 3,
+          "text": "Systemd Unit"
+        },
+        {
+          "level": 3,
+          "text": "Logging"
+        },
+        {
+          "level": 4,
+          "text": "Log output tuning"
+        },
+        {
+          "level": 4,
+          "text": "Log rotation"
+        },
+        {
+          "level": 4,
+          "text": "Using logrotate"
+        },
+        {
+          "level": 1,
+          "text": "Setup log rotation"
+        },
+        {
+          "level": 3,
+          "text": "Account indexing"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/guides/validator-troubleshoot",
+      "file": "pages/operations/guides/validator-troubleshoot.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Validator Guide: Troubleshooting",
+      "bytes": 2096,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Validator Guide: Troubleshooting"
+        },
+        {
+          "level": 2,
+          "text": "Useful Links & Discussion"
+        },
+        {
+          "level": 2,
+          "text": "Blockstore"
+        },
+        {
+          "level": 2,
+          "text": "Upgrade"
+        },
+        {
+          "level": 2,
+          "text": "Downgrade"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/guides/vote-accounts",
+      "file": "pages/operations/guides/vote-accounts.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Validator Guide: Vote Account Management",
+      "bytes": 17246,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Validator Guide: Vote Account Management"
+        },
+        {
+          "level": 2,
+          "text": "Create a Vote Account"
+        },
+        {
+          "level": 3,
+          "text": "Configure an Existing Vote Account"
+        },
+        {
+          "level": 3,
+          "text": "Set the BLS Public Key"
+        },
+        {
+          "level": 2,
+          "text": "Vote Account Structure"
+        },
+        {
+          "level": 3,
+          "text": "Vote Account Address"
+        },
+        {
+          "level": 3,
+          "text": "Validator Admission Ticket"
+        },
+        {
+          "level": 4,
+          "text": "Fund the VAT with Commission Revenue"
+        },
+        {
+          "level": 3,
+          "text": "Validator Identity"
+        },
+        {
+          "level": 3,
+          "text": "Vote Authority"
+        },
+        {
+          "level": 3,
+          "text": "Authorized Withdrawer"
+        },
+        {
+          "level": 3,
+          "text": "Commission"
+        },
+        {
+          "level": 2,
+          "text": "Key Rotation"
+        },
+        {
+          "level": 3,
+          "text": "Vote Account Validator Identity"
+        },
+        {
+          "level": 3,
+          "text": "Vote Account Authorized Voter"
+        },
+        {
+          "level": 3,
+          "text": "Vote Account Authorized Withdrawer"
+        },
+        {
+          "level": 3,
+          "text": "Consider Durable Nonces for a Trustless Transfer of the Authorized Voter or Withdrawer"
+        },
+        {
+          "level": 2,
+          "text": "Close a Vote Account"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/prerequisites",
+      "file": "pages/operations/prerequisites.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Agave Validator Prerequisites",
+      "bytes": 2558,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Agave Validator Prerequisites"
+        },
+        {
+          "level": 2,
+          "text": "How to be a good Validator Operator"
+        },
+        {
+          "level": 2,
+          "text": "Can I use my computer at home?"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/requirements",
+      "file": "pages/operations/requirements.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Agave Validator Requirements",
+      "bytes": 5646,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Agave Validator Requirements"
+        },
+        {
+          "level": 2,
+          "text": "Minimum SOL requirements"
+        },
+        {
+          "level": 2,
+          "text": "Hardware Recommendations"
+        },
+        {
+          "level": 2,
+          "text": "Virtual machines on Cloud Platforms"
+        },
+        {
+          "level": 2,
+          "text": "Docker"
+        },
+        {
+          "level": 2,
+          "text": "Software"
+        },
+        {
+          "level": 2,
+          "text": "Networking"
+        },
+        {
+          "level": 3,
+          "text": "Firewall"
+        },
+        {
+          "level": 4,
+          "text": "Required"
+        },
+        {
+          "level": 4,
+          "text": "Recommended"
+        },
+        {
+          "level": 4,
+          "text": "Optional"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/running-with-af-xdp",
+      "file": "pages/operations/running-with-af-xdp.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Running with AF_XDP",
+      "bytes": 6326,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Running with AF_XDP"
+        },
+        {
+          "level": 2,
+          "text": "Configuration"
+        },
+        {
+          "level": 1,
+          "text": "OR"
+        },
+        {
+          "level": 2,
+          "text": "Conclusion"
+        },
+        {
+          "level": 2,
+          "text": "Troubleshooting"
+        },
+        {
+          "level": 2,
+          "text": "Debug Data Collection"
+        },
+        {
+          "level": 2,
+          "text": "XDP / Zero-Copy Driver Support Matrix"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/setup-a-validator",
+      "file": "pages/operations/setup-a-validator.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Setup an Agave Validator",
+      "bytes": 19641,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Setup an Agave Validator"
+        },
+        {
+          "level": 2,
+          "text": "Open The Terminal Program"
+        },
+        {
+          "level": 2,
+          "text": "Install The Solana CLI Locally"
+        },
+        {
+          "level": 2,
+          "text": "Create Keys"
+        },
+        {
+          "level": 2,
+          "text": "Create a Vote Account"
+        },
+        {
+          "level": 2,
+          "text": "Save the Withdrawer Keypair Securely"
+        },
+        {
+          "level": 2,
+          "text": "SSH To Your Validator"
+        },
+        {
+          "level": 2,
+          "text": "Update Your Ubuntu Packages"
+        },
+        {
+          "level": 2,
+          "text": "Sol User"
+        },
+        {
+          "level": 2,
+          "text": "Hard Drive Setup"
+        },
+        {
+          "level": 3,
+          "text": "Drive Formatting: Ledger"
+        },
+        {
+          "level": 3,
+          "text": "Mounting Your Drive: Ledger"
+        },
+        {
+          "level": 3,
+          "text": "Formatting And Mounting Drive: AccountsDB"
+        },
+        {
+          "level": 2,
+          "text": "System Tuning"
+        },
+        {
+          "level": 3,
+          "text": "Linux"
+        },
+        {
+          "level": 4,
+          "text": "**Optimize sysctl knobs**"
+        },
+        {
+          "level": 1,
+          "text": "Increase max UDP buffer sizes"
+        },
+        {
+          "level": 1,
+          "text": "Increase memory mapped files limit"
+        },
+        {
+          "level": 1,
+          "text": "Increase number of allowed open file descriptors"
+        },
+        {
+          "level": 4,
+          "text": "**Increase systemd and session file limits**"
+        },
+        {
+          "level": 1,
+          "text": "Increase process file descriptor count limit"
+        },
+        {
+          "level": 1,
+          "text": "Increase memory locked limit (kB)"
+        },
+        {
+          "level": 3,
+          "text": "Close all open sessions (log out then, in again) ###"
+        },
+        {
+          "level": 2,
+          "text": "Copy Key Pairs"
+        },
+        {
+          "level": 2,
+          "text": "Switch to the sol User"
+        },
+        {
+          "level": 2,
+          "text": "Install agave-validator on Remote Machine"
+        },
+        {
+          "level": 2,
+          "text": "Create A Validator Startup Script"
+        },
+        {
+          "level": 2,
+          "text": "Verifying Your Validator Is Working"
+        },
+        {
+          "level": 3,
+          "text": "Tailing The Logs"
+        },
+        {
+          "level": 3,
+          "text": "Gossip Protocol"
+        },
+        {
+          "level": 3,
+          "text": "Solana Validators"
+        },
+        {
+          "level": 3,
+          "text": "Solana Catchup"
+        },
+        {
+          "level": 2,
+          "text": "Create a System Service"
+        },
+        {
+          "level": 2,
+          "text": "Monitoring"
+        },
+        {
+          "level": 2,
+          "text": "Common issues"
+        },
+        {
+          "level": 3,
+          "text": "Out of disk space"
+        },
+        {
+          "level": 3,
+          "text": "Validator not catching up"
+        },
+        {
+          "level": 3,
+          "text": "PoH hashes/second rate is slower than the cluster target"
+        },
+        {
+          "level": 1,
+          "text": "Example if your maximum GHz is 2.8"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/setup-an-rpc-node",
+      "file": "pages/operations/setup-an-rpc-node.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Setup an Agave RPC Node",
+      "bytes": 5627,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Setup an Agave RPC Node"
+        },
+        {
+          "level": 2,
+          "text": "Sample RPC Node"
+        },
+        {
+          "level": 3,
+          "text": "Solana Bigtable"
+        },
+        {
+          "level": 3,
+          "text": "Example Known Validators"
+        },
+        {
+          "level": 2,
+          "text": "Examples for other clusters"
+        },
+        {
+          "level": 2,
+          "text": "Account indexing"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/operations/validator-or-rpc-node",
+      "file": "pages/operations/validator-or-rpc-node.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Consensus Validator or RPC Node?",
+      "bytes": 4584,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Consensus Validator or RPC Node?"
+        },
+        {
+          "level": 2,
+          "text": "Consensus Validators"
+        },
+        {
+          "level": 3,
+          "text": "Economics of running a consensus validator"
+        },
+        {
+          "level": 2,
+          "text": "RPC Nodes"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals",
+      "file": "pages/proposals.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "System Design Proposals",
+      "bytes": 3423,
+      "headings": [
+        {
+          "level": 1,
+          "text": "System Design Proposals"
+        },
+        {
+          "level": 2,
+          "text": "Accepted Proposals"
+        },
+        {
+          "level": 2,
+          "text": "Implemented Proposals"
+        },
+        {
+          "level": 2,
+          "text": "Submit a Design Proposal"
+        },
+        {
+          "level": 3,
+          "text": "After Accepted"
+        },
+        {
+          "level": 3,
+          "text": "After Implemented"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/accepted-design-proposals",
+      "file": "pages/proposals/accepted-design-proposals.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Accepted Design Proposals",
+      "bytes": 919,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Accepted Design Proposals"
+        },
+        {
+          "level": 2,
+          "text": "After Implemented"
+        },
+        {
+          "level": 2,
+          "text": "Submit a New Proposal"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/accounts-db-replication",
+      "file": "pages/proposals/accounts-db-replication.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "AccountsDB Replication for RPC Services",
+      "bytes": 9766,
+      "headings": [
+        {
+          "level": 1,
+          "text": "AccountsDB Replication for RPC Services"
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 2,
+          "text": "Solution Overview"
+        },
+        {
+          "level": 2,
+          "text": "Detailed Solution"
+        },
+        {
+          "level": 3,
+          "text": "Consistency Model"
+        },
+        {
+          "level": 3,
+          "text": "Solana Replica Node"
+        },
+        {
+          "level": 3,
+          "text": "Compatibility Consideration"
+        },
+        {
+          "level": 3,
+          "text": "Replication Setup"
+        },
+        {
+          "level": 3,
+          "text": "Fault Tolerance"
+        },
+        {
+          "level": 3,
+          "text": "Interface"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/bankless-leader",
+      "file": "pages/proposals/bankless-leader.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Bankless Leader",
+      "bytes": 4234,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Bankless Leader"
+        },
+        {
+          "level": 2,
+          "text": "Rationale"
+        },
+        {
+          "level": 2,
+          "text": "Fee Account"
+        },
+        {
+          "level": 2,
+          "text": "Balance Cache"
+        },
+        {
+          "level": 2,
+          "text": "Balance Check"
+        },
+        {
+          "level": 2,
+          "text": "Leader Replay"
+        },
+        {
+          "level": 2,
+          "text": "Leader Replay With Consecutive Blocks"
+        },
+        {
+          "level": 2,
+          "text": "Resetting the Balance Cache"
+        },
+        {
+          "level": 2,
+          "text": "Impact on Clients"
+        },
+        {
+          "level": 3,
+          "text": "Check out the [SIMD here to contribute](https://github.com/solana-foundation/solana-improvement-documents/pull/5)"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/block-confirmation",
+      "file": "pages/proposals/block-confirmation.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Block Confirmation",
+      "bytes": 4342,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Block Confirmation"
+        },
+        {
+          "level": 2,
+          "text": "Current Design"
+        },
+        {
+          "level": 3,
+          "text": "Problems"
+        },
+        {
+          "level": 2,
+          "text": "Proposed Design"
+        },
+        {
+          "level": 3,
+          "text": "No Cross-block State Initially"
+        },
+        {
+          "level": 4,
+          "text": "Logging Confirmation Time"
+        },
+        {
+          "level": 3,
+          "text": "Finality and Payouts"
+        },
+        {
+          "level": 2,
+          "text": "Challenges"
+        },
+        {
+          "level": 3,
+          "text": "On-chain voting"
+        },
+        {
+          "level": 3,
+          "text": "Voting Implications on Previous Blocks"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/cluster-test-framework",
+      "file": "pages/proposals/cluster-test-framework.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Cluster Test Framework",
+      "bytes": 4149,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Cluster Test Framework"
+        },
+        {
+          "level": 2,
+          "text": "Motivation"
+        },
+        {
+          "level": 2,
+          "text": "Design Overview"
+        },
+        {
+          "level": 2,
+          "text": "Test Interface"
+        },
+        {
+          "level": 2,
+          "text": "Cluster Discovery"
+        },
+        {
+          "level": 2,
+          "text": "Cluster Configuration"
+        },
+        {
+          "level": 2,
+          "text": "How to design a new test"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/comprehensive-compute-fees",
+      "file": "pages/proposals/comprehensive-compute-fees.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Comprehensive Compute Fees",
+      "bytes": 7885,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Comprehensive Compute Fees"
+        },
+        {
+          "level": 2,
+          "text": "Motivation"
+        },
+        {
+          "level": 2,
+          "text": "Proposed Solution"
+        },
+        {
+          "level": 3,
+          "text": "Fee"
+        },
+        {
+          "level": 3,
+          "text": "Cost model"
+        },
+        {
+          "level": 3,
+          "text": "Cache account sizes and use them instead of the max"
+        },
+        {
+          "level": 3,
+          "text": "Requestable compute budget caps and heap sizes"
+        },
+        {
+          "level": 3,
+          "text": "Fees for precompiled program failures"
+        },
+        {
+          "level": 3,
+          "text": "Rate governing"
+        },
+        {
+          "level": 3,
+          "text": "Deterministic fees"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/embedding-move",
+      "file": "pages/proposals/embedding-move.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Embedding the Move Language",
+      "bytes": 3909,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Embedding the Move Language"
+        },
+        {
+          "level": 3,
+          "text": "This document is outdated and a new approach to support 'move' is in the works."
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 2,
+          "text": "Proposed Solution"
+        },
+        {
+          "level": 3,
+          "text": "Move VM as a Solana loader"
+        },
+        {
+          "level": 3,
+          "text": "Interacting with Solana programs"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/fee_transaction_priority",
+      "file": "pages/proposals/fee_transaction_priority.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Fee Transaction Priority",
+      "bytes": 9796,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Fee Transaction Priority"
+        },
+        {
+          "level": 3,
+          "text": "Transaction Pipeline"
+        },
+        {
+          "level": 3,
+          "text": "Scheduler Implementation"
+        },
+        {
+          "level": 4,
+          "text": "Components of the `Scheduler`:"
+        },
+        {
+          "level": 4,
+          "text": "Algorithm (Main Loop):"
+        },
+        {
+          "level": 4,
+          "text": "Banking Threads"
+        },
+        {
+          "level": 4,
+          "text": "Handling Completion Signals from BankingStage Threads"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/handle-duplicate-block",
+      "file": "pages/proposals/handle-duplicate-block.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Leader Duplicate Block Slashing",
+      "bytes": 6797,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Leader Duplicate Block Slashing"
+        },
+        {
+          "level": 2,
+          "text": "Primitives"
+        },
+        {
+          "level": 2,
+          "text": "Protocol"
+        },
+        {
+          "level": 3,
+          "text": "The repair problem."
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/interchain-transaction-verification",
+      "file": "pages/proposals/interchain-transaction-verification.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Inter-chain Transaction Verification",
+      "bytes": 13112,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Inter-chain Transaction Verification"
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 2,
+          "text": "Proposed Solution"
+        },
+        {
+          "level": 2,
+          "text": "Terminology"
+        },
+        {
+          "level": 2,
+          "text": "Service"
+        },
+        {
+          "level": 2,
+          "text": "Implementation"
+        },
+        {
+          "level": 3,
+          "text": "SPV engine"
+        },
+        {
+          "level": 3,
+          "text": "SPV program"
+        },
+        {
+          "level": 3,
+          "text": "Proof Request"
+        },
+        {
+          "level": 3,
+          "text": "Request Book"
+        },
+        {
+          "level": 3,
+          "text": "Proof"
+        },
+        {
+          "level": 3,
+          "text": "Client"
+        },
+        {
+          "level": 3,
+          "text": "Prover"
+        },
+        {
+          "level": 3,
+          "text": "Header Store"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/ledger-replication-to-implement",
+      "file": "pages/proposals/ledger-replication-to-implement.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Ledger Replication",
+      "bytes": 19385,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Ledger Replication"
+        },
+        {
+          "level": 2,
+          "text": "Proof of Replication"
+        },
+        {
+          "level": 2,
+          "text": "Optimization with PoH"
+        },
+        {
+          "level": 2,
+          "text": "Network"
+        },
+        {
+          "level": 2,
+          "text": "Constraints"
+        },
+        {
+          "level": 2,
+          "text": "Validation and Replication Protocol"
+        },
+        {
+          "level": 3,
+          "text": "Constants"
+        },
+        {
+          "level": 3,
+          "text": "Validator behavior"
+        },
+        {
+          "level": 3,
+          "text": "Archiver behavior"
+        },
+        {
+          "level": 3,
+          "text": "The PoRep Game"
+        },
+        {
+          "level": 3,
+          "text": "Finding who has a given block of ledger"
+        },
+        {
+          "level": 2,
+          "text": "Sybil attacks"
+        },
+        {
+          "level": 2,
+          "text": "Validator attacks"
+        },
+        {
+          "level": 2,
+          "text": "Reward incentives"
+        },
+        {
+          "level": 2,
+          "text": "Notes"
+        },
+        {
+          "level": 1,
+          "text": "Ledger Replication Not Implemented"
+        },
+        {
+          "level": 2,
+          "text": "Storage epoch"
+        },
+        {
+          "level": 2,
+          "text": "Validator behavior"
+        },
+        {
+          "level": 2,
+          "text": "Archiver behavior"
+        },
+        {
+          "level": 2,
+          "text": "Storage proof contract logic"
+        },
+        {
+          "level": 3,
+          "text": "SubmitMiningProof"
+        },
+        {
+          "level": 3,
+          "text": "ProofValidation"
+        },
+        {
+          "level": 3,
+          "text": "ClaimStorageReward"
+        },
+        {
+          "level": 3,
+          "text": "ChallengeProofValidation"
+        },
+        {
+          "level": 3,
+          "text": "AdvertiseStorageRecentBlockhash"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/log_data",
+      "file": "pages/proposals/log_data.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Program log binary data",
+      "bytes": 5189,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Program log binary data"
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 3,
+          "text": "Events in Solidity"
+        },
+        {
+          "level": 3,
+          "text": "Listening to events in a client"
+        },
+        {
+          "level": 3,
+          "text": "Ethereum Tx in block"
+        },
+        {
+          "level": 3,
+          "text": "Further considerations"
+        },
+        {
+          "level": 2,
+          "text": "Proposed Solution"
+        },
+        {
+          "level": 3,
+          "text": "Considerations"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/off-chain-message-signing",
+      "file": "pages/proposals/off-chain-message-signing.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Off-chain message signing",
+      "bytes": 10778,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Off-chain message signing"
+        },
+        {
+          "level": 2,
+          "text": "Motivation"
+        },
+        {
+          "level": 3,
+          "text": "What changed in version 1"
+        },
+        {
+          "level": 2,
+          "text": "Message format"
+        },
+        {
+          "level": 3,
+          "text": "Signing domain"
+        },
+        {
+          "level": 3,
+          "text": "Version"
+        },
+        {
+          "level": 3,
+          "text": "Required signers"
+        },
+        {
+          "level": 3,
+          "text": "Content"
+        },
+        {
+          "level": 2,
+          "text": "Signing"
+        },
+        {
+          "level": 2,
+          "text": "Verification"
+        },
+        {
+          "level": 2,
+          "text": "Envelope"
+        },
+        {
+          "level": 2,
+          "text": "Runtime considerations"
+        },
+        {
+          "level": 2,
+          "text": "Reference"
+        },
+        {
+          "level": 2,
+          "text": "Appendix: version 0 (legacy)"
+        },
+        {
+          "level": 3,
+          "text": "Message preamble (v0)"
+        },
+        {
+          "level": 4,
+          "text": "Application domain (v0)"
+        },
+        {
+          "level": 4,
+          "text": "Message format (v0)"
+        },
+        {
+          "level": 3,
+          "text": "Envelope (v0)"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/optimistic-confirmation-and-slashing",
+      "file": "pages/proposals/optimistic-confirmation-and-slashing.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Optimistic Confirmation and Slashing",
+      "bytes": 4646,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Optimistic Confirmation and Slashing"
+        },
+        {
+          "level": 2,
+          "text": "How does it work?"
+        },
+        {
+          "level": 2,
+          "text": "Tradeoffs"
+        },
+        {
+          "level": 2,
+          "text": "Security"
+        },
+        {
+          "level": 2,
+          "text": "Why Solana?"
+        },
+        {
+          "level": 2,
+          "text": "Slashing roadmap"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/optimistic-transaction-propagation-signal",
+      "file": "pages/proposals/optimistic-transaction-propagation-signal.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Optimistic Transaction Propagation Signal",
+      "bytes": 4212,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Optimistic Transaction Propagation Signal"
+        },
+        {
+          "level": 2,
+          "text": "Current Retransmit behavior"
+        },
+        {
+          "level": 2,
+          "text": "Deterministic retransmission tree"
+        },
+        {
+          "level": 2,
+          "text": "Receiving retransmitted shred"
+        },
+        {
+          "level": 3,
+          "text": "Stake summation considerations:"
+        },
+        {
+          "level": 3,
+          "text": "General considerations:"
+        },
+        {
+          "level": 3,
+          "text": "Questions"
+        },
+        {
+          "level": 2,
+          "text": "Notes"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/optimistic_confirmation",
+      "file": "pages/proposals/optimistic_confirmation.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Optimistic Confirmation",
+      "bytes": 18009,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Optimistic Confirmation"
+        },
+        {
+          "level": 2,
+          "text": "Primitives"
+        },
+        {
+          "level": 2,
+          "text": "Definitions:"
+        },
+        {
+          "level": 2,
+          "text": "Guarantees:"
+        },
+        {
+          "level": 2,
+          "text": "Proof:"
+        },
+        {
+          "level": 3,
+          "text": "Lemma 1:"
+        },
+        {
+          "level": 3,
+          "text": "Lemma 2:"
+        },
+        {
+          "level": 3,
+          "text": "Proof of Safety:"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/partitioned-inflationary-rewards-distribution",
+      "file": "pages/proposals/partitioned-inflationary-rewards-distribution.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Partitioned Inflationary Rewards Distribution",
+      "bytes": 8182,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Partitioned Inflationary Rewards Distribution"
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 2,
+          "text": "Proposed Solutions"
+        },
+        {
+          "level": 3,
+          "text": "Challenges"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/program-instruction-macro",
+      "file": "pages/proposals/program-instruction-macro.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Program Instruction Macro",
+      "bytes": 8103,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Program Instruction Macro"
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 2,
+          "text": "Proposed Solution"
+        },
+        {
+          "level": 2,
+          "text": "Considerations"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/return-data",
+      "file": "pages/proposals/return-data.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Return data from SBF programs",
+      "bytes": 6015,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Return data from SBF programs"
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 2,
+          "text": "Existing solution"
+        },
+        {
+          "level": 2,
+          "text": "Requirements for Solution"
+        },
+        {
+          "level": 2,
+          "text": "Review of other chains"
+        },
+        {
+          "level": 3,
+          "text": "Ethereum (EVM)"
+        },
+        {
+          "level": 3,
+          "text": "Parity Substrate"
+        },
+        {
+          "level": 2,
+          "text": "Rejected Solution"
+        },
+        {
+          "level": 2,
+          "text": "Proposed Solution"
+        },
+        {
+          "level": 2,
+          "text": "Note on returning errors"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/rip-curl",
+      "file": "pages/proposals/rip-curl.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "RiP Curl: low-latency, transaction-oriented RPC",
+      "bytes": 2902,
+      "headings": [
+        {
+          "level": 1,
+          "text": "RiP Curl: low-latency, transaction-oriented RPC"
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 2,
+          "text": "Proposed Solution"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/simple-payment-and-state-verification",
+      "file": "pages/proposals/simple-payment-and-state-verification.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Simple Payment and State Verification",
+      "bytes": 26620,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Simple Payment and State Verification"
+        },
+        {
+          "level": 2,
+          "text": "A Naive Approach"
+        },
+        {
+          "level": 2,
+          "text": "Light Clients"
+        },
+        {
+          "level": 2,
+          "text": "Receipts"
+        },
+        {
+          "level": 3,
+          "text": "Transaction Inclusion Proof"
+        },
+        {
+          "level": 4,
+          "text": "Transaction Merkle"
+        },
+        {
+          "level": 4,
+          "text": "Block Headers"
+        },
+        {
+          "level": 4,
+          "text": "Optimistic Confirmation Proof"
+        },
+        {
+          "level": 4,
+          "text": "Proof of Stake Distribution"
+        },
+        {
+          "level": 3,
+          "text": "Account State Verification"
+        },
+        {
+          "level": 3,
+          "text": "Validator Votes"
+        },
+        {
+          "level": 3,
+          "text": "Chain of Entries"
+        },
+        {
+          "level": 3,
+          "text": "Verification"
+        },
+        {
+          "level": 3,
+          "text": "Synthetic State"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/slashing",
+      "file": "pages/proposals/slashing.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Slashing rules",
+      "bytes": 3097,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Slashing rules"
+        },
+        {
+          "level": 3,
+          "text": "Partial Slashing"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/snapshot-verification",
+      "file": "pages/proposals/snapshot-verification.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Snapshot Verification",
+      "bytes": 745,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Snapshot Verification"
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 2,
+          "text": "Solution"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/tick-verification",
+      "file": "pages/proposals/tick-verification.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Slot structure",
+      "bytes": 3238,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Slot structure"
+        },
+        {
+          "level": 1,
+          "text": "Handling bad transmissions"
+        },
+        {
+          "level": 1,
+          "text": "Blockstore receiving shreds"
+        },
+        {
+          "level": 1,
+          "text": "Replaying and validating ticks"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/timely-vote-credits",
+      "file": "pages/proposals/timely-vote-credits.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Timely Vote Credits",
+      "bytes": 10783,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Timely Vote Credits"
+        },
+        {
+          "level": 2,
+          "text": "Timely Vote Credits"
+        },
+        {
+          "level": 3,
+          "text": "Proposed Change"
+        },
+        {
+          "level": 3,
+          "text": "Grace Period"
+        },
+        {
+          "level": 3,
+          "text": "Maximum Vote Credits"
+        },
+        {
+          "level": 3,
+          "text": "Method of Implementation"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/validator-proposal",
+      "file": "pages/proposals/validator-proposal.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Validator",
+      "bytes": 2877,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Validator"
+        },
+        {
+          "level": 2,
+          "text": "History"
+        },
+        {
+          "level": 2,
+          "text": "Difference between validating and leading"
+        },
+        {
+          "level": 2,
+          "text": "Proposed Design"
+        },
+        {
+          "level": 2,
+          "text": "Notable changes"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/versioned-transactions",
+      "file": "pages/proposals/versioned-transactions.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Versioned Transactions - v0: Address Lookup Tables",
+      "bytes": 15411,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Versioned Transactions - v0: Address Lookup Tables"
+        },
+        {
+          "level": 2,
+          "text": "Problem"
+        },
+        {
+          "level": 2,
+          "text": "Proposed Solution"
+        },
+        {
+          "level": 3,
+          "text": "Address Lookup Table Program"
+        },
+        {
+          "level": 4,
+          "text": "State"
+        },
+        {
+          "level": 4,
+          "text": "Cleanup"
+        },
+        {
+          "level": 3,
+          "text": "Versioned Transactions"
+        },
+        {
+          "level": 4,
+          "text": "New Transaction Format"
+        },
+        {
+          "level": 4,
+          "text": "Size changes"
+        },
+        {
+          "level": 4,
+          "text": "Cost"
+        },
+        {
+          "level": 4,
+          "text": "Metadata changes"
+        },
+        {
+          "level": 4,
+          "text": "RPC changes"
+        },
+        {
+          "level": 3,
+          "text": "Limitations"
+        },
+        {
+          "level": 2,
+          "text": "Security Concerns"
+        },
+        {
+          "level": 3,
+          "text": "Lookup table re-initialization"
+        },
+        {
+          "level": 3,
+          "text": "Resource consumption"
+        },
+        {
+          "level": 3,
+          "text": "Front running"
+        },
+        {
+          "level": 3,
+          "text": "Denial of service"
+        },
+        {
+          "level": 3,
+          "text": "Duplicate accounts"
+        },
+        {
+          "level": 2,
+          "text": "Other Proposals"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/proposals/vote-signing-to-implement",
+      "file": "pages/proposals/vote-signing-to-implement.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Secure Vote Signing",
+      "bytes": 5856,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Secure Vote Signing"
+        },
+        {
+          "level": 2,
+          "text": "Secure Vote Signing"
+        },
+        {
+          "level": 3,
+          "text": "Message Flow"
+        },
+        {
+          "level": 3,
+          "text": "PoH Verification"
+        },
+        {
+          "level": 3,
+          "text": "Ancestor Verification"
+        },
+        {
+          "level": 2,
+          "text": "5 above)."
+        },
+        {
+          "level": 3,
+          "text": "Fork determination"
+        },
+        {
+          "level": 3,
+          "text": "Enclave configuration"
+        },
+        {
+          "level": 3,
+          "text": "Challenges"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/runtime/programs",
+      "file": "pages/runtime/programs.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Native Programs in the Solana Runtime",
+      "bytes": 324,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Native Programs in the Solana Runtime"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/runtime/sysvars",
+      "file": "pages/runtime/sysvars.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Solana Sysvar Cluster Data",
+      "bytes": 7962,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Solana Sysvar Cluster Data"
+        },
+        {
+          "level": 2,
+          "text": "Clock"
+        },
+        {
+          "level": 2,
+          "text": "EpochSchedule"
+        },
+        {
+          "level": 2,
+          "text": "Fees"
+        },
+        {
+          "level": 2,
+          "text": "Instructions"
+        },
+        {
+          "level": 2,
+          "text": "RecentBlockhashes"
+        },
+        {
+          "level": 2,
+          "text": "Rent"
+        },
+        {
+          "level": 2,
+          "text": "SlotHashes"
+        },
+        {
+          "level": 2,
+          "text": "SlotHistory"
+        },
+        {
+          "level": 2,
+          "text": "StakeHistory"
+        },
+        {
+          "level": 2,
+          "text": "EpochRewards"
+        },
+        {
+          "level": 2,
+          "text": "LastRestartSlot"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/runtime/zk-elgamal-proof",
+      "file": "pages/runtime/zk-elgamal-proof.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Solana ZK ElGamal Proof Program",
+      "bytes": 8004,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Solana ZK ElGamal Proof Program"
+        },
+        {
+          "level": 3,
+          "text": "Pedersen commitments and ElGamal encryption"
+        },
+        {
+          "level": 3,
+          "text": "Context Data"
+        },
+        {
+          "level": 2,
+          "text": "Proof Instructions"
+        },
+        {
+          "level": 4,
+          "text": "Proofs on ElGamal encryption"
+        },
+        {
+          "level": 4,
+          "text": "Equality proofs"
+        },
+        {
+          "level": 4,
+          "text": "Range proofs"
+        },
+        {
+          "level": 4,
+          "text": "Ciphertext Validity proofs"
+        },
+        {
+          "level": 4,
+          "text": "VerifyPercentageWithCap"
+        },
+        {
+          "level": 4,
+          "text": "Administrative"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/search",
+      "file": "pages/search.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Search the documentation",
+      "bytes": 264,
+      "headings": []
+    },
+    {
+      "url": "https://docs.anza.xyz/validator/anatomy",
+      "file": "pages/validator/anatomy.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Anatomy of a Validator",
+      "bytes": 1877,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Anatomy of a Validator"
+        },
+        {
+          "level": 2,
+          "text": "Pipelining"
+        },
+        {
+          "level": 2,
+          "text": "Pipelining in the Validator"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/validator/blockstore",
+      "file": "pages/validator/blockstore.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Blockstore in a Solana Validator",
+      "bytes": 6748,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Blockstore in a Solana Validator"
+        },
+        {
+          "level": 2,
+          "text": "Functionalities of Blockstore"
+        },
+        {
+          "level": 2,
+          "text": "Blockstore Design"
+        },
+        {
+          "level": 2,
+          "text": "Blockstore APIs"
+        },
+        {
+          "level": 2,
+          "text": "Interfacing with Bank"
+        },
+        {
+          "level": 2,
+          "text": "Pruning Blockstore"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/validator/geyser",
+      "file": "pages/validator/geyser.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Solana Validator Geyser Plugins",
+      "bytes": 19261,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Solana Validator Geyser Plugins"
+        },
+        {
+          "level": 2,
+          "text": "Overview"
+        },
+        {
+          "level": 3,
+          "text": "Important Crates:"
+        },
+        {
+          "level": 2,
+          "text": "The Plugin Interface"
+        },
+        {
+          "level": 1,
+          "text": "Timing Relationships of Various Plugin Callbacks."
+        },
+        {
+          "level": 2,
+          "text": "Example PostgreSQL Plugin"
+        },
+        {
+          "level": 3,
+          "text": "Configuration File Format"
+        },
+        {
+          "level": 3,
+          "text": "Account Selection"
+        },
+        {
+          "level": 3,
+          "text": "Transaction Selection"
+        },
+        {
+          "level": 3,
+          "text": "Database Setup"
+        },
+        {
+          "level": 4,
+          "text": "Install PostgreSQL Server"
+        },
+        {
+          "level": 4,
+          "text": "Control the Database Access"
+        },
+        {
+          "level": 4,
+          "text": "Configure the Database Performance Parameters"
+        },
+        {
+          "level": 4,
+          "text": "Create the Database Instance and the Role"
+        },
+        {
+          "level": 4,
+          "text": "Create the Schema Objects"
+        },
+        {
+          "level": 4,
+          "text": "Destroy the Schema Objects"
+        },
+        {
+          "level": 3,
+          "text": "Capture Historical Account Data"
+        },
+        {
+          "level": 3,
+          "text": "Main Tables"
+        },
+        {
+          "level": 3,
+          "text": "Performance Considerations"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/validator/gossip",
+      "file": "pages/validator/gossip.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Gossip Service in a Solana Validator",
+      "bytes": 5683,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Gossip Service in a Solana Validator"
+        },
+        {
+          "level": 2,
+          "text": "Gossip Overview"
+        },
+        {
+          "level": 2,
+          "text": "Gossip Records"
+        },
+        {
+          "level": 2,
+          "text": "Gossip Service Interface"
+        },
+        {
+          "level": 3,
+          "text": "Push Message"
+        },
+        {
+          "level": 3,
+          "text": "Push Peers, Prune Message"
+        },
+        {
+          "level": 3,
+          "text": "Pull Message"
+        },
+        {
+          "level": 2,
+          "text": "Purging"
+        },
+        {
+          "level": 2,
+          "text": "Eclipse Attacks"
+        },
+        {
+          "level": 3,
+          "text": "Time and Stake based weights"
+        },
+        {
+          "level": 3,
+          "text": "Pull Message"
+        },
+        {
+          "level": 3,
+          "text": "Push Message"
+        },
+        {
+          "level": 2,
+          "text": "Notable differences from PlumTree"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/validator/runtime",
+      "file": "pages/validator/runtime.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Solana Runtime on a Solana Validator",
+      "bytes": 18298,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Solana Runtime on a Solana Validator"
+        },
+        {
+          "level": 4,
+          "text": "Account Structure"
+        },
+        {
+          "level": 2,
+          "text": "Transaction Engine"
+        },
+        {
+          "level": 3,
+          "text": "Execution"
+        },
+        {
+          "level": 3,
+          "text": "SystemProgram Interface"
+        },
+        {
+          "level": 3,
+          "text": "Program State Security"
+        },
+        {
+          "level": 3,
+          "text": "Notes"
+        },
+        {
+          "level": 2,
+          "text": "Future Work"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/validator/tpu",
+      "file": "pages/validator/tpu.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Transaction Processing Unit in a Solana Validator",
+      "bytes": 15592,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Transaction Processing Unit in a Solana Validator"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/validator/tvu",
+      "file": "pages/validator/tvu.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "Transaction Validation Unit in a Solana Validator",
+      "bytes": 15090,
+      "headings": [
+        {
+          "level": 1,
+          "text": "Transaction Validation Unit in a Solana Validator"
+        },
+        {
+          "level": 2,
+          "text": "Retransmit Stage"
+        },
+        {
+          "level": 2,
+          "text": "TVU sockets"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/what-is-a-validator",
+      "file": "pages/what-is-a-validator.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "What is a Validator?",
+      "bytes": 5960,
+      "headings": [
+        {
+          "level": 1,
+          "text": "What is a Validator?"
+        },
+        {
+          "level": 2,
+          "text": "Consensus vs RPC"
+        },
+        {
+          "level": 2,
+          "text": "Proof Of Stake"
+        },
+        {
+          "level": 2,
+          "text": "Proof Of Work: For Contrast"
+        },
+        {
+          "level": 2,
+          "text": "Proof Of History"
+        },
+        {
+          "level": 2,
+          "text": "Your Role As A Validator"
+        }
+      ]
+    },
+    {
+      "url": "https://docs.anza.xyz/what-is-an-rpc-node",
+      "file": "pages/what-is-an-rpc-node.md",
+      "http_status": 200,
+      "content_status": "ok",
+      "title": "What is an RPC Node?",
+      "bytes": 1473,
+      "headings": [
+        {
+          "level": 1,
+          "text": "What is an RPC Node?"
+        }
+      ]
+    }
+  ],
+  "extra_pages": [],
+  "failures": [],
+  "sitemap_urls_missing": []
+}

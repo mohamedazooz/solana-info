@@ -22,53 +22,32 @@
 
 The existing `research_*` tools remain available for search, acquisition, evidence, claims, and daily Solana sweeps.
 
-## Configure report synthesis and review identity
+## Configure paths, keys, and report synthesis
 
-Copy the placeholders into the runtime environment (never commit real secrets):
+Local paths and keys live in `.env`. `.env.example` lists the same keys with empty or placeholder values. Do not copy secrets into Git, source, MCP arguments, or a second config file.
 
-```dotenv
-INTILIGENCE_REVIEWER_ID=operator-id
-INTILIGENCE_REPORT_MODEL_ENDPOINT=https://api.openai.com/v1
-INTILIGENCE_REPORT_MODEL_API_KEY=replace-with-secret
-INTILIGENCE_REPORT_MODEL_NAME=your-supported-model
-INTILIGENCE_REPORT_MODEL_TIMEOUT_SECONDS=45
-```
+The report endpoint must be an OpenAI-compatible Chat Completions API. If endpoint, key, or model is missing, report generation writes a clearly labeled evidence inventory.
 
-The endpoint must be an OpenAI-compatible Chat Completions API. If endpoint, key, or model is missing, report generation intentionally falls back to a clearly labeled evidence inventory. Keep API keys in the agent/host secret manager, not in Git, source code, or tool arguments.
+Cursor reads `.cursor/mcp.json`, which only names the virtualenv interpreter and sets `envFile` to `.env`. `.cursor/permissions.json` allowlists `intiligence:*` so those tools can run without a separate approval prompt when Agent run mode is Auto-review, Allowlist, or Run Everything. Cursor does not accept the allowlist inside `mcp.json` or `.env`.
 
-## Connect from an MCP-compatible agent
+Docker Compose keeps reading `SEARXNG_SECRET`, `TELEGRAM_BOT_TOKEN`, and `TELEGRAM_ALLOWED_USER_IDS` from `.env`. Container paths, the internal SearXNG URL, the egress proxy, and Redis stay in the compose files because those values are not valid for the host process.
 
-1. Check out the feature branch or merge the pull request.
-2. From the repository root, create and activate a virtual environment and install the package:
+## Connect from Cursor
+
+1. From the repository root, create the virtual environment and install the package if it is not already installed:
 
    ```powershell
    py -3.13 -m venv .venv
    .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
    ```
 
-3. Register the server in the agent's MCP configuration. Example stdio configuration (adapt the file location/schema to the specific client):
+2. Copy `.env.example` to `.env` when `.env` does not exist, then set the local absolute paths and any secrets in `.env`.
+3. Reload MCP servers. Cursor starts `python -m intiligence_mcp.server` from `.cursor/mcp.json` and loads `.env`.
+4. Confirm the agent lists the `research_*` and `intelligence_*` tools.
+5. Ask the agent to run `research_solana_intelligence`, review pending sources with `intelligence_list_sources`, and approve a candidate with `intelligence_review_source` only after checking the official site, ownership, relevance, and robots/access policy.
+6. Use `intelligence_upsert_entity` and `intelligence_add_relation` to curate graph nodes and edges. Use `intelligence_generate_report` with evidence IDs returned by research tools, then retrieve it with `intelligence_get_report`.
 
-   ```json
-   {
-     "mcpServers": {
-       "solana-info": {
-         "command": "C:\\path\\to\\solana-info\\.venv\\Scripts\\python.exe",
-         "args": ["-m", "intiligence_mcp.server"],
-         "env": {
-           "PYTHONPATH": "C:\\path\\to\\solana-info\\src",
-           "INTILIGENCE_SOURCE_REGISTRY_PATH": "C:\\path\\to\\solana-info\\.data\\sources.sqlite3",
-           "INTILIGENCE_REVIEWER_ID": "operator-id"
-         }
-       }
-     }
-   }
-   ```
-
-4. Restart/reload the agent and confirm it lists the `research_*` and `intelligence_*` tools.
-5. Ask the agent to run `research_solana_intelligence`, review the pending sources with `intelligence_list_sources`, and approve a candidate with `intelligence_review_source` only after checking the official site, ownership, relevance, and robots/access policy.
-6. Use `intelligence_upsert_entity` and `intelligence_add_relation` to curate graph nodes/edges. Use `intelligence_generate_report` with evidence IDs returned by research tools, then retrieve it with `intelligence_get_report`.
-
-This is the standard MCP stdio integration pattern. Claude Desktop, Cursor, VS Code agents, and other clients can connect if their version supports external MCP stdio servers; exact settings-file locations and configuration schemas differ by client. This repository does not automatically install itself into those agents.
+Other MCP clients can launch the same module. Point them at `.env` rather than duplicating paths and keys in the client config.
 
 ## Daily worker and production readiness
 

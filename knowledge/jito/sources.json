@@ -1,0 +1,50 @@
+[
+  {
+    "url": "https://docs.jito.wtf/",
+    "local_path": "knowledge/jito/home/what-is-jito.md",
+    "title": "What is Jito?",
+    "section": "home"
+  },
+  {
+    "url": "https://docs.jito.wtf/fullsend/",
+    "local_path": "knowledge/jito/bam/fullsend.md",
+    "title": "FullSend",
+    "section": "bam"
+  },
+  {
+    "url": "https://docs.jito.wtf/bundles/",
+    "local_path": "knowledge/jito/bam/bundles.md",
+    "title": "Bundles",
+    "section": "bam"
+  },
+  {
+    "url": "https://docs.jito.wtf/mpp/",
+    "local_path": "knowledge/jito/bam/maker-priority.md",
+    "title": "Maker Priority (MPP)",
+    "section": "bam"
+  },
+  {
+    "url": "https://docs.jito.wtf/preconfirmations/",
+    "local_path": "knowledge/jito/bam/preconfirmations.md",
+    "title": "Preconfirmations",
+    "section": "bam"
+  },
+  {
+    "url": "https://docs.jito.wtf/lowlatencytxnsend/",
+    "local_path": "knowledge/jito/block-engine/low-latency-transaction-send.md",
+    "title": "Low Latency Transaction Send",
+    "section": "block-engine"
+  },
+  {
+    "url": "https://docs.jito.wtf/lowlatencytxnfeed/",
+    "local_path": "knowledge/jito/shredstream/low-latency-block-updates.md",
+    "title": "Low Latency Block Updates (Shredstream)",
+    "section": "shredstream"
+  },
+  {
+    "url": "https://docs.jito.wtf/legal/",
+    "local_path": "knowledge/jito/legal/terms-and-privacy.md",
+    "title": "Legal",
+    "section": "legal"
+  }
+]

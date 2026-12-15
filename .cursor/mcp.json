@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "intiligence": {
+      "type": "stdio",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["-m", "intiligence_mcp.server"],
+      "envFile": "${workspaceFolder}/.env"
+    }
+  }
+}

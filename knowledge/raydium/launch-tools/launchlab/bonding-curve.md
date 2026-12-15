@@ -1,0 +1,256 @@
+---
+source: https://docs.raydium.io/products/launchlab/bonding-curve
+markdown_source: https://docs.raydium.io/products/launchlab/bonding-curve.md
+title: "LaunchLab bonding curve"
+section: launch-tools
+nav: "Launch tools / LaunchLab"
+collected: 2026-12-15
+---
+
+> **ملخص:** هذه الصفحة «LaunchLab bonding curve». ثم تتناول العناوين: Parameters stored on `LaunchState`، Constant-product curve with virtual reserves (`curve_type = 0`)، Fixed-price curve (`curve_type = 1`)، Linear-price curve.
+
+# LaunchLab bonding curve
+
+> The curve formulas LaunchLab supports, closed-form buy and sell cost, graduation threshold derivation, and a worked numeric walk-through of a launch from first buy to graduation.
+
+> [!NOTE]
+>
+> LaunchLab supports three curve shapes selected at `Initialize`: **constant-product** (the most common, virtual-reserve form of the standard `x · y = k` curve), **linear-price**, and **fixed-price**. The graduation threshold formula is shared across all three. This page walks through the constant-product math in detail; the linear and fixed forms are summarised at the end.
+
+## Parameters stored on `LaunchState`
+
+| Field | Meaning |
+| - | - |
+| `curve_type` | `0` = constant-product (virtual-reserves), `1` = fixed-price, `2` = linear-price. |
+| `base_supply_max` | Total base tokens the curve can ever mint. |
+| `base_supply_graduation` | Base tokens that must be sold to reach graduation. Usually `0.8 × base_supply_max`; the remaining 20% becomes the post-graduation pool's initial LP. |
+| `quote_reserve_target` | Quote amount that triggers graduation. Derived at `Initialize` from the curve params + `base_supply_graduation`. |
+| `virtual_base` / `virtual_quote` | Virtual-reserve seeds for the constant-product curve, the price ratio for the fixed-price curve, and the two halves of the Q128 slope for the linear-price curve. |
+| `migrate_type` | Must be `CPSWAP` for new initialization. A stored AMM v4 value is legacy state only. See [`instructions`](https://docs.raydium.io/products/launchlab/instructions). |
+| `fees.buy_numerator / buy_denominator` | Buy-side fee, e.g. `100 / 10_000 = 1.00%`. |
+| `fees.sell_numerator / sell_denominator` | Sell-side fee. Often same as buy. |
+| `fees.protocol_share`, `fees.creator_share`, `fees.lp_share` | Split of the above, summing to denominator. |
+
+Field names in the Rust struct match the `PoolState` fields described in [`accounts`](https://docs.raydium.io/products/launchlab/accounts); units above are conceptual.
+
+## Constant-product curve with virtual reserves (`curve_type = 0`)
+
+The default and most-used curve. Pump-style launches all use this form. The curve pretends there is a **virtual quote reserve** `V_q` and a **virtual base reserve** `V_b` from the start (stored as `virtual_quote` and `virtual_base` on `PoolState`), so the effective pool looks like a CPMM with those reserves. Buys follow `x · y = k` math:
+
+```
+(V_q + real_quote_in_after_fee) × (V_b + real_base_remaining − base_out) = V_q × V_b
+```
+
+solved for `base_out`:
+
+```
+base_out = (V_b + real_base_remaining) × quote_in_after_fee / (V_q + real_quote_in_after_fee)
+```
+
+Effective price at base-sold `s`:
+
+```
+price(s) = (V_q + real_quote_in(s)) / (V_b + real_base_remaining(s))
+```
+
+The same `x · y = k` invariant LaunchLab applies pre-graduation is then the CPMM curve post-graduation, so the handoff is mechanically seamless: the marginal price at `base_sold = base_supply_graduation` equals the price the post-graduation pool opens at with `(quote_vault, base_vault_remaining)` as its reserves.
+
+## Fixed-price curve (`curve_type = 1`)
+
+A flat-price curve. Every buy/sell happens at a constant price, configurable at `Initialize`:
+
+```
+price(s) = virtual_quote / virtual_base    (constant for all s)
+```
+
+Useful for fair launches where the team wants uniform pricing for all participants regardless of when they buy. Graduation triggers when `base_supply_graduation` has been sold (the linear-cost relationship makes `quote_reserve_target` straightforward to derive).
+
+## Linear-price curve
+
+`curve_type = 2`. Price increases linearly with `base_sold`:
+
+```
+price(s) = a · s     (a = slope)
+```
+
+Integrated cost:
+
+```
+cost(s_0, s_1) = a · (s_1² − s_0²) / 2
+```
+
+Quadratic in `base_sold` — early buyers pay close to zero, late buyers pay substantially more, with the marginal price always rising at a fixed slope. The on-chain implementation lives in `curve/linear_price.rs`.
+
+### Slope storage
+
+Since the 2026-12-07 upgrade the slope is a Q128.128 fixed-point number. It is split across the two `PoolState` parameter fields:
+
+```
+a_x128 = a · 2^128 = (virtual_quote << 64) | virtual_base   // low 64 bits in virtual_base
+
+a_x128 = floor(F · 2^129 / S²)
+  F = total_quote_fund_raising
+  S = total_base_sell = 2 · F · (supply − total_locked) / (3 · F − migrate_fee)
+```
+
+Before the upgrade the slope was stored as a Q64 number in `virtual_base` alone, with `virtual_quote` unused. With realistic supplies (`S` around 1e14–1e16) that slope was a single-digit integer or less, and rounding it lost a large share of the raise. A 1B-token, 30-SOL launch reached only about 24 SOL at sell-out, and a 10B-token launch rounded the slope to 0 and could not be created at all. With 128 fractional bits the rounding error of the whole raise is below one quote unit, so a sold-out pool collects exactly `F`.
+
+> [!NOTE]
+>
+> **Indexers:** for a linear-price pool, read both fields and combine them as above. Reading `virtual_base` alone as a Q64 slope gives a price about 2^64 times too low. Mainnet had no linear-price pools at the time of the change.
+
+### Integer formulas
+
+All amounts are `u64`. Intermediate products use 256-bit arithmetic, and every rounding favours the pool:
+
+```
+quote(x) = ceil(a_x128 · x² / 2^129)          // total quote paid for the first x base
+base(q)  = floor(sqrt(q · 2^129 / a_x128))     // inverse
+
+BuyExactIn   Δbase  = base(real_quote + Δquote) − real_base
+BuyExactOut  Δquote = quote(real_base + Δbase) − real_quote
+SellExactIn  Δquote = real_quote − quote(real_base − Δbase)
+SellExactOut Δbase  = real_base − base(real_quote − Δquote)   // must be > 0
+spot price (Q64)    = a_x128 · real_base / 2^64
+```
+
+Because each trade pays the difference of two rounded cumulative values, the per-trade round-ups telescope. Splitting a purchase into several trades costs the same total as one trade. `SellExactOut` rejects a request that would release quote for zero base. Without that check, the rounding surplus left by earlier buys could be withdrawn for free.
+
+### The flat tail
+
+`quote(x)` rounds up, so the cumulative cost reaches `F` slightly before `x = S`. The last `tail ≈ S / (2F)` base units add no quote. For example, a 1B-supply launch raising 1 SOL has a tail of 333,333 base units. A buy inside the tail would cost 0 quote, and every buy must pay at least 1 quote unit, so a partial fill there is rejected. A buy that takes the **whole** remaining base is charged one quote unit instead and completes the raise. One unit is the rounded-up fair value of the whole tail at the migration price. See [End of the curve](https://docs.raydium.io/products/launchlab/instructions.md#end-of-the-curve).
+
+The migration price `(F − migrate_fee) / (supply − total_locked − S)` matches the curve's end price `a · S` to within 1 bps for raises of 5,000 quote units or more.
+
+## Curve-shape comparison
+
+```
+price
+  │   linear (steep tail)               linear (curve_type = 2)
+  │       ╱
+  │      ╱
+  │     ╱            const-product (curve_type = 0)
+  │    ╱            ╱
+  │   ╱           ╱
+  │  ╱         ╱
+  │ ╱       ╱
+  │╱_____╱_______________________  fixed-price (curve_type = 1)
+  └──────────────────────────────── base_sold
+  0                  S_grad         S_max
+```
+
+## Graduation threshold
+
+`quote_reserve_target` is computed at `Initialize` as the quote required to drive `base_sold` from 0 to `base_supply_graduation`:
+
+```
+quote_reserve_target = cost(0, base_supply_graduation) × (1 + buy_fee_rate)
+                                                         ^^^^^^^^^^^^^^^^^
+                                                         approximate; exact
+                                                         form matches the fee
+                                                         rounding used on Buy.
+```
+
+A launch graduates as soon as `quote_vault.balance ≥ quote_reserve_target`. Because buys come in at discrete sizes, the actual balance at graduation can slightly exceed the target — the surplus becomes extra quote-side liquidity in the resulting CPMM pool.
+
+## Worked example — a quadratic launch
+
+Parameters:
+
+* `base_supply_max        = 1_000_000_000` (1 billion base tokens, 6 decimals)
+* `base_supply_graduation = 800_000_000`   (80% sold triggers graduation)
+* `k                      = 40` (price scale)
+* Fees: 1% buy, 1% sell, split `lp:creator:protocol = 60:20:20`.
+
+**Initial price** (`s = 0`): `0` (pure quadratic starts at zero).
+
+**Price at 50% sold** (`s = 500_000_000`):
+
+```
+price = 40 × (500e6 / 1e9)² = 40 × 0.25 = 10  (quote per base, 6 decimals)
+```
+
+**Price at graduation** (`s = 800_000_000`):
+
+```
+price = 40 × (800e6 / 1e9)² = 40 × 0.64 = 25.6
+```
+
+**Quote required to reach graduation** (integrated cost):
+
+```
+cost(0, 800_000_000) = (40 / (3 × 1e18)) × ((800e6)³ − 0)
+                     = (40 / 3e18) × 5.12e26
+                     ≈ 6.827e9
+```
+
+So ≈ 6.827 quote-native units (in whichever 6-decimal quote mint is configured, e.g. \~6,827 USDC if the quote is USDC).
+
+**Fee applied on top**:
+
+```
+quote_reserve_target ≈ 6.827e9 × 1.01 ≈ 6.895e9  (6,895 USDC)
+```
+
+**First buy** of `10 USDC`:
+
+* Virtual state: `s = 0`, `quote_vault = 0`.
+* Subtract fee: `quote_after_fee = 10 × 0.99 = 9.9`.
+* Solve `(40 / (3e18)) × s³ = 9.9e6` — 9.9 USDC in native 6-decimal units, the same units the `6.827e9` above is in ⇒ `s ≈ 9.06e7` base tokens bought.
+* 1% fee (`0.1 USDC`) split: lp `0.06`, creator `0.02`, protocol `0.02`. The lp share stays in `quote_vault`; the other two route to their respective accrual counters.
+
+**Buy at 75% sold** (approaching graduation):
+
+Same 10 USDC buys far less base now because the curve is steep. Solving at `s₀ = 750e6` with `quote_in_after_fee = 9.9e6` gives `∆s ≈ 4.4e5` — a **\~200×** reduction in base per USDC compared to the first buy.
+
+## Fee mechanics during the curve phase
+
+On every `Buy`:
+
+```
+gross_fee      = ceil(quote_in_gross × buy_numerator / buy_denominator)
+lp_share       = gross_fee × fees.lp_share / fees.total_share
+protocol_share = gross_fee × fees.protocol_share / fees.total_share
+creator_share  = gross_fee × fees.creator_share / fees.total_share
+```
+
+* `lp_share` is left in `quote_vault`. This is what makes the effective curve tighter (more quote reserve against the same base supply).
+* `protocol_share` increments `LaunchState.state_data.protocol_fees_quote`.
+* `creator_share` increments `LaunchState.state_data.creator_fees_quote`.
+
+On `Sell` the same split applies but the fee is taken from the outbound `quote_out`.
+
+Both counters are swept via `CollectFees` (admin or creator, each to their own counter).
+
+## Precision
+
+* Base-side amounts: `u64`.
+* Quote-side amounts: `u64`.
+* Intermediate cubes / products: `u128`.
+* "Buy exact quote" and "sell exact quote" invert in **closed form** — the constant-product curve algebraically, the fixed-price curve by division, the linear-price curve by a square root. There is no Newton solver in the program, no iteration cap, and no `NotConverged` error.
+
+## Handoff to CPMM
+
+When `Graduate` fires:
+
+```
+cpmm_quote_reserve = quote_vault − swept_protocol_fees − swept_creator_fees
+cpmm_base_reserve  = base_vault                       // i.e. base_supply_max − base_sold
+cpmm_initial_price = cpmm_quote_reserve / cpmm_base_reserve
+```
+
+For the **constant-product** curve — LaunchLab's default and the only live type — `cpmm_initial_price` is exactly `price(base_sold)`, the marginal curve price at the moment of handoff, so an observer switching from the curve UI to the CPMM UI sees no jump. For a quadratic-price curve it is not: the integrated average sits above the marginal price (by a factor of `4/3` in the example above), so a step at handoff is expected.
+
+## Where to go next
+
+* [`products/launchlab/accounts`](https://docs.raydium.io/products/launchlab/accounts) — the `LaunchState` fields storing these parameters.
+* [`products/launchlab/instructions`](https://docs.raydium.io/products/launchlab/instructions) — `Buy`, `Sell`, `Graduate` account lists.
+* [`algorithms/constant-product`](https://docs.raydium.io/algorithms/constant-product) — the CPMM math the post-graduation pool uses.
+
+Sources:
+
+* [Raydium SDK v2 `LaunchLab` module](https://github.com/raydium-io/raydium-sdk-V2)
+* Raydium LaunchLab program source
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.
