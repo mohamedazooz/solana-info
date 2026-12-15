@@ -16,6 +16,7 @@ OUTPUT = ROOT / ".firecrawl" / "docs.anza.xyz"
 DOCS_COMMIT = "a76070548c25de791bf064c01cdeaee94c861301"
 COLLECTED = "2026-12-15"
 
+
 def all_source_pages() -> list[str]:
     pages = []
     for path in SOURCE.rglob("*"):

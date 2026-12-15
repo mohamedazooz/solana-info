@@ -36,7 +36,9 @@ SKIP_TAGS = {"script", "style", "svg", "button", "noscript"}
 
 
 def fetch(url: str) -> tuple[int, str]:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/xml"})
+    request = urllib.request.Request(
+        url, headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/xml"}
+    )
     last_error: Exception | None = None
     for attempt in range(3):
         try:
@@ -78,7 +80,11 @@ def page_path(url: str) -> Path:
         return PAGES / "index.md"
     if path.endswith("/"):
         path = path.rstrip("/")
-    return PAGES / Path(path) / "index.md" if urlparse(url).path.endswith("/") else PAGES / f"{path}.md"
+    return (
+        PAGES / Path(path) / "index.md"
+        if urlparse(url).path.endswith("/")
+        else PAGES / f"{path}.md"
+    )
 
 
 def drop_chrome(node: HtmlElement) -> None:
@@ -209,7 +215,11 @@ def render_block(node: HtmlElement, base_url: str) -> str:
         language = language_of(node)
         fenced = code_text(node)
         return f"```{language}\n{fenced}\n```"
-    if "admonition" in classes and "admonitionHeading" not in classes and "admonitionContent" not in classes:
+    if (
+        "admonition" in classes
+        and "admonitionHeading" not in classes
+        and "admonitionContent" not in classes
+    ):
         heading_nodes = node.xpath(".//*[contains(@class,'admonitionHeading')]")
         content_nodes = node.xpath(".//*[contains(@class,'admonitionContent')]")
         label = ""
@@ -219,11 +229,15 @@ def render_block(node: HtmlElement, base_url: str) -> str:
         body = render_block(source, base_url).strip() if content_nodes else ""
         if not content_nodes:
             for child in node:
-                if isinstance(child, HtmlElement) and "admonitionHeading" not in (child.get("class") or ""):
+                if isinstance(child, HtmlElement) and "admonitionHeading" not in (
+                    child.get("class") or ""
+                ):
                     rendered = render_block(child, base_url).strip()
                     if rendered:
                         body = f"{body}\n\n{rendered}".strip()
-        quoted = "\n".join(f"> {line}" if line else ">" for line in body.splitlines()) if body else ">"
+        quoted = (
+            "\n".join(f"> {line}" if line else ">" for line in body.splitlines()) if body else ">"
+        )
         if label:
             return f"> **{label}**\n>\n{quoted}"
         return quoted
@@ -241,7 +255,11 @@ def render_block(node: HtmlElement, base_url: str) -> str:
         if node.tag == "header":
             headings = node.xpath(".//h1|.//h2|.//h3")
             if headings:
-                return "\n\n".join(render_block(child, base_url) for child in node if isinstance(child, HtmlElement))
+                return "\n\n".join(
+                    render_block(child, base_url)
+                    for child in node
+                    if isinstance(child, HtmlElement)
+                )
         text = inline(node, base_url).strip()
         return text
     if node.tag in {"ul", "ol"}:
@@ -249,7 +267,9 @@ def render_block(node: HtmlElement, base_url: str) -> str:
     if node.tag == "blockquote":
         text = "\n\n".join(
             part
-            for part in (render_block(child, base_url) for child in node if isinstance(child, HtmlElement))
+            for part in (
+                render_block(child, base_url) for child in node if isinstance(child, HtmlElement)
+            )
             if part.strip()
         )
         if not text.strip() and (node.text or "").strip():
@@ -265,7 +285,11 @@ def render_block(node: HtmlElement, base_url: str) -> str:
     if node.tag == "li":
         return render_list_item(node, base_url, 0, "- ")
     parts = []
-    if node.text and node.text.strip() and node.tag not in {"div", "section", "article", "main", "span"}:
+    if (
+        node.text
+        and node.text.strip()
+        and node.tag not in {"div", "section", "article", "main", "span"}
+    ):
         parts.append(node.text.strip())
     for child in node:
         if isinstance(child, HtmlElement):
@@ -315,7 +339,9 @@ def internal_links(document: html.HtmlElement, page_url: str) -> list[str]:
         parsed = urlparse(absolute)
         if parsed.scheme not in {"http", "https"} or parsed.netloc != "docs.anza.xyz":
             continue
-        if re.search(r"\.(png|jpg|jpeg|gif|svg|css|js|xml|ico|woff2?)$", parsed.path, re.IGNORECASE):
+        if re.search(
+            r"\.(png|jpg|jpeg|gif|svg|css|js|xml|ico|woff2?)$", parsed.path, re.IGNORECASE
+        ):
             continue
         if parsed.path in {"", "/"}:
             found.append(ORIGIN + "/")
@@ -334,7 +360,9 @@ def to_markdown(page_url: str, raw_html: str) -> tuple[str, str, str, list[str]]
         drop_chrome(root)
         rendered = render_block(root, page_url).strip()
         body = rendered or "_The page main region had no extractable text._"
-    soft_404 = "Page Not Found" in title or "<h1 class=\"hero__title\">Page Not Found</h1>" in raw_html
+    soft_404 = (
+        "Page Not Found" in title or '<h1 class="hero__title">Page Not Found</h1>' in raw_html
+    )
     status_note = "soft-404" if soft_404 else "ok"
     markdown = (
         "---\n"
@@ -427,7 +455,12 @@ def main() -> None:
     def one(url: str) -> dict[str, object]:
         status, body = fetch(url)
         if status != 200:
-            return {"url": url, "http_status": status, "error": f"HTTP {status}", "body": body[:500]}
+            return {
+                "url": url,
+                "http_status": status,
+                "error": f"HTTP {status}",
+                "body": body[:500],
+            }
         record = save_page(url, status, body)
         return record
 
@@ -521,7 +554,9 @@ def main() -> None:
         "failures": failures,
         "sitemap_urls_missing": sorted(set(urls) - saved_urls),
     }
-    (OUTPUT / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (OUTPUT / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     print(
         f"saved={len(records)} extra={len(extra_records)} "
         f"failures={len(failures)} missing={len(manifest['sitemap_urls_missing'])}"

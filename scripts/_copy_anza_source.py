@@ -41,7 +41,18 @@ def main() -> None:
         suffix = path.suffix.lower()
         if suffix in {".md", ".mdx"}:
             markdown += 1
-        if suffix in {".js", ".jsx", ".mjs", ".ts", ".tsx", ".sh", ".json", ".css", ".yml", ".yaml"}:
+        if suffix in {
+            ".js",
+            ".jsx",
+            ".mjs",
+            ".ts",
+            ".tsx",
+            ".sh",
+            ".json",
+            ".css",
+            ".yml",
+            ".yaml",
+        }:
             code += 1
     print(f"copied={copied} markdown={markdown} code={code} dest={DEST}")
 

@@ -135,7 +135,7 @@ import json
 
 idl = json.loads(Path("raydium_cp_swap.json").read_text())  # from reference/idl/cpmm
 provider = Provider(AsyncClient("https://api.mainnet-beta.solana.com"), wallet)
-program  = Program(idl, CPMM_PROGRAM_ID, provider)
+program = Program(idl, CPMM_PROGRAM_ID, provider)
 
 await program.rpc["swap_base_input"](amount_in, min_amount_out, ctx=Context(accounts={...}))
 ```
