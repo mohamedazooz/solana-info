@@ -315,7 +315,7 @@ def internal_links(document: html.HtmlElement, page_url: str) -> list[str]:
         parsed = urlparse(absolute)
         if parsed.scheme not in {"http", "https"} or parsed.netloc != "docs.anza.xyz":
             continue
-        if re.search(r"\.(png|jpg|jpeg|gif|svg|css|js|xml|ico|woff2?)$", parsed.path, re.I):
+        if re.search(r"\.(png|jpg|jpeg|gif|svg|css|js|xml|ico|woff2?)$", parsed.path, re.IGNORECASE):
             continue
         if parsed.path in {"", "/"}:
             found.append(ORIGIN + "/")
@@ -393,7 +393,7 @@ def mirror_assets() -> tuple[int, list[str]]:
         except urllib.error.URLError as error:
             failures.append(f"{error} {asset_path}")
             continue
-        if status != 200 or payload.startswith(b"<!DOCTYPE") or payload.startswith(b"<!doctype"):
+        if status != 200 or payload.startswith((b"<!DOCTYPE", b"<!doctype")):
             failures.append(f"HTTP {status} {asset_path}")
             continue
         destination.write_bytes(payload)
@@ -470,7 +470,7 @@ def main() -> None:
         title, content_status, markdown, _links = to_markdown(link, body)
         if content_status == "soft-404":
             continue
-        destination = page_path(link if link.endswith("/") else link)
+        destination = page_path(link)
         # Discovered category links may or may not have a trailing slash. Prefer the fetched URL.
         try:
             destination = page_path(link)

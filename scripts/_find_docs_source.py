@@ -10,5 +10,5 @@ links = sorted(set(re.findall(r"https://github.com/[^\"'\s>]+", text)))
 for link in links:
     print(link)
 print("--- snippets ---")
-for match in re.finditer(r".{30}(edit|github|raw).{50}", text, re.I):
+for match in re.finditer(r".{30}(edit|github|raw).{50}", text, re.IGNORECASE):
     print(match.group(0).replace("\n", " ")[:140])

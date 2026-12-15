@@ -73,7 +73,7 @@ def blurb_of(text: str) -> str:
                 paragraphs.append(" ".join(current))
                 current = []
             continue
-        if stripped.startswith("#") or stripped.startswith("import ") or stripped.startswith("<"):
+        if stripped.startswith(("#", "import ", "<")):
             if current:
                 paragraphs.append(" ".join(current))
                 current = []
