@@ -1,0 +1,51 @@
+---
+source: https://docs.raydium.io/ray/protocol-metrics-and-analytics
+markdown_source: https://docs.raydium.io/ray/protocol-metrics-and-analytics.md
+title: "Protocol metrics & analytics"
+section: security-ops
+nav: "Security & Ops / RAY token & Protocol revenues"
+collected: 2026-12-15
+---
+
+> **ملخص:** هذه الصفحة «Protocol metrics & analytics». ثم تتناول العناوين: Dashboards، Deep dives، Reports، Raydium APIs.
+
+# Protocol metrics & analytics
+
+> Dashboards, reports, and APIs for tracking Raydium activity.
+
+> [!NOTE]
+>
+> Independent analytics providers parse Raydium on-chain data and publish dashboards. Raydium also exposes public APIs for self-reported app and protocol data.
+
+## Dashboards
+
+| Dashboard | Provider |
+| - | - |
+| [Raydium: Financials](https://blockworks.com/analytics/raydium) | Blockworks |
+| [Solana: Overview](https://blockworks.com/analytics/solana) | Blockworks |
+| [Raydium](https://analytics.topledger.xyz/raydium/public/dashboards/dmOdxtVTiAMZQL6A2OqgA5pgZXKnBfcJyxEAYmBk) | TopLedger |
+| [Raydium economics](https://app.artemisanalytics.com/project/raydium) | Artemis |
+| [Raydium overview](https://tokenterminal.com/explorer/projects/raydium) | Token Terminal |
+
+## Deep dives
+
+| Dashboard | Provider |
+| - | - |
+| [Raydium Concentrated Liquidity Pools](https://analytics.topledger.xyz/raydium/public/dashboards/UBbpeQ9m8uts99bh0xLO9pMwrojcx0ADLVnSw9Gi) | TopLedger |
+| [Raydium Protocol](https://analytics.topledger.xyz/tl/public/dashboards/uBWwVItMbxOtGN7ckJ6zGBZuWiP7kuA6lgsEZcC7) | TopLedger |
+
+TopLedger publishes several public Raydium dashboards under `analytics.topledger.xyz/raydium/public/dashboards/…`; the root of `analytics.topledger.xyz` is a login page, not a dashboard index. Their full public set is linked from [topledger.xyz/dashboards](https://topledger.xyz/dashboards).
+
+## Reports
+
+Messari has published quarterly reports covering Raydium performance, revenue, and market position. Blockworks also publishes Raydium quarterly coverage.
+
+## Raydium APIs
+
+| API | Documentation |
+| - | - |
+| Raydium API v3 | [api-v3.raydium.io/docs](https://api-v3.raydium.io/docs) |
+| Perps API (Orderly) | [`api-perps-v1.raydium.io`](https://api-perps-v1.raydium.io) — endpoints in [`api-reference/perp-api-v1`](https://docs.raydium.io/api-reference/perp-api-v1/overview) |
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

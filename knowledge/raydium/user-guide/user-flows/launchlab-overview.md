@@ -1,0 +1,72 @@
+---
+source: https://docs.raydium.io/user-flows/launchlab-overview
+markdown_source: https://docs.raydium.io/user-flows/launchlab-overview.md
+title: "LaunchLab overview"
+section: user-guide
+nav: "User Guide / For Token Creators"
+collected: 2026-12-15
+---
+
+> **ملخص:** هذه الصفحة «LaunchLab overview». ثم تتناول العناوين: Who uses LaunchLab، How a launch works، Creation modes، Graduation and liquidity. الموضوع منحنى ترابط قبل التخرج، ثم انتقال السيولة إلى مجمع. الصفحة تقول إنها شرح آلية وليست نصيحة مالية أو قانونية.
+
+# LaunchLab overview
+
+> What LaunchLab is, who it is for, and how token launches move from bonding curve trading to Raydium pool liquidity.
+
+> [!WARNING]
+>
+> LaunchLab is permissionless token-launch infrastructure. Anyone can create a token, choose a name or ticker, and configure launch parameters. Always verify mint addresses and launch settings before buying or promoting a token. This page explains product mechanics only and is not financial, legal, or investment advice.
+
+LaunchLab lets creators issue tokens and bootstrap initial liquidity through a bonding curve. Buyers trade against the curve before graduation. When the launch reaches its graduation threshold, liquidity migrates to a Raydium AMM pool and trading continues through normal Raydium routing.
+
+## Who uses LaunchLab
+
+| Audience | Common tasks |
+| - | - |
+| Traders | Discover early-stage tokens, buy or sell on the bonding curve, and track graduation progress. |
+| Creators | Launch a token without code, configure curve parameters, and optionally earn creator fees. |
+| Platforms | Build branded launch environments with their own fee settings, branding, and launch discovery surfaces. |
+
+## How a launch works
+
+1. A creator configures token metadata, supply, curve settings, graduation target, and optional fee settings.
+2. The token opens on a bonding curve. Buyers and sellers trade directly against that curve.
+3. The curve price changes as buys and sells happen.
+4. When the curve reaches its graduation target, liquidity migrates to a Raydium pool.
+5. After graduation, users trade the token through Raydium Swap and aggregators that route through Raydium pools.
+
+## Creation modes
+
+| Mode | Use it when | Key settings |
+| - | - | - |
+| JustSendit | You want the fastest no-code launch with default settings. | Name, ticker, image, optional social links, optional first buy. |
+| LaunchLab | You need more control over supply, graduation target, curve allocation, vesting, or creator fees. | Supply, raise target, curve allocation, vesting, post-migration fee share. |
+
+JustSendit uses a default graduation target. LaunchLab mode lets creators set the graduation target, subject to the UI and program limits.
+
+## Graduation and liquidity
+
+Graduation closes the bonding curve and migrates assets into a CPMM pool. LP treatment and the CPMM creator-of-record depend on platform configuration.
+
+* All newly initialized launches migrate to CPMM.
+* The platform and creator scale fields combine into one platform-owned locked-LP share; the remaining share is burned.
+* CPMM creator fees are separate from the platform Fee Key and follow the recorded CPMM pool creator.
+
+## Safety basics
+
+* Verify the token mint, not only the ticker or logo.
+* Review the graduation target and curve progress before trading.
+* Check creator and platform fee settings before launching or buying.
+* Treat platform Fee Key NFTs as fee-rights assets. If transferred or burned, the LP-fee claim rights move or may be lost.
+* Read [Trust and safety](https://docs.raydium.io/getting-started/trust-and-safety.md) before connecting a wallet or signing transactions.
+
+## Pointers
+
+* [Buying a LaunchLab token](https://docs.raydium.io/user-flows/buying-a-launchlab-token.md) — how the trading flow works before and after graduation.
+* [Creating a LaunchLab token](https://docs.raydium.io/user-flows/creating-a-launchlab-token.md) — JustSendit and LaunchLab creation walkthroughs.
+* [How creator fees work](https://docs.raydium.io/user-flows/how-creator-fees-work.md) — bonding-curve and CPMM creator fees versus platform Fee Key rights.
+* [LaunchLab platforms](https://docs.raydium.io/user-flows/launchlab-platforms.md) — what platform configurations can control.
+* [LaunchLab protocol overview](https://docs.raydium.io/products/launchlab/overview.md) — deeper protocol mechanics.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

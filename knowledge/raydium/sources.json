@@ -1,0 +1,1948 @@
+[
+  {
+    "url": "https://docs.raydium.io",
+    "local_path": "knowledge/raydium/home/index.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/index.md",
+    "title": "Raydium Documentation",
+    "section": "home"
+  },
+  {
+    "url": "https://docs.raydium.io/introduction",
+    "local_path": "knowledge/raydium/introduction/index.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/introduction/index.md",
+    "title": "Navigating the documentation",
+    "section": "introduction"
+  },
+  {
+    "url": "https://docs.raydium.io/introduction/what-is-raydium",
+    "local_path": "knowledge/raydium/introduction/what-is-raydium.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/introduction/what-is-raydium/index.md",
+    "title": "What is Raydium",
+    "section": "introduction"
+  },
+  {
+    "url": "https://docs.raydium.io/introduction/history-and-milestones",
+    "local_path": "knowledge/raydium/introduction/history-and-milestones.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/introduction/history-and-milestones/index.md",
+    "title": "History and milestones",
+    "section": "introduction"
+  },
+  {
+    "url": "https://docs.raydium.io/introduction/ecosystem-position",
+    "local_path": "knowledge/raydium/introduction/ecosystem-position.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/introduction/ecosystem-position/index.md",
+    "title": "Ecosystem position",
+    "section": "introduction"
+  },
+  {
+    "url": "https://docs.raydium.io/protocol-overview",
+    "local_path": "knowledge/raydium/protocol-overview/index.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/protocol-overview/index.md",
+    "title": "Protocol Overview",
+    "section": "protocol-overview"
+  },
+  {
+    "url": "https://docs.raydium.io/protocol-overview/architecture",
+    "local_path": "knowledge/raydium/protocol-overview/architecture.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/protocol-overview/architecture/index.md",
+    "title": "Architecture",
+    "section": "protocol-overview"
+  },
+  {
+    "url": "https://docs.raydium.io/protocol-overview/shared-infrastructure",
+    "local_path": "knowledge/raydium/protocol-overview/shared-infrastructure.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/protocol-overview/shared-infrastructure/index.md",
+    "title": "Shared infrastructure",
+    "section": "protocol-overview"
+  },
+  {
+    "url": "https://docs.raydium.io/protocol-overview/versions-and-migration",
+    "local_path": "knowledge/raydium/protocol-overview/versions-and-migration.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/protocol-overview/versions-and-migration/index.md",
+    "title": "Versions and migration",
+    "section": "protocol-overview"
+  },
+  {
+    "url": "https://docs.raydium.io/getting-started/trust-and-safety",
+    "local_path": "knowledge/raydium/user-guide/getting-started/trust-and-safety.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/getting-started/trust-and-safety/index.md",
+    "title": "Trust & safety",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows",
+    "local_path": "knowledge/raydium/user-guide/user-flows.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/index.md",
+    "title": "User Flows",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/getting-started/faq",
+    "local_path": "knowledge/raydium/user-guide/getting-started/faq.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/getting-started/faq/index.md",
+    "title": "FAQ",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/getting-started",
+    "local_path": "knowledge/raydium/user-guide/getting-started.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/getting-started/index.md",
+    "title": "Getting Started",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/getting-started/what-you-need",
+    "local_path": "knowledge/raydium/user-guide/getting-started/what-you-need.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/getting-started/what-you-need/index.md",
+    "title": "What you need",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/getting-started/choosing-a-wallet",
+    "local_path": "knowledge/raydium/user-guide/getting-started/choosing-a-wallet.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/getting-started/choosing-a-wallet/index.md",
+    "title": "Choosing a wallet",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/getting-started/funding-your-wallet",
+    "local_path": "knowledge/raydium/user-guide/getting-started/funding-your-wallet.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/getting-started/funding-your-wallet/index.md",
+    "title": "Funding a wallet",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/getting-started/first-swap",
+    "local_path": "knowledge/raydium/user-guide/getting-started/first-swap.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/getting-started/first-swap/index.md",
+    "title": "Your first swap",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/swap",
+    "local_path": "knowledge/raydium/user-guide/user-flows/swap.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/swap/index.md",
+    "title": "Swap",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/referrals-and-blinks",
+    "local_path": "knowledge/raydium/user-guide/user-flows/referrals-and-blinks.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/referrals-and-blinks/index.md",
+    "title": "Referrals & Blinks",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/perpetuals",
+    "local_path": "knowledge/raydium/user-guide/user-flows/perpetuals.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/perpetuals/index.md",
+    "title": "Perpetuals",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/perpetuals-trading-basics",
+    "local_path": "knowledge/raydium/user-guide/user-flows/perpetuals-trading-basics.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/perpetuals-trading-basics/index.md",
+    "title": "Perpetuals trading basics",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/perpetuals-order-types",
+    "local_path": "knowledge/raydium/user-guide/user-flows/perpetuals-order-types.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/perpetuals-order-types/index.md",
+    "title": "Perpetuals order types",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/perpetuals-multi-collateral-deposit",
+    "local_path": "knowledge/raydium/user-guide/user-flows/perpetuals-multi-collateral-deposit.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/perpetuals-multi-collateral-deposit/index.md",
+    "title": "Multi-collateral deposit",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/perpetuals-trading-fees",
+    "local_path": "knowledge/raydium/user-guide/user-flows/perpetuals-trading-fees.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/perpetuals-trading-fees/index.md",
+    "title": "Perpetuals trading fees",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/add-remove-liquidity",
+    "local_path": "knowledge/raydium/user-guide/user-flows/add-remove-liquidity.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/add-remove-liquidity/index.md",
+    "title": "Add or remove liquidity",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/burn-and-earn",
+    "local_path": "knowledge/raydium/user-guide/user-flows/burn-and-earn.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/burn-and-earn/index.md",
+    "title": "Burn & Earn (permanent liquidity lock)",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/claim-rewards",
+    "local_path": "knowledge/raydium/user-guide/user-flows/claim-rewards.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/claim-rewards/index.md",
+    "title": "Claim rewards",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/migrate-amm-v4-to-cpmm",
+    "local_path": "knowledge/raydium/user-guide/user-flows/migrate-amm-v4-to-cpmm.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/migrate-amm-v4-to-cpmm/index.md",
+    "title": "Migrate AMM v4 → CPMM",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/choosing-a-pool-type",
+    "local_path": "knowledge/raydium/user-guide/user-flows/choosing-a-pool-type.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/choosing-a-pool-type/index.md",
+    "title": "Pool Creation",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/create-cpmm-pool",
+    "local_path": "knowledge/raydium/user-guide/user-flows/create-cpmm-pool.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/create-cpmm-pool/index.md",
+    "title": "Create a CPMM pool",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/create-clmm-pool",
+    "local_path": "knowledge/raydium/user-guide/user-flows/create-clmm-pool.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/create-clmm-pool/index.md",
+    "title": "Create a CLMM pool",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/create-farm",
+    "local_path": "knowledge/raydium/user-guide/user-flows/create-farm.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/create-farm/index.md",
+    "title": "Create a farm",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/launchlab-overview",
+    "local_path": "knowledge/raydium/user-guide/user-flows/launchlab-overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/launchlab-overview/index.md",
+    "title": "LaunchLab overview",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/buying-a-launchlab-token",
+    "local_path": "knowledge/raydium/user-guide/user-flows/buying-a-launchlab-token.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/buying-a-launchlab-token/index.md",
+    "title": "Buying a LaunchLab token",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/creating-a-launchlab-token",
+    "local_path": "knowledge/raydium/user-guide/user-flows/creating-a-launchlab-token.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/creating-a-launchlab-token/index.md",
+    "title": "Creating a LaunchLab token",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/earn-referral-fees-launchlab",
+    "local_path": "knowledge/raydium/user-guide/user-flows/earn-referral-fees-launchlab.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/earn-referral-fees-launchlab/index.md",
+    "title": "Earn referral fees (LaunchLab)",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/how-creator-fees-work",
+    "local_path": "knowledge/raydium/user-guide/user-flows/how-creator-fees-work.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/how-creator-fees-work/index.md",
+    "title": "How creator fees work",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/launchlab-platforms",
+    "local_path": "knowledge/raydium/user-guide/user-flows/launchlab-platforms.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/launchlab-platforms/index.md",
+    "title": "LaunchLab platforms",
+    "section": "user-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/products",
+    "local_path": "knowledge/raydium/products/index.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/index.md",
+    "title": "Products",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/amm-v4",
+    "local_path": "knowledge/raydium/products/amm-v4.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/amm-v4/index.md",
+    "title": "AMM v4",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/amm-v4/overview",
+    "local_path": "knowledge/raydium/products/amm-v4/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/amm-v4/overview/index.md",
+    "title": "AMM v4 overview",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/amm-v4/accounts",
+    "local_path": "knowledge/raydium/products/amm-v4/accounts.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/amm-v4/accounts/index.md",
+    "title": "AMM v4 accounts",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/amm-v4/math",
+    "local_path": "knowledge/raydium/products/amm-v4/math.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/amm-v4/math/index.md",
+    "title": "AMM v4 math",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/amm-v4/instructions",
+    "local_path": "knowledge/raydium/products/amm-v4/instructions.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/amm-v4/instructions/index.md",
+    "title": "AMM v4 instructions",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/amm-v4/fees",
+    "local_path": "knowledge/raydium/products/amm-v4/fees.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/amm-v4/fees/index.md",
+    "title": "AMM v4 fees",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/amm-v4/code-demos",
+    "local_path": "knowledge/raydium/products/amm-v4/code-demos.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/amm-v4/code-demos/index.md",
+    "title": "AMM v4 code demos",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/cpmm",
+    "local_path": "knowledge/raydium/products/cpmm.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/cpmm/index.md",
+    "title": "CPMM (Standard AMM)",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/cpmm/overview",
+    "local_path": "knowledge/raydium/products/cpmm/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/cpmm/overview/index.md",
+    "title": "CPMM overview",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/cpmm/accounts",
+    "local_path": "knowledge/raydium/products/cpmm/accounts.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/cpmm/accounts/index.md",
+    "title": "CPMM accounts",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/cpmm/math",
+    "local_path": "knowledge/raydium/products/cpmm/math.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/cpmm/math/index.md",
+    "title": "CPMM math",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/cpmm/instructions",
+    "local_path": "knowledge/raydium/products/cpmm/instructions.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/cpmm/instructions/index.md",
+    "title": "CPMM instructions",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/cpmm/fees",
+    "local_path": "knowledge/raydium/products/cpmm/fees.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/cpmm/fees/index.md",
+    "title": "CPMM fees",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/cpmm/code-demos",
+    "local_path": "knowledge/raydium/products/cpmm/code-demos.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/cpmm/code-demos/index.md",
+    "title": "CPMM code demos",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/clmm",
+    "local_path": "knowledge/raydium/products/clmm.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/clmm/index.md",
+    "title": "CLMM",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/clmm/overview",
+    "local_path": "knowledge/raydium/products/clmm/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/clmm/overview/index.md",
+    "title": "CLMM overview",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/clmm/accounts",
+    "local_path": "knowledge/raydium/products/clmm/accounts.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/clmm/accounts/index.md",
+    "title": "CLMM accounts",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/clmm/ticks-and-positions",
+    "local_path": "knowledge/raydium/products/clmm/ticks-and-positions.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/clmm/ticks-and-positions/index.md",
+    "title": "Ticks and positions",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/clmm/math",
+    "local_path": "knowledge/raydium/products/clmm/math.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/clmm/math/index.md",
+    "title": "CLMM math",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/clmm/instructions",
+    "local_path": "knowledge/raydium/products/clmm/instructions.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/clmm/instructions/index.md",
+    "title": "CLMM instructions",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/clmm/fees",
+    "local_path": "knowledge/raydium/products/clmm/fees.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/clmm/fees/index.md",
+    "title": "CLMM fees and rewards",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/clmm/code-demos",
+    "local_path": "knowledge/raydium/products/clmm/code-demos.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/clmm/code-demos/index.md",
+    "title": "CLMM code demos",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/farm-staking",
+    "local_path": "knowledge/raydium/products/farm-staking.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/farm-staking/index.md",
+    "title": "Farm / Staking",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/farm-staking/overview",
+    "local_path": "knowledge/raydium/products/farm-staking/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/farm-staking/overview/index.md",
+    "title": "Farm / Staking overview",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/farm-staking/accounts",
+    "local_path": "knowledge/raydium/products/farm-staking/accounts.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/farm-staking/accounts/index.md",
+    "title": "Farm / Staking accounts",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/farm-staking/instructions",
+    "local_path": "knowledge/raydium/products/farm-staking/instructions.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/farm-staking/instructions/index.md",
+    "title": "Farm / Staking instructions",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/farm-staking/code-demos",
+    "local_path": "knowledge/raydium/products/farm-staking/code-demos.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/farm-staking/code-demos/index.md",
+    "title": "Farm / Staking code demos",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/perps",
+    "local_path": "knowledge/raydium/products/perps.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/perps/index.md",
+    "title": "Raydium Perps",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/perps/trading-basics",
+    "local_path": "knowledge/raydium/products/perps/trading-basics.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/perps/trading-basics/index.md",
+    "title": "Trading basics",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/perps/order-types",
+    "local_path": "knowledge/raydium/products/perps/order-types.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/perps/order-types/index.md",
+    "title": "Order types",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/perps/collateral",
+    "local_path": "knowledge/raydium/products/perps/collateral.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/perps/collateral/index.md",
+    "title": "Collateral",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/perps/fees",
+    "local_path": "knowledge/raydium/products/perps/fees.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/perps/fees/index.md",
+    "title": "Perps fees",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/perps/code-demos",
+    "local_path": "knowledge/raydium/products/perps/code-demos.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/perps/code-demos/index.md",
+    "title": "Perps code demos",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/stable",
+    "local_path": "knowledge/raydium/products/stable.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/stable/index.md",
+    "title": "Stable AMM",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/stable/overview",
+    "local_path": "knowledge/raydium/products/stable/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/stable/overview/index.md",
+    "title": "Stable AMM overview",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/stable/accounts",
+    "local_path": "knowledge/raydium/products/stable/accounts.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/stable/accounts/index.md",
+    "title": "Stable AMM accounts",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/stable/math",
+    "local_path": "knowledge/raydium/products/stable/math.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/stable/math/index.md",
+    "title": "Stable AMM math",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/stable/instructions",
+    "local_path": "knowledge/raydium/products/stable/instructions.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/stable/instructions/index.md",
+    "title": "Stable AMM instructions",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/stable/fees",
+    "local_path": "knowledge/raydium/products/stable/fees.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/stable/fees/index.md",
+    "title": "Stable AMM fees",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/stable/code-demos",
+    "local_path": "knowledge/raydium/products/stable/code-demos.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/stable/code-demos/index.md",
+    "title": "Stable AMM code demos",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/routing",
+    "local_path": "knowledge/raydium/products/routing.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/routing/index.md",
+    "title": "AMM Routing",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/routing/overview",
+    "local_path": "knowledge/raydium/products/routing/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/routing/overview/index.md",
+    "title": "Routing overview",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/routing/accounts",
+    "local_path": "knowledge/raydium/products/routing/accounts.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/routing/accounts/index.md",
+    "title": "Routing accounts",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/routing/math",
+    "local_path": "knowledge/raydium/products/routing/math.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/routing/math/index.md",
+    "title": "Routing math",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/routing/instructions",
+    "local_path": "knowledge/raydium/products/routing/instructions.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/routing/instructions/index.md",
+    "title": "Routing instructions",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/routing/fees",
+    "local_path": "knowledge/raydium/products/routing/fees.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/routing/fees/index.md",
+    "title": "Routing fees",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/routing/code-demos",
+    "local_path": "knowledge/raydium/products/routing/code-demos.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/routing/code-demos/index.md",
+    "title": "Routing code demos",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/algorithms",
+    "local_path": "knowledge/raydium/products/algorithms.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/algorithms/index.md",
+    "title": "Algorithms",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/algorithms/constant-product",
+    "local_path": "knowledge/raydium/products/algorithms/constant-product.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/algorithms/constant-product/index.md",
+    "title": "Constant-product AMM",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/algorithms/clmm-math",
+    "local_path": "knowledge/raydium/products/algorithms/clmm-math.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/algorithms/clmm-math/index.md",
+    "title": "Concentrated-liquidity math",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/algorithms/bonding-curves",
+    "local_path": "knowledge/raydium/products/algorithms/bonding-curves.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/algorithms/bonding-curves/index.md",
+    "title": "Bonding curves",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/algorithms/slippage-and-price-impact",
+    "local_path": "knowledge/raydium/products/algorithms/slippage-and-price-impact.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/algorithms/slippage-and-price-impact/index.md",
+    "title": "Slippage and price impact",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/algorithms/token-2022-transfer-fees",
+    "local_path": "knowledge/raydium/products/algorithms/token-2022-transfer-fees.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/algorithms/token-2022-transfer-fees/index.md",
+    "title": "Token-2022 transfer fees in swaps",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/algorithms/impermanent-loss",
+    "local_path": "knowledge/raydium/products/algorithms/impermanent-loss.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/algorithms/impermanent-loss/index.md",
+    "title": "Impermanent loss",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/algorithms/clmm-apr",
+    "local_path": "knowledge/raydium/products/algorithms/clmm-apr.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/algorithms/clmm-apr/index.md",
+    "title": "Estimating CLMM APR",
+    "section": "products"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab",
+    "local_path": "knowledge/raydium/launch-tools/launchlab.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/index.md",
+    "title": "LaunchLab",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/overview",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/overview/index.md",
+    "title": "LaunchLab overview",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/bonding-curve",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/bonding-curve.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/bonding-curve/index.md",
+    "title": "LaunchLab bonding curve",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/accounts",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/accounts.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/accounts/index.md",
+    "title": "LaunchLab accounts",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/global-config",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/global-config.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/global-config/index.md",
+    "title": "LaunchLab GlobalConfig",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/platform-config",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/platform-config.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/platform-config/index.md",
+    "title": "LaunchLab PlatformConfig",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/curve-rules",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/curve-rules.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/curve-rules/index.md",
+    "title": "LaunchLab curve rules",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/vesting",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/vesting.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/vesting/index.md",
+    "title": "LaunchLab vesting",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/instructions",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/instructions.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/instructions/index.md",
+    "title": "LaunchLab instructions",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/code-demos",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/code-demos.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/code-demos/index.md",
+    "title": "LaunchLab code demos",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/platforms",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/platforms.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/platforms/index.md",
+    "title": "LaunchLab platforms",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/creator-fees",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/creator-fees.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/creator-fees/index.md",
+    "title": "LaunchLab creator fees",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/user-flows/launch-token-launchlab",
+    "local_path": "knowledge/raydium/launch-tools/user-flows/launch-token-launchlab.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/user-flows/launch-token-launchlab/index.md",
+    "title": "Launch a token (LaunchLab)",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/tips-and-gotchas",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/tips-and-gotchas.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/tips-and-gotchas/index.md",
+    "title": "Tips & Gotchas",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/tips-and-gotchas/launchlab-cpmm-fee-reference",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/tips-and-gotchas/launchlab-cpmm-fee-reference.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/tips-and-gotchas/launchlab-cpmm-fee-reference/index.md",
+    "title": "LaunchLab & CPMM fee reference",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/tips-and-gotchas/lp-fee-distribution",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/tips-and-gotchas/lp-fee-distribution.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/tips-and-gotchas/lp-fee-distribution/index.md",
+    "title": "LP fee distribution",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/products/launchlab/tips-and-gotchas/redistribute-creator-fees",
+    "local_path": "knowledge/raydium/launch-tools/launchlab/tips-and-gotchas/redistribute-creator-fees.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/products/launchlab/tips-and-gotchas/redistribute-creator-fees/index.md",
+    "title": "Redistribute creator fees",
+    "section": "launch-tools"
+  },
+  {
+    "url": "https://docs.raydium.io/solana-fundamentals",
+    "local_path": "knowledge/raydium/developer-guide/solana-fundamentals.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/solana-fundamentals/index.md",
+    "title": "Solana Fundamentals",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/solana-fundamentals/account-model",
+    "local_path": "knowledge/raydium/developer-guide/solana-fundamentals/account-model.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/solana-fundamentals/account-model/index.md",
+    "title": "Account model",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/solana-fundamentals/rent-and-reclaimable-rent",
+    "local_path": "knowledge/raydium/developer-guide/solana-fundamentals/rent-and-reclaimable-rent.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/solana-fundamentals/rent-and-reclaimable-rent/index.md",
+    "title": "Rent and reclaimable rent",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/solana-fundamentals/spl-token-and-token-2022",
+    "local_path": "knowledge/raydium/developer-guide/solana-fundamentals/spl-token-and-token-2022.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/solana-fundamentals/spl-token-and-token-2022/index.md",
+    "title": "SPL Token and Token-2022",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/solana-fundamentals/transactions-and-fees",
+    "local_path": "knowledge/raydium/developer-guide/solana-fundamentals/transactions-and-fees.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/solana-fundamentals/transactions-and-fees/index.md",
+    "title": "Transactions and fees",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/solana-fundamentals/pdas-and-cpis",
+    "local_path": "knowledge/raydium/developer-guide/solana-fundamentals/pdas-and-cpis.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/solana-fundamentals/pdas-and-cpis/index.md",
+    "title": "PDAs and CPIs",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/solana-fundamentals/programs-and-anchor",
+    "local_path": "knowledge/raydium/developer-guide/solana-fundamentals/programs-and-anchor.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/solana-fundamentals/programs-and-anchor/index.md",
+    "title": "Programs and Anchor",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/solana-fundamentals/toolchain",
+    "local_path": "knowledge/raydium/developer-guide/solana-fundamentals/toolchain.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/solana-fundamentals/toolchain/index.md",
+    "title": "Toolchain",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/quick-start",
+    "local_path": "knowledge/raydium/developer-guide/quick-start.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/quick-start/index.md",
+    "title": "Quick start",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/quick-start/swap-from-cli",
+    "local_path": "knowledge/raydium/developer-guide/quick-start/swap-from-cli.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/quick-start/swap-from-cli/index.md",
+    "title": "Swap from CLI",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/quick-start/deploy-cpmm-pool",
+    "local_path": "knowledge/raydium/developer-guide/quick-start/deploy-cpmm-pool.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/quick-start/deploy-cpmm-pool/index.md",
+    "title": "Deploy a CPMM pool",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/quick-start/deploy-clmm-pool",
+    "local_path": "knowledge/raydium/developer-guide/quick-start/deploy-clmm-pool.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/quick-start/deploy-clmm-pool/index.md",
+    "title": "Deploy a CLMM pool",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/sdk-api",
+    "local_path": "knowledge/raydium/developer-guide/sdk-api.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/sdk-api/index.md",
+    "title": "SDK & API",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/sdk-api/typescript-sdk",
+    "local_path": "knowledge/raydium/developer-guide/sdk-api/typescript-sdk.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/sdk-api/typescript-sdk/index.md",
+    "title": "TypeScript SDK",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/sdk-api/rest-api",
+    "local_path": "knowledge/raydium/developer-guide/sdk-api/rest-api.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/sdk-api/rest-api/index.md",
+    "title": "REST API surface",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/sdk-api/trade-api",
+    "local_path": "knowledge/raydium/developer-guide/sdk-api/trade-api.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/sdk-api/trade-api/index.md",
+    "title": "Trade API",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/sdk-api/anchor-idl",
+    "local_path": "knowledge/raydium/developer-guide/sdk-api/anchor-idl.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/sdk-api/anchor-idl/index.md",
+    "title": "Anchor IDL",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/sdk-api/rust-cpi",
+    "local_path": "knowledge/raydium/developer-guide/sdk-api/rust-cpi.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/sdk-api/rust-cpi/index.md",
+    "title": "Rust CPI",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/sdk-api/python-integration",
+    "local_path": "knowledge/raydium/developer-guide/sdk-api/python-integration.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/sdk-api/python-integration/index.md",
+    "title": "Python integration",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/sdk-api/ai-integration",
+    "local_path": "knowledge/raydium/developer-guide/sdk-api/ai-integration.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/sdk-api/ai-integration/index.md",
+    "title": "AI integration",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/integration-guides",
+    "local_path": "knowledge/raydium/developer-guide/integration-guides.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/integration-guides/index.md",
+    "title": "Integration Guides",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/integration-guides/aggregator",
+    "local_path": "knowledge/raydium/developer-guide/integration-guides/aggregator.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/integration-guides/aggregator/index.md",
+    "title": "Aggregator integration",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/integration-guides/wallet-integration",
+    "local_path": "knowledge/raydium/developer-guide/integration-guides/wallet-integration.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/integration-guides/wallet-integration/index.md",
+    "title": "Wallet integration",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/integration-guides/cpi-integration",
+    "local_path": "knowledge/raydium/developer-guide/integration-guides/cpi-integration.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/integration-guides/cpi-integration/index.md",
+    "title": "CPI from a custom program",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/integration-guides/routing-and-mev",
+    "local_path": "knowledge/raydium/developer-guide/integration-guides/routing-and-mev.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/integration-guides/routing-and-mev/index.md",
+    "title": "Routing and MEV",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/integration-guides/priority-fee-tuning",
+    "local_path": "knowledge/raydium/developer-guide/integration-guides/priority-fee-tuning.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/integration-guides/priority-fee-tuning/index.md",
+    "title": "Priority fees and compute budget",
+    "section": "developer-guide"
+  },
+  {
+    "url": "https://docs.raydium.io/security",
+    "local_path": "knowledge/raydium/security-ops/security.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/security/index.md",
+    "title": "Security & Risk",
+    "section": "security-ops"
+  },
+  {
+    "url": "https://docs.raydium.io/security/audits",
+    "local_path": "knowledge/raydium/security-ops/security/audits.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/security/audits/index.md",
+    "title": "Audits",
+    "section": "security-ops"
+  },
+  {
+    "url": "https://docs.raydium.io/security/admin-and-multisig",
+    "local_path": "knowledge/raydium/security-ops/security/admin-and-multisig.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/security/admin-and-multisig/index.md",
+    "title": "Admin keys and multisig",
+    "section": "security-ops"
+  },
+  {
+    "url": "https://docs.raydium.io/security/oracle-and-token-risks",
+    "local_path": "knowledge/raydium/security-ops/security/oracle-and-token-risks.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/security/oracle-and-token-risks/index.md",
+    "title": "Oracle and token risks",
+    "section": "security-ops"
+  },
+  {
+    "url": "https://docs.raydium.io/security/attack-vectors",
+    "local_path": "knowledge/raydium/security-ops/security/attack-vectors.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/security/attack-vectors/index.md",
+    "title": "Attack vectors",
+    "section": "security-ops"
+  },
+  {
+    "url": "https://docs.raydium.io/security/disclosure",
+    "local_path": "knowledge/raydium/security-ops/security/disclosure.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/security/disclosure/index.md",
+    "title": "Responsible disclosure",
+    "section": "security-ops"
+  },
+  {
+    "url": "https://docs.raydium.io/ray",
+    "local_path": "knowledge/raydium/security-ops/ray.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/ray/index.md",
+    "title": "RAY",
+    "section": "security-ops"
+  },
+  {
+    "url": "https://docs.raydium.io/ray/protocol-fees",
+    "local_path": "knowledge/raydium/security-ops/ray/protocol-fees.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/ray/protocol-fees/index.md",
+    "title": "Protocol fees",
+    "section": "security-ops"
+  },
+  {
+    "url": "https://docs.raydium.io/ray/ray-buybacks",
+    "local_path": "knowledge/raydium/security-ops/ray/ray-buybacks.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/ray/ray-buybacks/index.md",
+    "title": "Buybacks",
+    "section": "security-ops"
+  },
+  {
+    "url": "https://docs.raydium.io/ray/treasury",
+    "local_path": "knowledge/raydium/security-ops/ray/treasury.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/ray/treasury/index.md",
+    "title": "Treasury",
+    "section": "security-ops"
+  },
+  {
+    "url": "https://docs.raydium.io/ray/ray-staking",
+    "local_path": "knowledge/raydium/security-ops/ray/ray-staking.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/ray/ray-staking/index.md",
+    "title": "Staking",
+    "section": "security-ops"
+  },
+  {
+    "url": "https://docs.raydium.io/ray/protocol-metrics-and-analytics",
+    "local_path": "knowledge/raydium/security-ops/ray/protocol-metrics-and-analytics.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/ray/protocol-metrics-and-analytics/index.md",
+    "title": "Protocol metrics & analytics",
+    "section": "security-ops"
+  },
+  {
+    "url": "https://docs.raydium.io/ray/ray-token-white-paper",
+    "local_path": "knowledge/raydium/security-ops/ray/ray-token-white-paper.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/ray/ray-token-white-paper/index.md",
+    "title": "White paper",
+    "section": "security-ops"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference",
+    "local_path": "knowledge/raydium/api-reference/index.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/index.md",
+    "title": "API reference",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3/overview",
+    "local_path": "knowledge/raydium/api-reference/api-v3/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3/overview/index.md",
+    "title": "Raydium API v3",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/route-api-v2/overview",
+    "local_path": "knowledge/raydium/api-reference/route-api-v2/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/route-api-v2/overview/index.md",
+    "title": "Transaction API Overview",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/perp-api-v1/overview",
+    "local_path": "knowledge/raydium/api-reference/perp-api-v1/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/perp-api-v1/overview/index.md",
+    "title": "Perps API Overview",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/dynamic-ipfs-v1/overview",
+    "local_path": "knowledge/raydium/api-reference/dynamic-ipfs-v1/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/dynamic-ipfs-v1/overview/index.md",
+    "title": "Dynamic IPFS API",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/owner-api-v1/overview",
+    "local_path": "knowledge/raydium/api-reference/owner-api-v1/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/owner-api-v1/overview/index.md",
+    "title": "Owner API",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v1/overview",
+    "local_path": "knowledge/raydium/api-reference/api-v1/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v1/overview/index.md",
+    "title": "API v1",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/temp-api-v1/overview",
+    "local_path": "knowledge/raydium/api-reference/temp-api-v1/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/temp-api-v1/overview/index.md",
+    "title": "Temp API",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1/overview",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1/overview/index.md",
+    "title": "LaunchLab Mint API",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-history-v1/overview",
+    "local_path": "knowledge/raydium/api-reference/launch-history-v1/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-history-v1/overview/index.md",
+    "title": "LaunchLab History API",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-forum-v1/overview",
+    "local_path": "knowledge/raydium/api-reference/launch-forum-v1/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-forum-v1/overview/index.md",
+    "title": "LaunchLab Forum API",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-auth-v1/overview",
+    "local_path": "knowledge/raydium/api-reference/launch-auth-v1/overview.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-auth-v1/overview/index.md",
+    "title": "LaunchLab Auth API",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/main/get-main-statistics",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/main/get-main-statistics.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/main/get-main-statistics/index.md",
+    "title": "Get main statistics",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/main/get-chain-time-offset",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/main/get-chain-time-offset.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/main/get-chain-time-offset/index.md",
+    "title": "Get chain time offset",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/main/get-estimated-transaction-fees",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/main/get-estimated-transaction-fees.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/main/get-estimated-transaction-fees/index.md",
+    "title": "Get estimated transaction fees",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/main/get-ray-stake-pools",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/main/get-ray-stake-pools.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/main/get-ray-stake-pools/index.md",
+    "title": "Get RAY stake pools",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/main/get-clmm-pool-configurations",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/main/get-clmm-pool-configurations.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/main/get-clmm-pool-configurations/index.md",
+    "title": "Get CLMM pool configurations",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/main/get-cpmm-pool-configurations",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/main/get-cpmm-pool-configurations.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/main/get-cpmm-pool-configurations/index.md",
+    "title": "Get CPMM pool configurations",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/main/get-clmm-dynamic-fee-configurations",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/main/get-clmm-dynamic-fee-configurations.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/main/get-clmm-dynamic-fee-configurations/index.md",
+    "title": "Get CLMM dynamic-fee configurations",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/main/get-clmm-limit-order-configurations",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/main/get-clmm-limit-order-configurations.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/main/get-clmm-limit-order-configurations/index.md",
+    "title": "Get CLMM limit-order configurations",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/mint/get-default-mint-list",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/mint/get-default-mint-list.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/mint/get-default-mint-list/index.md",
+    "title": "Get default mint list",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/mint/get-mint-info-by-ids",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/mint/get-mint-info-by-ids.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/mint/get-mint-info-by-ids/index.md",
+    "title": "Get mint info by IDs",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/mint/get-mint-prices",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/mint/get-mint-prices.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/mint/get-mint-prices/index.md",
+    "title": "Get mint prices",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/pools/get-pool-info-by-ids",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/pools/get-pool-info-by-ids.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/pools/get-pool-info-by-ids/index.md",
+    "title": "Get pool info by IDs",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/pools/get-pools-by-lp-mint",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/pools/get-pools-by-lp-mint.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/pools/get-pools-by-lp-mint/index.md",
+    "title": "Get pools by LP mint",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/pools/list-pools-with-pagination",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/pools/list-pools-with-pagination.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/pools/list-pools-with-pagination/index.md",
+    "title": "List pools with pagination",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/pools/get-pools-by-token-mint",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/pools/get-pools-by-token-mint.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/pools/get-pools-by-token-mint/index.md",
+    "title": "Get pools by token mint",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/pools/list-pools-with-advanced-filters-v2",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/pools/list-pools-with-advanced-filters-v2.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/pools/list-pools-with-advanced-filters-v2/index.md",
+    "title": "List pools with advanced filters (v2)",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/pools/get-pool-on-chain-keys",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/pools/get-pool-on-chain-keys.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/pools/get-pool-on-chain-keys/index.md",
+    "title": "Get pool on-chain keys",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/pools/get-pool-liquidity-history",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/pools/get-pool-liquidity-history.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/pools/get-pool-liquidity-history/index.md",
+    "title": "Get pool liquidity history",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/pools/get-clmm-position-history",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/pools/get-clmm-position-history.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/pools/get-clmm-position-history/index.md",
+    "title": "Get CLMM position history",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/farms/get-farm-info-by-ids",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/farms/get-farm-info-by-ids.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/farms/get-farm-info-by-ids/index.md",
+    "title": "Get farm info by IDs",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/farms/get-farms-by-lp-mint",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/farms/get-farms-by-lp-mint.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/farms/get-farms-by-lp-mint/index.md",
+    "title": "Get farms by LP mint",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/farms/get-farm-on-chain-keys",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/farms/get-farm-on-chain-keys.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/farms/get-farm-on-chain-keys/index.md",
+    "title": "Get farm on-chain keys",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v3-endpoints/ido/get-ido-pool-keys",
+    "local_path": "knowledge/raydium/api-reference/api-v3-endpoints/ido/get-ido-pool-keys.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v3-endpoints/ido/get-ido-pool-keys/index.md",
+    "title": "Get IDO pool keys",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/route-api-v2-endpoints/compute/compute-swap-quote-base-input",
+    "local_path": "knowledge/raydium/api-reference/route-api-v2-endpoints/compute/compute-swap-quote-base-input.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/route-api-v2-endpoints/compute/compute-swap-quote-base-input/index.md",
+    "title": "Compute swap quote (base input)",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/route-api-v2-endpoints/compute/compute-swap-quote-base-output",
+    "local_path": "knowledge/raydium/api-reference/route-api-v2-endpoints/compute/compute-swap-quote-base-output.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/route-api-v2-endpoints/compute/compute-swap-quote-base-output/index.md",
+    "title": "Compute swap quote (base output)",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/route-api-v2-endpoints/transaction/build-swap-transaction-base-input",
+    "local_path": "knowledge/raydium/api-reference/route-api-v2-endpoints/transaction/build-swap-transaction-base-input.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/route-api-v2-endpoints/transaction/build-swap-transaction-base-input/index.md",
+    "title": "Build swap transaction (base input)",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/route-api-v2-endpoints/transaction/build-swap-transaction-base-output",
+    "local_path": "knowledge/raydium/api-reference/route-api-v2-endpoints/transaction/build-swap-transaction-base-output.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/route-api-v2-endpoints/transaction/build-swap-transaction-base-output/index.md",
+    "title": "Build swap transaction (base output)",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/perp-api-v1-endpoints/main/get-perp-market-statistics",
+    "local_path": "knowledge/raydium/api-reference/perp-api-v1-endpoints/main/get-perp-market-statistics.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/perp-api-v1-endpoints/main/get-perp-market-statistics/index.md",
+    "title": "Get perp market statistics",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/perp-api-v1-endpoints/pool/get-default-perp-pool-list",
+    "local_path": "knowledge/raydium/api-reference/perp-api-v1-endpoints/pool/get-default-perp-pool-list.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/perp-api-v1-endpoints/pool/get-default-perp-pool-list/index.md",
+    "title": "Get default perp pool list",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/discovery/search-mints",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/discovery/search-mints.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/discovery/search-mints/index.md",
+    "title": "Search mints",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/discovery/get-featured-top-mint",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/discovery/get-featured-top-mint.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/discovery/get-featured-top-mint/index.md",
+    "title": "Get featured top mint",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/discovery/get-featured-recent-mints",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/discovery/get-featured-recent-mints.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/discovery/get-featured-recent-mints/index.md",
+    "title": "Get featured recent mints",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/discovery/list-mints-with-sorting",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/discovery/list-mints-with-sorting.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/discovery/list-mints-with-sorting/index.md",
+    "title": "List mints with sorting",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/discovery/list-bonk-mints",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/discovery/list-bonk-mints.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/discovery/list-bonk-mints/index.md",
+    "title": "List Bonk mints",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/details/get-mint-details",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/details/get-mint-details.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/details/get-mint-details/index.md",
+    "title": "Get mint details",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/details/get-user-mints",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/details/get-user-mints.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/details/get-user-mints/index.md",
+    "title": "Get user mints",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/user-activity/get-user-volume-stats",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/user-activity/get-user-volume-stats.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/user-activity/get-user-volume-stats/index.md",
+    "title": "Get user volume stats",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/user-activity/get-user-creation-stats",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/user-activity/get-user-creation-stats.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/user-activity/get-user-creation-stats/index.md",
+    "title": "Get user creation stats",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/user-activity/get-referrer-rewards",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/user-activity/get-referrer-rewards.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/user-activity/get-referrer-rewards/index.md",
+    "title": "Get referrer rewards",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/configuration/get-platform-config",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/configuration/get-platform-config.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/configuration/get-platform-config/index.md",
+    "title": "Get platform config",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/configuration/get-platforms",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/configuration/get-platforms.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/configuration/get-platforms/index.md",
+    "title": "Get platforms",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/configuration/get-platforms-v2",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/configuration/get-platforms-v2.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/configuration/get-platforms-v2/index.md",
+    "title": "Get platforms v2",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/creation/submit-mint-creation",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/creation/submit-mint-creation.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/creation/submit-mint-creation/index.md",
+    "title": "Submit mint creation",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/creation/get-random-mint",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/creation/get-random-mint.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/creation/get-random-mint/index.md",
+    "title": "Get random mint",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/creation/submit-transaction",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/creation/submit-transaction.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/creation/submit-transaction/index.md",
+    "title": "Submit transaction",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/vesting/get-vesting-by-ids",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/vesting/get-vesting-by-ids.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/vesting/get-vesting-by-ids/index.md",
+    "title": "Get vesting by IDs",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/vesting/get-pool-vesting",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/vesting/get-pool-vesting.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/vesting/get-pool-vesting/index.md",
+    "title": "Get pool vesting",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-mint-v1-endpoints/vesting/get-owner-vesting",
+    "local_path": "knowledge/raydium/api-reference/launch-mint-v1-endpoints/vesting/get-owner-vesting.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-mint-v1-endpoints/vesting/get-owner-vesting/index.md",
+    "title": "Get owner vesting",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-history-v1-endpoints/candle-data/get-kline-candlestick-data",
+    "local_path": "knowledge/raydium/api-reference/launch-history-v1-endpoints/candle-data/get-kline-candlestick-data.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-history-v1-endpoints/candle-data/get-kline-candlestick-data/index.md",
+    "title": "Get kline (candlestick) data",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-history-v1-endpoints/trades/get-trade-history",
+    "local_path": "knowledge/raydium/api-reference/launch-history-v1-endpoints/trades/get-trade-history.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-history-v1-endpoints/trades/get-trade-history/index.md",
+    "title": "Get trade history",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-forum-v1-endpoints/comments/post-a-comment-on-a-pool",
+    "local_path": "knowledge/raydium/api-reference/launch-forum-v1-endpoints/comments/post-a-comment-on-a-pool.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-forum-v1-endpoints/comments/post-a-comment-on-a-pool/index.md",
+    "title": "Post a comment on a pool",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-forum-v1-endpoints/comments/get-comments-for-a-pool",
+    "local_path": "knowledge/raydium/api-reference/launch-forum-v1-endpoints/comments/get-comments-for-a-pool.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-forum-v1-endpoints/comments/get-comments-for-a-pool/index.md",
+    "title": "Get comments for a pool",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-forum-v1-endpoints/comments/get-a-specific-comment-by-id",
+    "local_path": "knowledge/raydium/api-reference/launch-forum-v1-endpoints/comments/get-a-specific-comment-by-id.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-forum-v1-endpoints/comments/get-a-specific-comment-by-id/index.md",
+    "title": "Get a specific comment by ID",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-auth-v1-endpoints/token-management/request-authentication-token-with-signature",
+    "local_path": "knowledge/raydium/api-reference/launch-auth-v1-endpoints/token-management/request-authentication-token-with-signature.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-auth-v1-endpoints/token-management/request-authentication-token-with-signature/index.md",
+    "title": "Request authentication token with signature",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-auth-v1-endpoints/token-management/request-token-using-ledger-transaction",
+    "local_path": "knowledge/raydium/api-reference/launch-auth-v1-endpoints/token-management/request-token-using-ledger-transaction.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-auth-v1-endpoints/token-management/request-token-using-ledger-transaction/index.md",
+    "title": "Request token using Ledger transaction",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-auth-v1-endpoints/token-management/validate-authentication-token",
+    "local_path": "knowledge/raydium/api-reference/launch-auth-v1-endpoints/token-management/validate-authentication-token.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-auth-v1-endpoints/token-management/validate-authentication-token/index.md",
+    "title": "Validate authentication token",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/launch-auth-v1-endpoints/token-management/revoke-authentication-token",
+    "local_path": "knowledge/raydium/api-reference/launch-auth-v1-endpoints/token-management/revoke-authentication-token.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/launch-auth-v1-endpoints/token-management/revoke-authentication-token/index.md",
+    "title": "Revoke authentication token",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/dynamic-ipfs-v1-endpoints/clmm-position/get-clmm-position-metadata",
+    "local_path": "knowledge/raydium/api-reference/dynamic-ipfs-v1-endpoints/clmm-position/get-clmm-position-metadata.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/dynamic-ipfs-v1-endpoints/clmm-position/get-clmm-position-metadata/index.md",
+    "title": "Get CLMM position metadata",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/dynamic-ipfs-v1-endpoints/locked-positions/get-locked-clmm-position-metadata",
+    "local_path": "knowledge/raydium/api-reference/dynamic-ipfs-v1-endpoints/locked-positions/get-locked-clmm-position-metadata.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/dynamic-ipfs-v1-endpoints/locked-positions/get-locked-clmm-position-metadata/index.md",
+    "title": "Get locked CLMM position metadata",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/dynamic-ipfs-v1-endpoints/locked-positions/get-locked-cpmm-position-metadata",
+    "local_path": "knowledge/raydium/api-reference/dynamic-ipfs-v1-endpoints/locked-positions/get-locked-cpmm-position-metadata.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/dynamic-ipfs-v1-endpoints/locked-positions/get-locked-cpmm-position-metadata/index.md",
+    "title": "Get locked CPMM position metadata",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/owner-api-v1-endpoints/position/get-stake-positions-for-a-wallet",
+    "local_path": "knowledge/raydium/api-reference/owner-api-v1-endpoints/position/get-stake-positions-for-a-wallet.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/owner-api-v1-endpoints/position/get-stake-positions-for-a-wallet/index.md",
+    "title": "Get stake positions for a wallet",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/owner-api-v1-endpoints/position/get-locked-clmm-positions-for-a-wallet",
+    "local_path": "knowledge/raydium/api-reference/owner-api-v1-endpoints/position/get-locked-clmm-positions-for-a-wallet.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/owner-api-v1-endpoints/position/get-locked-clmm-positions-for-a-wallet/index.md",
+    "title": "Get locked CLMM positions for a wallet",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/owner-api-v1-endpoints/pool-creation/get-pools-created-by-a-wallet",
+    "local_path": "knowledge/raydium/api-reference/owner-api-v1-endpoints/pool-creation/get-pools-created-by-a-wallet.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/owner-api-v1-endpoints/pool-creation/get-pools-created-by-a-wallet/index.md",
+    "title": "Get pools created by a wallet",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/owner-api-v1-endpoints/ido/get-ido-participation-info-for-a-wallet",
+    "local_path": "knowledge/raydium/api-reference/owner-api-v1-endpoints/ido/get-ido-participation-info-for-a-wallet.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/owner-api-v1-endpoints/ido/get-ido-participation-info-for-a-wallet/index.md",
+    "title": "Get IDO participation info for a wallet",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v1-endpoints/ray-token/get-ray-total-supply",
+    "local_path": "knowledge/raydium/api-reference/api-v1-endpoints/ray-token/get-ray-total-supply.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v1-endpoints/ray-token/get-ray-total-supply/index.md",
+    "title": "Get RAY total supply",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/api-v1-endpoints/ray-token/get-ray-circulating-supply",
+    "local_path": "knowledge/raydium/api-reference/api-v1-endpoints/ray-token/get-ray-circulating-supply.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/api-v1-endpoints/ray-token/get-ray-circulating-supply/index.md",
+    "title": "Get RAY circulating supply",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/temp-api-v1-endpoints/temporary/list-a-wallets-currently-parked-clmm-limit-orders",
+    "local_path": "knowledge/raydium/api-reference/temp-api-v1-endpoints/temporary/list-a-wallets-currently-parked-clmm-limit-orders.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/temp-api-v1-endpoints/temporary/list-a-wallets-currently-parked-clmm-limit-orders/index.md",
+    "title": "List a wallet's currently-parked CLMM limit orders",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/temp-api-v1-endpoints/temporary/list-a-wallets-historical-clmm-limit-orders",
+    "local_path": "knowledge/raydium/api-reference/temp-api-v1-endpoints/temporary/list-a-wallets-historical-clmm-limit-orders.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/temp-api-v1-endpoints/temporary/list-a-wallets-historical-clmm-limit-orders/index.md",
+    "title": "List a wallet's historical CLMM limit orders",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/temp-api-v1-endpoints/temporary/list-the-on-chain-event-log-for-one-or-more-limit-order-pdas",
+    "local_path": "knowledge/raydium/api-reference/temp-api-v1-endpoints/temporary/list-the-on-chain-event-log-for-one-or-more-limit-order-pdas.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/temp-api-v1-endpoints/temporary/list-the-on-chain-event-log-for-one-or-more-limit-order-pdas/index.md",
+    "title": "List the on-chain event log for one or more limit-order PDAs",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/temp-api-v1-endpoints/temporary/get-accumulated-creator-fees-for-a-wallet",
+    "local_path": "knowledge/raydium/api-reference/temp-api-v1-endpoints/temporary/get-accumulated-creator-fees-for-a-wallet.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/temp-api-v1-endpoints/temporary/get-accumulated-creator-fees-for-a-wallet/index.md",
+    "title": "Get accumulated creator fees for a wallet",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/openapi/api-v3.yaml",
+    "local_path": "knowledge/raydium/api-reference/openapi/api-v3.yaml",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/openapi/api-v3.yaml",
+    "title": "api-v3",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/openapi/route-api-v2.yaml",
+    "local_path": "knowledge/raydium/api-reference/openapi/route-api-v2.yaml",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/openapi/route-api-v2.yaml",
+    "title": "route-api-v2",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/openapi/perp-api-v1.yaml",
+    "local_path": "knowledge/raydium/api-reference/openapi/perp-api-v1.yaml",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/openapi/perp-api-v1.yaml",
+    "title": "perp-api-v1",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/openapi/launch-mint-v1.yaml",
+    "local_path": "knowledge/raydium/api-reference/openapi/launch-mint-v1.yaml",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/openapi/launch-mint-v1.yaml",
+    "title": "launch-mint-v1",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/openapi/launch-history-v1.yaml",
+    "local_path": "knowledge/raydium/api-reference/openapi/launch-history-v1.yaml",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/openapi/launch-history-v1.yaml",
+    "title": "launch-history-v1",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/openapi/launch-forum-v1.yaml",
+    "local_path": "knowledge/raydium/api-reference/openapi/launch-forum-v1.yaml",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/openapi/launch-forum-v1.yaml",
+    "title": "launch-forum-v1",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/openapi/launch-auth-v1.yaml",
+    "local_path": "knowledge/raydium/api-reference/openapi/launch-auth-v1.yaml",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/openapi/launch-auth-v1.yaml",
+    "title": "launch-auth-v1",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/openapi/dynamic-ipfs-v1.yaml",
+    "local_path": "knowledge/raydium/api-reference/openapi/dynamic-ipfs-v1.yaml",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/openapi/dynamic-ipfs-v1.yaml",
+    "title": "dynamic-ipfs-v1",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/openapi/owner-api-v1.yaml",
+    "local_path": "knowledge/raydium/api-reference/openapi/owner-api-v1.yaml",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/openapi/owner-api-v1.yaml",
+    "title": "owner-api-v1",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/openapi/api-v1.yaml",
+    "local_path": "knowledge/raydium/api-reference/openapi/api-v1.yaml",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/openapi/api-v1.yaml",
+    "title": "api-v1",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/api-reference/openapi/temp-api-v1.yaml",
+    "local_path": "knowledge/raydium/api-reference/openapi/temp-api-v1.yaml",
+    "mirror_path": ".firecrawl/docs.raydium.io/api-reference/openapi/temp-api-v1.yaml",
+    "title": "temp-api-v1",
+    "section": "api-reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference",
+    "local_path": "knowledge/raydium/reference/index.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/index.md",
+    "title": "Reference",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/program-addresses",
+    "local_path": "knowledge/raydium/reference/program-addresses.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/program-addresses/index.md",
+    "title": "Program addresses",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/error-codes",
+    "local_path": "knowledge/raydium/reference/error-codes.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/error-codes/index.md",
+    "title": "Error codes",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/fee-comparison",
+    "local_path": "knowledge/raydium/reference/fee-comparison.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/fee-comparison/index.md",
+    "title": "Fee comparison",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/token-2022-support",
+    "local_path": "knowledge/raydium/reference/token-2022-support.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/token-2022-support/index.md",
+    "title": "Token-2022 support matrix",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/glossary",
+    "local_path": "knowledge/raydium/reference/glossary.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/glossary/index.md",
+    "title": "Glossary",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/idl",
+    "local_path": "knowledge/raydium/reference/idl.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/idl/index.md",
+    "title": "IDL files",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/idl/launchlab",
+    "local_path": "knowledge/raydium/reference/idl/launchlab.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/idl/launchlab/index.md",
+    "title": "LaunchLab IDL",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/idl/cpmm",
+    "local_path": "knowledge/raydium/reference/idl/cpmm.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/idl/cpmm/index.md",
+    "title": "CPMM IDL",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/idl/clmm",
+    "local_path": "knowledge/raydium/reference/idl/clmm.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/idl/clmm/index.md",
+    "title": "CLMM IDL",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog",
+    "local_path": "knowledge/raydium/reference/changelog.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/index.md",
+    "title": "Changelog",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-12-07-launchlab-fee-vault-migration",
+    "local_path": "knowledge/raydium/reference/changelog/2026-12-07-launchlab-fee-vault-migration.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-12-07-launchlab-fee-vault-migration/index.md",
+    "title": "2026-12-07 — LaunchLab: new fee-vault addresses in three steps, and a precise linear curve",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-10-30-cpmm-initialize-v2",
+    "local_path": "knowledge/raydium/reference/changelog/2026-10-30-cpmm-initialize-v2.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-10-30-cpmm-initialize-v2/index.md",
+    "title": "2026-10-30 — CPMM: InitializeV2 opens the creator fee to every pool creator",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-10-22-clmm-customizable-pool-v2",
+    "local_path": "knowledge/raydium/reference/changelog/2026-10-22-clmm-customizable-pool-v2.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-10-22-clmm-customizable-pool-v2/index.md",
+    "title": "2026-10-22 — CLMM: CreateCustomizablePoolV2 opens multi-pool creation to everyone",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-09-30-clmm-anchor-1-and-excess-lamports",
+    "local_path": "knowledge/raydium/reference/changelog/2026-09-30-clmm-anchor-1-and-excess-lamports.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-09-30-clmm-anchor-1-and-excess-lamports/index.md",
+    "title": "2026-09-30 — CLMM: Anchor 1.0, excess-lamports recovery, and fixed fee owners",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-09-19-cpmm-creator-fee-protocol-share",
+    "local_path": "knowledge/raydium/reference/changelog/2026-09-19-cpmm-creator-fee-protocol-share.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-09-19-cpmm-creator-fee-protocol-share/index.md",
+    "title": "2026-09-19 — CPMM: the protocol takes a share of the creator fee",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-09-09-launchlab-anchor-1-and-excess-lamports",
+    "local_path": "knowledge/raydium/reference/changelog/2026-09-09-launchlab-anchor-1-and-excess-lamports.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-09-09-launchlab-anchor-1-and-excess-lamports/index.md",
+    "title": "2026-09-09 — LaunchLab: Anchor 1.0, excess-lamports recovery, and the end of the transition gates",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-09-09-cpmm-anchor-1-and-excess-lamports",
+    "local_path": "knowledge/raydium/reference/changelog/2026-09-09-cpmm-anchor-1-and-excess-lamports.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-09-09-cpmm-anchor-1-and-excess-lamports/index.md",
+    "title": "2026-09-09 — CPMM: Anchor 1.0, excess-lamports recovery, and fixed fee owners",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-09-09-amm-v4-solana-3-and-excess-lamports",
+    "local_path": "knowledge/raydium/reference/changelog/2026-09-09-amm-v4-solana-3-and-excess-lamports.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-09-09-amm-v4-solana-3-and-excess-lamports/index.md",
+    "title": "2026-09-09 — AMM v4: Solana 3.0 dependencies and excess-lamports recovery",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-08-31-launchlab-platform-curve-rules",
+    "local_path": "knowledge/raydium/reference/changelog/2026-08-31-launchlab-platform-curve-rules.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-08-31-launchlab-platform-curve-rules/index.md",
+    "title": "2026-08-31 — LaunchLab: platform curve rules replace the curve-parameter whitelist",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-08-27-launchlab-token2022-withheld-authority",
+    "local_path": "knowledge/raydium/reference/changelog/2026-08-27-launchlab-token2022-withheld-authority.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-08-27-launchlab-token2022-withheld-authority/index.md",
+    "title": "2026-08-27 — LaunchLab: platform holds the withdraw-withheld authority from mint creation",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-08-26-launchlab-platform-fee-rate-cap",
+    "local_path": "knowledge/raydium/reference/changelog/2026-08-26-launchlab-platform-fee-rate-cap.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-08-26-launchlab-platform-fee-rate-cap/index.md",
+    "title": "2026-08-26 — LaunchLab: platform fee rate cap raised to 500 bps",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-08-24-launchlab-token2022-quote-mint",
+    "local_path": "knowledge/raydium/reference/changelog/2026-08-24-launchlab-token2022-quote-mint.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-08-24-launchlab-token2022-quote-mint/index.md",
+    "title": "2026-08-24 — LaunchLab: Token-2022 quote mints",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-08-17-launchlab-cpmm-only-platform-config",
+    "local_path": "knowledge/raydium/reference/changelog/2026-08-17-launchlab-cpmm-only-platform-config.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-08-17-launchlab-cpmm-only-platform-config/index.md",
+    "title": "2026-08-17 — LaunchLab: CPMM-only launches and platform config controls",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-08-17-clmm-restricted-position-nft-freeze",
+    "local_path": "knowledge/raydium/reference/changelog/2026-08-17-clmm-restricted-position-nft-freeze.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-08-17-clmm-restricted-position-nft-freeze/index.md",
+    "title": "2026-08-17 — CLMM: restricted-issuer position NFT freezing",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-08-17-cpmm-permissionless-creator-fee-collection",
+    "local_path": "knowledge/raydium/reference/changelog/2026-08-17-cpmm-permissionless-creator-fee-collection.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-08-17-cpmm-permissionless-creator-fee-collection/index.md",
+    "title": "2026-08-17 — CPMM: permissionless creator-fee collection",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-07-30-clmm-permissioned-pools",
+    "local_path": "knowledge/raydium/reference/changelog/2026-07-30-clmm-permissioned-pools.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-07-30-clmm-permissioned-pools/index.md",
+    "title": "2026-07-30 — CLMM: permissioned multi-pools and limit-order frozen-account guard",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-07-22-amm-v4-openbook-removal",
+    "local_path": "knowledge/raydium/reference/changelog/2026-07-22-amm-v4-openbook-removal.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-07-22-amm-v4-openbook-removal/index.md",
+    "title": "2026-07-22 — AMM v4: remove OpenBook / Serum dependency",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-06-22-stable-amm-openbook-cleanup",
+    "local_path": "knowledge/raydium/reference/changelog/2026-06-22-stable-amm-openbook-cleanup.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-06-22-stable-amm-openbook-cleanup/index.md",
+    "title": "2026-06-22 — Stable AMM: remove dead OpenBook (market) code",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-05-18-clmm-limit-orders",
+    "local_path": "knowledge/raydium/reference/changelog/2026-05-18-clmm-limit-orders.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-05-18-clmm-limit-orders/index.md",
+    "title": "2026-05-18 — CLMM: limit orders, single-sided fee, dynamic fee",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/reference/changelog/2026-04-26-initial-publication",
+    "local_path": "knowledge/raydium/reference/changelog/2026-04-26-initial-publication.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/reference/changelog/2026-04-26-initial-publication/index.md",
+    "title": "2026-04-26 — Initial publication",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/resources",
+    "local_path": "knowledge/raydium/reference/resources.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/resources/index.md",
+    "title": "Resources",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/resources/brand-kit",
+    "local_path": "knowledge/raydium/reference/resources/brand-kit.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/resources/brand-kit/index.md",
+    "title": "Brand kit",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/resources/community-tools",
+    "local_path": "knowledge/raydium/reference/resources/community-tools.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/resources/community-tools/index.md",
+    "title": "Community tools",
+    "section": "reference"
+  },
+  {
+    "url": "https://docs.raydium.io/resources/license",
+    "local_path": "knowledge/raydium/reference/resources/license.md",
+    "mirror_path": ".firecrawl/docs.raydium.io/resources/license/index.md",
+    "title": "License",
+    "section": "reference"
+  }
+]

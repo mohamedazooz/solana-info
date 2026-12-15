@@ -1,0 +1,492 @@
+---
+source: https://docs.raydium.io/sdk-api/rust-cpi
+markdown_source: https://docs.raydium.io/sdk-api/rust-cpi.md
+title: "Rust CPI"
+section: developer-guide
+nav: "Developer Guide / SDK & API"
+collected: 2026-12-15
+---
+
+> **ملخص:** هذه الصفحة «Rust CPI». ثم تتناول العناوين: Which pattern applies to which program، Cargo dependencies، The general Anchor CPI pattern، Applying the pattern: CLMM.
+
+# Rust CPI
+
+> Invoking Raydium programs from another Solana program via CPI: account list construction, signer seeds, remaining accounts, and error propagation for CPMM, CLMM, and LaunchLab. AMM v4 (no Anchor crate) and Farm v6 are covered in their own sections.
+
+> [!NOTE]
+>
+> CPI ("cross-program invocation") is the mechanism by which one Solana program calls another. Most of Raydium's programs ship Anchor CPI wrapper crates that make the call site look like a typed function call, with account structs that have validated field names and `cpi::<ix>()` helpers. This page documents the general pattern once, then the per-program differences. For runnable TypeScript, see the `code-demos` page of each product chapter.
+
+## Which pattern applies to which program
+
+| Program | Anchor-based | Crate | Where |
+| - | - | - | - |
+| CPMM | Yes | `raydium-cp-swap` (public repo; Rust `use` path is `raydium_cp_swap`) | [The general pattern](#the-general-anchor-cpi-pattern), the worked example |
+| CLMM | Yes | `raydium-clmm` (public repo; Rust `use` path is `raydium_clmm`) | [Applying the pattern: CLMM](#applying-the-pattern-clmm) |
+| LaunchLab | Yes | no confirmed crate name; program source is closed, but the on-chain IDL's internal metadata identifier is `raydium_launchpad`, a technical name rather than the product name (see the caveat in [Applying the pattern: LaunchLab](#applying-the-pattern-launchlab)) | [Applying the pattern: LaunchLab](#applying-the-pattern-launchlab) |
+| Farm v6 | Unconfirmed; no public IDL or source found (see the warning in [Farm v6](#farm-v6)) | n/a | [Farm v6](#farm-v6) |
+| AMM v4 | **No**, predates Anchor with no CPI crate | none | [AMM v4](#amm-v4-manual-instruction-construction) |
+
+If you're integrating CPMM, CLMM, or LaunchLab, read [the general pattern](#the-general-anchor-cpi-pattern) first, then jump to your program's section for the account list and any differences. Farm v6 and AMM v4 are different enough to warrant reading their sections standalone.
+
+## Cargo dependencies
+
+```toml icon="file-code" theme={null}
+# Both public Raydium CPI crates pin Anchor =1.0.2 on `master`,
+# so one program can depend on either or both — see the table below.
+[dependencies]
+anchor-lang     = "=1.0.2"
+anchor-spl      = "=1.0.2"
+raydium-cp-swap = { git = "https://github.com/raydium-io/raydium-cp-swap", branch = "master", features = ["cpi"] }
+raydium-clmm    = { git = "https://github.com/raydium-io/raydium-clmm",    branch = "master", features = ["cpi"] }
+# NOTE: if you pin an older `rev` from before the Anchor 1.0 upgrade (CPMM 2026-09-09,
+# CLMM 2026-09-30), that rev pins anchor-lang 0.32.1; use =0.32.1 and the 0.3x
+# CpiContext API — and then only one of the two crates at a time.
+# LaunchLab: program source is not publicly available (see reference/program-addresses).
+# There is no git dependency to point at. Generate CPI bindings from the published IDL
+# instead. See "Applying the pattern: LaunchLab" below.
+# AMM v4 has no published Anchor CPI crate; see its own section.
+```
+
+> [!WARNING]
+>
+> **The dependency key must match the target repo's `[package] name` exactly, hyphens included.** Cargo does not treat `raydium_cp_swap` as equivalent to `raydium-cp-swap` when resolving a *git* dependency.
+
+`branch = "master"` tracks the latest published source; pin to a specific `rev = "<commit>"` if you need a reproducible build. This is recommended once you're past prototyping, since an upstream account-layout change on `master` will break your build with no warning otherwise.
+
+The `cpi` feature flag makes the crates compile to just the CPI surface (account structs + invokers) rather than the full program, so your binary stays small.
+
+**`anchor-lang` / `anchor-spl` must match what the target crate pins**:
+
+| Crate | Pins `anchor-lang` / `anchor-spl` |
+| - | - |
+| `raydium-cp-swap` (`master`) | `=1.0.2`, from the [2026-09-09 upgrade](https://docs.raydium.io/reference/changelog/2026-09-09-cpmm-anchor-1-and-excess-lamports.md) |
+| `raydium-clmm` (`master`) | `=1.0.2`, from the [2026-09-30 upgrade](https://docs.raydium.io/reference/changelog/2026-09-30-clmm-anchor-1-and-excess-lamports.md) |
+| Either crate at a `rev` before its upgrade | `0.32.1` |
+
+> [!WARNING]
+>
+> **Take both crates from the same Anchor line.** Both `master` branches pin `=1.0.2`, so one program can CPI into CPMM and CLMM from a single crate. Mixing lines breaks the build: for example, `raydium-cp-swap` on `master` with `raydium-clmm` pinned to a `rev` from before its Anchor 1.0 upgrade. Cargo would have to link two incompatible copies of Anchor's traits into one binary. If you are stuck on a mixed pair, split the program in two, or drop the typed CPI crate for one side and hand-encode that instruction (the pattern shown for [AMM v4](#amm-v4-manual-instruction-construction) works for any program).
+
+> [!WARNING]
+>
+> **Anchor 1.0 changed two things every CPI call site touches.** If you are moving a working integration off `0.3x`:
+>
+> * **`CpiContext::new` takes a `Pubkey`, not an `AccountInfo`.** `CpiContext::new(ctx.accounts.cpmm_program.to_account_info(), accts)` becomes `CpiContext::new(*ctx.accounts.cpmm_program.key, accts)`. Same for `new_with_signer`. The struct field is now `program_id: Pubkey`.
+> * **`Context` has one lifetime, not four.** `Context<'_, '_, 'info, 'info, MyProxySwap<'info>>` becomes `Context<'info, MyProxySwap<'info>>`.
+>
+> On the client side, `anchor-client`'s `RequestBuilder::instructions()` now returns `Vec<Instruction>` rather than `Result<Vec<Instruction>>` (drop the `?`), and `CommitmentConfig` moved out of `solana-sdk` — take it from `anchor_client` instead. `spl-associated-token-account` 8.0 re-exports its helpers from the new `spl-associated-token-account-interface` crate. `get_associated_token_address` and `ID` are still reachable at the *crate root* (`spl_associated_token_account::{get_associated_token_address, ID}`), but the address helpers are deprecated there — prefer depending on `spl-associated-token-account-interface` directly and importing `spl_associated_token_account_interface::address::get_associated_token_address` and `spl_associated_token_account_interface::program::ID`. Note `::address` and `::program` are modules of the *interface* crate; `spl_associated_token_account::address::…` does not resolve.
+
+For working CPI examples that wire up the account structs end-to-end, see [`raydium-io/raydium-cpi-example`](https://github.com/raydium-io/raydium-cpi-example) (covers AMM v4, CPMM, and CLMM). Its newest branch is [`anchor-0.31.0`](https://github.com/raydium-io/raydium-cpi-example/tree/anchor-0.31.0) — there is no Anchor 1.x branch yet, so treat that repo as the reference for **account-struct wiring**, not for the version pins this page mandates.
+
+## The general Anchor CPI pattern
+
+This section walks through **CPMM** end-to-end as the worked example: `Accounts` struct, `CpiContext`, `cpi::<ix>()`. CLMM follows the identical shape, with a different account list and a remaining-accounts requirement. LaunchLab follows the same mechanics but its account list carries several accounts with no CPMM/CLMM equivalent (`global_config`, `platform_config`, `event_authority`, `program`), so treat it as the same *pattern*, not the same *shape*. See each program's own section rather than assuming this walkthrough's account list transfers directly.
+
+### Account list construction
+
+Every Raydium CPI requires an `Accounts` struct in the calling program. Its fields are whatever accounts *your* instruction needs, with field-level validators; their declaration order doesn't have to match Raydium's own instruction account order, since your own IDL-generated client addresses them by name, not position:
+
+```rust icon="rust" theme={null}
+use anchor_lang::prelude::*;
+use anchor_spl::token::{Token, TokenAccount, Mint};
+
+#[derive(Accounts)]
+pub struct MyProxySwap<'info> {
+    #[account(mut)]
+    pub user: Signer<'info>,
+
+    /// CHECK: validated by CPMM
+    #[account(mut)]
+    pub pool_state: UncheckedAccount<'info>,
+
+    /// CHECK: ditto
+    pub amm_config: UncheckedAccount<'info>,
+
+    /// CHECK: ditto
+    pub pool_authority: UncheckedAccount<'info>,
+
+    #[account(mut)]
+    pub input_vault: Account<'info, TokenAccount>,
+    #[account(mut)]
+    pub output_vault: Account<'info, TokenAccount>,
+
+    pub input_mint: Account<'info, Mint>,
+    pub output_mint: Account<'info, Mint>,
+
+    #[account(mut)]
+    pub user_input_ata:  Account<'info, TokenAccount>,
+    #[account(mut)]
+    pub user_output_ata: Account<'info, TokenAccount>,
+
+    /// Typed as `Program<RaydiumCpSwap>` rather than `UncheckedAccount`: this account
+    /// is the program being invoked, not Raydium-owned data, so Anchor's `Program<T>`
+    /// wrapper checks its address automatically instead of leaving that check to the
+    /// callee.
+    pub cpmm_program: Program<'info, raydium_cp_swap::program::RaydiumCpSwap>,
+    pub token_program: Program<'info, Token>,
+    /// CHECK: observation PDA
+    #[account(mut)]
+    pub observation_state: UncheckedAccount<'info>,
+}
+```
+
+Most of the Raydium-side accounts are `UncheckedAccount` because the callee (Raydium) owns the validation. Your calling program only strictly validates accounts *you* own, such as user ATAs and your own PDAs. The `/// CHECK:` doc-comment suppresses Anchor's warning about missing checks. The one Raydium-side exception is `cpmm_program` itself: it's the program being invoked rather than a data account Raydium validates internally, so it's typed `Program<T>` and gets Anchor's automatic address check instead of a manual `/// CHECK:`. This mostly-`UncheckedAccount` shape, where Raydium validates its own accounts, is the same for CLMM and LaunchLab. This example assumes both mints are classic SPL Token; if either side can be a Token-2022 mint, add a `token_program_2022: Program<'info, anchor_spl::token_2022::Token2022>` field and pass it as that side's `input_token_program`/`output_token_program` in the CPI call below instead of `token_program`.
+
+### Building the CPI call
+
+Anchor generates one helper per instruction, together with a CPI-accounts struct (`cpi::accounts::Swap`, aliased `CpmmSwap` below). Unlike your own `MyProxySwap` struct above, this one's field names and order are fixed by `raydium-cp-swap`'s own IDL and have to match exactly:
+
+```rust icon="rust" theme={null}
+use raydium_cp_swap::cpi::{self, accounts::Swap as CpmmSwap};
+
+pub fn my_proxy_swap(
+    ctx: Context<MyProxySwap>,
+    amount_in: u64,
+    minimum_amount_out: u64,
+) -> Result<()> {
+    let cpi_accounts = CpmmSwap {
+        // `payer` is YOUR signer — it must own `input_token_account`.
+        payer:                ctx.accounts.user.to_account_info(),
+        // `authority` is CPMM's OWN vault PDA at seeds [b"vault_and_lp_mint_auth_seed"],
+        // which CPMM signs with itself. Passing your signer here fails the
+        // seeds constraint (`ConstraintSeeds`) before any transfer runs.
+        authority:            ctx.accounts.pool_authority.to_account_info(),
+        amm_config:           ctx.accounts.amm_config.to_account_info(),
+        pool_state:           ctx.accounts.pool_state.to_account_info(),
+        input_token_account:  ctx.accounts.user_input_ata.to_account_info(),
+        output_token_account: ctx.accounts.user_output_ata.to_account_info(),
+        input_vault:          ctx.accounts.input_vault.to_account_info(),
+        output_vault:         ctx.accounts.output_vault.to_account_info(),
+        input_token_program:  ctx.accounts.token_program.to_account_info(),
+        output_token_program: ctx.accounts.token_program.to_account_info(),
+        input_token_mint:     ctx.accounts.input_mint.to_account_info(),
+        output_token_mint:    ctx.accounts.output_mint.to_account_info(),
+        observation_state:    ctx.accounts.observation_state.to_account_info(),
+    };
+    // Anchor 1.0: the first argument is the program's Pubkey, not its AccountInfo.
+    let cpi_ctx = CpiContext::new(
+        *ctx.accounts.cpmm_program.key,
+        cpi_accounts,
+    );
+
+    cpi::swap_base_input(cpi_ctx, amount_in, minimum_amount_out)?;
+    Ok(())
+}
+```
+
+`cpi::swap_base_input` is generated from the IDL; its argument list mirrors the Anchor instruction's argument list. Every confirmed Anchor-based Raydium program (CPMM, CLMM, LaunchLab) generates its `cpi::<ix>()` helpers the same way, with the function name matching the instruction name in snake\_case. Whether this extends to Farm v6 is unconfirmed; see its section.
+
+### Signer seeds (PDA-signed CPI)
+
+When your program signs the CPI on behalf of a PDA (common for vaults, escrows, etc.), use `CpiContext::new_with_signer`:
+
+```rust icon="rust" theme={null}
+let bump         = ctx.accounts.my_authority_bump;
+let signer_seeds: &[&[&[u8]]] = &[&[b"my_authority", &[bump]]];
+
+let cpi_ctx = CpiContext::new_with_signer(
+    *ctx.accounts.cpmm_program.key,
+    cpi_accounts,
+    signer_seeds,
+);
+
+cpi::swap_base_input(cpi_ctx, amount_in, minimum_amount_out)?;
+```
+
+The signer seeds must match the PDA's derivation. For any account passed as `authority` (or similar signer role), the Solana runtime checks that the PDA signs via these seeds.
+
+### Remaining accounts
+
+Some Raydium instructions take **remaining accounts**, a variable-length list appended after the fixed accounts. Anchor's CPI helpers do not type-check remaining accounts; pass them via `.with_remaining_accounts(...)`:
+
+```rust icon="rust" theme={null}
+let cpi_ctx = CpiContext::new(program_id, accounts)
+    .with_remaining_accounts(ctx.remaining_accounts.to_vec());
+```
+
+Order always matters, since the receiver program iterates remaining accounts in the order you pass them. Two confirmed orderings:
+
+* **CLMM `SwapV2`**: [tick arrays](#applying-the-pattern-clmm), ordered directionally.
+* **Farm v6**: `(reward_vault, user_reward_ata)` pairs, but only from the second reward stream onward; see [Farm v6](#farm-v6) for what decoding a real transaction shows.
+
+## Applying the pattern: CLMM
+
+`SwapV2` follows [the general pattern](#the-general-anchor-cpi-pattern) above with a different account list and a remaining-accounts requirement for tick arrays. The crate's `#[program]` module is named `raydium_clmm`, which is also its Rust `use` path.
+
+> [!WARNING]
+>
+> **The CPI accounts struct is named `SwapSingleV2`, not `SwapV2`.** `SwapV2` is the on-chain *instruction* name.
+
+```rust icon="rust" theme={null}
+use raydium_clmm::cpi::{self, accounts::SwapSingleV2 as ClmmSwap};
+
+#[derive(Accounts)]
+pub struct MyProxyClmmSwap<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+
+    /// CHECK: validated by CLMM
+    pub amm_config: UncheckedAccount<'info>,
+    /// CHECK: ditto
+    #[account(mut)]
+    pub pool_state: UncheckedAccount<'info>,
+
+    #[account(mut)]
+    pub input_token_account: Account<'info, TokenAccount>,
+    #[account(mut)]
+    pub output_token_account: Account<'info, TokenAccount>,
+    #[account(mut)]
+    pub input_vault: Account<'info, TokenAccount>,
+    #[account(mut)]
+    pub output_vault: Account<'info, TokenAccount>,
+
+    /// CHECK: observation PDA
+    #[account(mut)]
+    pub observation_state: UncheckedAccount<'info>,
+
+    pub token_program: Program<'info, Token>,
+    pub token_program_2022: Program<'info, anchor_spl::token_2022::Token2022>,
+    /// CHECK: SPL memo program, required for some Token-2022 paths
+    pub memo_program: UncheckedAccount<'info>,
+
+    pub input_vault_mint: Account<'info, Mint>,
+    pub output_vault_mint: Account<'info, Mint>,
+
+    /// Typed as `Program<T>` rather than `UncheckedAccount`, same reason as CPMM's
+    /// `cpmm_program` in the general pattern above: it's the invoked program, and
+    /// `Program<T>` checks its address automatically.
+    pub clmm_program: Program<'info, raydium_clmm::program::RaydiumClmm>,
+    // remaining_accounts: tick_array_bitmap_extension (if the walk needs it), then
+    // as many tick_array accounts as the swap's expected price range spans.
+}
+```
+
+Compute the tick-array list the same way the SDK does, via a quote against current pool state, rather than guessing a fixed count; a swap that outruns the arrays you passed reverts with `TickArrayNotFound` (see [`products/clmm/instructions`](https://docs.raydium.io/products/clmm/instructions) for the full account table and error list). Pass them in the direction of the price walk: first array in swap direction first.
+
+## Applying the pattern: LaunchLab
+
+LaunchLab is Anchor-based and IDL-published: `raydium_launchpad.json`, archived per release on [`reference/idl/launchlab`](https://docs.raydium.io/reference/idl/launchlab). That IDL's internal metadata identifier is `raydium_launchpad`, a technical name for the underlying program, not an alternate name for the product. Unlike CPMM and CLMM, though, **the program's own source is not publicly available** (see [`reference/program-addresses`](https://docs.raydium.io/reference/program-addresses)). There's no `git = "..."` dependency to point Cargo at, and no source to confirm what a real crate's Rust `use`-path would be.
+
+Generate bindings from the published IDL using Anchor's `declare_program!` macro. Save the IDL JSON as `idls/raydium_launchpad.json` in your crate (Cargo looks for an `idls/` directory relative to `CARGO_MANIFEST_DIR`), then `declare_program!(raydium_launchpad);` generates `raydium_launchpad::cpi::accounts::<Ix>` structs and `cpi::<ix>()` functions straight from the IDL, no program source required. The generated accounts-struct name is always the instruction name in PascalCase (`buy_exact_in` → `BuyExactIn`), and field names match the IDL's account names exactly, the same account list already used in `MyProxyBuy` below.
+
+The CPI shape follows [the general pattern](#the-general-anchor-cpi-pattern). The account list and arguments below come from the published IDL's `buy_exact_in` instruction ([`reference/idl/launchlab`](https://docs.raydium.io/reference/idl/launchlab)), not from `products/launchlab/instructions.mdx`:
+
+```rust icon="rust" theme={null}
+use anchor_lang::prelude::*;
+use anchor_spl::token::{Token, TokenAccount, Mint};
+use raydium_launchpad::cpi::{self, accounts::BuyExactIn};
+
+#[derive(Accounts)]
+pub struct MyProxyBuy<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+
+    /// CHECK: PDA, seeds = [b"vault_auth_seed"], validated by the program
+    pub authority: UncheckedAccount<'info>,
+
+    /// CHECK: validated by the program
+    pub global_config: UncheckedAccount<'info>,
+    /// CHECK: validated by the program
+    pub platform_config: UncheckedAccount<'info>,
+
+    /// CHECK: validated by the program
+    #[account(mut)]
+    pub pool_state: UncheckedAccount<'info>,
+
+    #[account(mut)]
+    pub user_base_token: Account<'info, TokenAccount>,
+    #[account(mut)]
+    pub user_quote_token: Account<'info, TokenAccount>,
+    #[account(mut)]
+    pub base_vault: Account<'info, TokenAccount>,
+    #[account(mut)]
+    pub quote_vault: Account<'info, TokenAccount>,
+
+    pub base_token_mint: Account<'info, Mint>,
+    pub quote_token_mint: Account<'info, Mint>,
+
+    /// CHECK: base mint's token program (SPL Token or Token-2022, depending on the mint)
+    pub base_token_program: UncheckedAccount<'info>,
+    /// Typed as `Program<Token>` rather than `UncheckedAccount`: the IDL fixes this to
+    /// classic SPL Token specifically (unlike base_token_program above), so Anchor's
+    /// built-in address check on `Program<Token>` is sufficient on its own.
+    pub quote_token_program: Program<'info, Token>,
+
+    /// CHECK: PDA, seeds = [b"__event_authority"], required by the program's emit_cpi! pattern
+    pub event_authority: UncheckedAccount<'info>,
+    /// CHECK: the program's own account, required alongside event_authority
+    pub program: UncheckedAccount<'info>,
+}
+
+pub fn my_proxy_buy(
+    ctx: Context<MyProxyBuy>,
+    amount_in: u64,
+    minimum_amount_out: u64,
+    share_fee_rate: u64,
+) -> Result<()> {
+    let cpi_accounts = BuyExactIn {
+        payer:               ctx.accounts.payer.to_account_info(),
+        authority:           ctx.accounts.authority.to_account_info(),
+        global_config:       ctx.accounts.global_config.to_account_info(),
+        platform_config:     ctx.accounts.platform_config.to_account_info(),
+        pool_state:          ctx.accounts.pool_state.to_account_info(),
+        user_base_token:     ctx.accounts.user_base_token.to_account_info(),
+        user_quote_token:    ctx.accounts.user_quote_token.to_account_info(),
+        base_vault:          ctx.accounts.base_vault.to_account_info(),
+        quote_vault:         ctx.accounts.quote_vault.to_account_info(),
+        base_token_mint:     ctx.accounts.base_token_mint.to_account_info(),
+        quote_token_mint:    ctx.accounts.quote_token_mint.to_account_info(),
+        base_token_program:  ctx.accounts.base_token_program.to_account_info(),
+        quote_token_program: ctx.accounts.quote_token_program.to_account_info(),
+        event_authority:     ctx.accounts.event_authority.to_account_info(),
+        program:             ctx.accounts.program.to_account_info(),
+    };
+    // `program` doubles as the CPI target here: LaunchLab's own account is both one of
+    // its instruction's required accounts (for its emit_cpi! pattern) and the program
+    // CpiContext::new invokes.
+    let cpi_ctx = CpiContext::new(
+        *ctx.accounts.program.key,
+        cpi_accounts,
+    );
+
+    cpi::buy_exact_in(cpi_ctx, amount_in, minimum_amount_out, share_fee_rate)?;
+    Ok(())
+}
+```
+
+Post-graduation, the target program is CPMM or AMM v4 depending on `pool_state.migrate_type`, which `products/launchlab/accounts.mdx` says is set at `Initialize` time. Your CPI account list has to be prepared for either, or you need to read `migrate_type` off `PoolState` first and branch.
+
+## Error propagation
+
+Each Anchor-based Raydium program returns its own error enum; Anchor wraps them, so your calling program sees them as `Err(ProgramError::Custom(code))`. To handle specific errors:
+
+```rust icon="rust" theme={null}
+use raydium_cp_swap::error::ErrorCode as CpmmErr;
+
+match cpi::swap_base_input(cpi_ctx, amount_in, minimum_amount_out) {
+    Ok(_) => Ok(()),
+    Err(e) => {
+        msg!("CPMM swap failed: {:?}", e);
+        // Re-raise, or convert to your own error type.
+        Err(e)
+    }
+}
+```
+
+Swap in the relevant error type for the program you're calling (`raydium_clmm::error::ErrorCode` for CLMM, and so on). Error code numbers are stable per the IDL policy ([`sdk-api/anchor-idl`](https://docs.raydium.io/sdk-api/anchor-idl#idl-change-policy)), so you can test against specific codes by comparing against the numeric value. Full error tables: [CPMM](https://docs.raydium.io/reference/error-codes.md#cpmm-standard-amm-errors), [CLMM](https://docs.raydium.io/reference/error-codes.md#clmm-errors), [AMM v4, Farm v6, and LaunchLab](https://docs.raydium.io/reference/error-codes.md#amm-v4-farm-v3-/-v5-/-v6-launchlab-errors).
+
+## Compute budget in composed CPIs
+
+Each CPI frame has overhead, and the callee's own CU consumption stacks on top of yours, so a transaction that calls into Raydium from inside your program needs an explicit compute budget rather than relying on the 200k CU default.
+
+> [!NOTE]
+>
+> **Measured, not estimated.** A CPMM `swap_base_input` on mainnet consumes **\~23,000 CU** in the CPMM program itself — sampled 2026-09-09 across eight live swaps on a high-volume pool (22,721–23,052), read from the `Program CPMMoo8… consumed N of M compute units` log line. For comparison: AMM v4 swap \~26,000; CLMM `swap` \~41,000; CLMM `swap_v2` \~48,000 (43,838–52,887), rising with each tick crossing.
+>
+> An earlier revision of this page reported \~47,700 CU for a proxy-swap CPI. That figure was the *whole transaction* (`computeUnitsConsumed`), which includes the caller's own program, the CPI frame and any ATA setup — not the callee's cost. Both are useful, but they are not the same number, so compare like with like. Measure your own transaction rather than budgeting off either.
+
+CLMM and LaunchLab CPIs cost more (CLMM in particular walks additional tick arrays via `remaining_accounts`, adding CU per array), but only the CPMM figure above is a measured value. Always set an explicit `ComputeBudgetProgram::set_compute_unit_limit(...)` instruction sized from your own measurement, not a number copied from documentation, since the default 200k CU limit will silently exhaust and per-instruction costs shift as programs are upgraded.
+
+## AMM v4: manual Instruction construction
+
+AMM v4 predates Anchor and has no CPI crate, making it the one program in this doc that doesn't follow the general pattern above. Build the `Instruction` by hand:
+
+```rust icon="rust" theme={null}
+use anchor_lang::prelude::*;
+use anchor_lang::solana_program::program::invoke_signed;
+use anchor_lang::solana_program::instruction::{Instruction, AccountMeta};
+
+const AMM_V4_PROGRAM_ID: Pubkey = pubkey!("675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8");
+
+// SwapBaseIn discriminator is 9.
+let mut data = vec![9u8];
+data.extend_from_slice(&amount_in.to_le_bytes());
+data.extend_from_slice(&minimum_amount_out.to_le_bytes());
+
+let ix = Instruction {
+    program_id: AMM_V4_PROGRAM_ID,
+    accounts: vec![
+        AccountMeta::new_readonly(token_program_id, false),
+        AccountMeta::new(amm_id, false),
+        AccountMeta::new_readonly(amm_authority, false),
+        // ... remaining accounts per products/amm-v4/instructions ...
+    ],
+    data,
+};
+invoke_signed(&ix, &account_infos, signer_seeds)?;
+```
+
+See [`products/amm-v4/code-demos`](https://docs.raydium.io/products/amm-v4/code-demos) for the full account list.
+
+## Farm v6
+
+**Use the TS SDK if that's an option for your integration.** `raydium.farm.deposit(...)` (see [`products/farm-staking/code-demos`](https://docs.raydium.io/products/farm-staking/code-demos)) is exercised by real demos and doesn't depend on whether a Rust Anchor crate exists for this program.
+
+> [!WARNING]
+>
+> **Farm v6 offers no Anchor CPI path.** There is no `raydium_farm_v6` crate on crates.io, no public source repository, and no on-chain IDL — the program has neither a legacy `anchor:idl` account nor an entry in the Program Metadata program (see [`sdk-api/anchor-idl`](https://docs.raydium.io/sdk-api/anchor-idl)). Treat it as a non-Anchor program and build its instructions by hand, as below.
+
+**If you need Rust CPI regardless**, for example composing from another on-chain program, build the `Instruction` by hand, the same way as [AMM v4](#amm-v4-manual-instruction-construction): derive the real account list and instruction discriminators independently, for example by decoding the SDK's TypeScript layouts (`raydium-sdk-V2`'s farm module), decoding real transactions directly (see below), or dumping and disassembling the deployed program.
+
+For the zero-argument instruction shape consistent with a harvest or claim call, the real account order is a fixed prefix (`token_program`, the farm's state account, a vault-authority PDA, that PDA's first reward vault, a second PDA, the caller, and the caller's ATA for that first reward mint), followed by `(reward_vault_i, user_reward_ata_i)` pairs in `remaining_accounts` for every reward stream after the first. The pairing convention is real, but it only starts at the second reward stream: the first stream's vault and ATA are fixed accounts, not adjacent to each other, and not part of `remaining_accounts` at all.
+
+## Testing a CPI flow
+
+Local dev requires the Raydium programs to be available in your test validator. Three options:
+
+1. **`anchor test` with program clone.** Pulls deployed mainnet bytecode into your local validator; see [Cloning programs into a local validator](#cloning-programs-into-a-local-validator) below for the `Anchor.toml` config and two things that trip up pool-creation tests specifically.
+2. **Devnet.** Raydium deploys most programs to devnet, but at **different program IDs than mainnet** for every program (CPMM, CLMM, AMM v4, Stable AMM, and LaunchLab each have a distinct devnet address; see the Devnet table in [`reference/program-addresses`](https://docs.raydium.io/reference/program-addresses)). Farm v3/v5/v6 aren't reliably published on devnet; the live API (`https://api-v3-devnet.raydium.io/main/info`) has the current picture. If you use `raydium_clmm`'s bundled `DEVNET_PROGRAM_ID` constants (or the equivalent for other crates), don't assume a mainnet ID also works on devnet. Run `anchor test --provider.cluster devnet` to hit live code once you have the right addresses.
+3. **Local deploy.** Clone the Raydium repos (CPMM, CLMM; LaunchLab's source isn't available for this option) and `anchor deploy` to a local validator. Adds test cycle overhead but lets you modify the callee for debugging.
+
+Run with `anchor test`, or `anchor build` first and `anchor test --skip-build` after if you're iterating on the test file without changing the program.
+
+### Cloning programs into a local validator
+
+```toml icon="file-code" theme={null}
+[test]
+# Default (5s) isn't enough once you're cloning several accounts, since each is
+# a sequential mainnet RPC round trip during validator startup.
+startup_wait = 60000
+
+[test.validator]
+url = "https://api.mainnet-beta.solana.com"
+
+[[test.validator.clone]]
+address = "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK"  # CLMM
+
+[[test.validator.clone]]
+address = "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C"  # CPMM
+
+[[test.validator.clone]]
+address = "LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj"   # LaunchLab
+
+[[test.validator.clone]]
+address = "FarmqiPv5eAj3j1GMdMCMUGXqPUvmquZtMy86QH6rzhG"  # Farm v6
+```
+
+This works by program ID regardless of whether the program's source is public, so LaunchLab clones the same way CPMM and CLMM do even though its source isn't available. `reference/program-addresses` is the source of truth for every address here.
+
+> [!WARNING]
+>
+> **Cloning the program isn't enough if your test also *creates* a pool** (rather than swapping against one that already exists). CPMM's `initialize` instruction validates its `amm_config` and `create_pool_fee` accounts against real on-chain data, so you need to clone those too, or `initialize` fails outright. For CPMM specifically: clone the fee-tier `AmmConfig` you want (fetch its address from `GET https://api-v3.raydium.io/main/cpmm-config`, index 0 is the 0.25% tier) and the [fee-receiver token account](https://docs.raydium.io/reference/program-addresses.md#shared-config-/-pda-conventions), validated by exact address, not created on the fly, so it has to already exist.
+
+> [!WARNING]
+>
+> **A pool your test just created isn't swappable in the same instant.** CPMM's `initialize` silently overrides a requested `open_time` that isn't strictly in the future (`if open_time <= block_timestamp { open_time = block_timestamp + 1 }`), so even `startTime: 0` ("open immediately," per the SDK) leaves a real ≥1-second gap before the pool accepts swaps. A test that creates a pool and swaps against it with zero delay will hit [`NotApproved`](https://docs.raydium.io/reference/error-codes#cpmm-standard-amm-errors). A short `await` (1–2s) between pool creation and the first swap is enough. This is specific to testing; a human running two separate manual commands wouldn't normally notice, since typing and process startup already eat more than a second.
+
+## Pointers
+
+* [`products/cpmm/code-demos`](https://docs.raydium.io/products/cpmm/code-demos), [`products/clmm/code-demos`](https://docs.raydium.io/products/clmm/code-demos), [`products/amm-v4/code-demos`](https://docs.raydium.io/products/amm-v4/code-demos), [`products/farm-staking/code-demos`](https://docs.raydium.io/products/farm-staking/code-demos), [`products/launchlab/code-demos`](https://docs.raydium.io/products/launchlab/code-demos): product-specific CPI and TypeScript examples.
+* [`sdk-api/anchor-idl`](https://docs.raydium.io/sdk-api/anchor-idl): IDL retrieval and client regeneration, including the IDL-codegen path for LaunchLab.
+* [`integration-guides/cpi-integration`](https://docs.raydium.io/integration-guides/cpi-integration): higher-level integration patterns like escrows, vaults, and aggregator composition.
+
+Sources:
+
+* [raydium-cp-swap](https://github.com/raydium-io/raydium-cp-swap)
+* [raydium-clmm](https://github.com/raydium-io/raydium-clmm)
+* [LaunchLab IDL archive](https://docs.raydium.io/reference/idl/launchlab.md) (program source itself is closed)
+* [Anchor CPI docs](https://www.anchor-lang.com/docs/basics/cpi)
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

@@ -1,0 +1,103 @@
+---
+source: https://docs.raydium.io/products/amm-v4/overview
+markdown_source: https://docs.raydium.io/products/amm-v4/overview.md
+title: "AMM v4 overview"
+section: products
+nav: "Products / Products / AMM v4"
+collected: 2026-12-15
+---
+
+> **ملخص:** هذه الصفحة «AMM v4 overview». ثم تتناول العناوين: One-paragraph summary، Hybrid history (context)، What AMM v4 gives you (that CPMM does not)، What AMM v4 does not give you. الصفحة تقول إن ربط OpenBook أُزيل من البرنامج، والمبادلة تمضي على منحنى المجمع فقط. الصفحة تتناول Token-2022 إلى جانب سلوك المنتج.
+
+# AMM v4 overview
+
+> Raydium's original constant-product AMM. Originally a hybrid design that mirrored the curve as limit orders onto OpenBook; the OpenBook dependency has been removed from the program and pools now operate as pure AMMs.
+
+> [!WARNING]
+>
+> **AMM v4's OpenBook / Serum dependency has been removed (2026-07 program upgrade).** Live swaps execute exclusively against the AMM curve. The `MonitorStep` crank, the order-book CPIs, and the market-making instructions have been **removed from the program** and now revert if called; the `serum_dex` dependency is gone. The v1 `SwapBaseIn` / `SwapBaseOut`, `Deposit`, and `Withdraw` instructions keep their old account layouts (the market accounts are still accepted positionally but are no longer validated or used). Treat AMM v4 today as a pure constant-product AMM; the hybrid material below is preserved for historical context. See the [2026-07-22 changelog entry](https://docs.raydium.io/reference/changelog/2026-07-22-amm-v4-openbook-removal.md).
+
+> [!NOTE]
+>
+> **2026-09 program upgrade.** AMM v4 was rebuilt against `solana-program` 3.0 with `spl-token` 9.0 and `spl-associated-token-account` 8.0, and gained one admin instruction, [`WithdrawExcessLamports`](https://docs.raydium.io/products/amm-v4/instructions#withdrawexcesslamports), for reclaiming rent freed by [SIMD-0437](https://docs.raydium.io/solana-fundamentals/rent-and-reclaimable-rent.md). Nothing a trader or LP calls changed: swap, deposit and withdraw keep their account layouts, arguments and math. There is no breaking change — the one account-list change, `CreateConfigAccount` dropping its trailing rent sysvar, stays compatible with tooling that still passes it. See the [2026-09-09 changelog entry](https://docs.raydium.io/reference/changelog/2026-09-09-amm-v4-solana-3-and-excess-lamports.md).
+
+## One-paragraph summary
+
+AMM v4 is the program Raydium launched with. It maintains a constant-product invariant (`x · y = k`). It was originally designed as a **hybrid AMM**: each pool sat on top of an OpenBook (formerly Serum) limit-order-book market and mirrored portions of its curve as limit orders on that book, so users and aggregators could swap directly against the pool (AMM path) or against the limit orders the pool owned on OpenBook (CLOB path). **The OpenBook dependency has since been removed from the program** — pools no longer post or maintain orders on OpenBook, and all current swap traffic flows through the AMM-only V2 swap entrypoints. Token-2022 is not supported. AMM v4 is **still fully operational as a constant-product AMM** — every pool keeps trading, fees still accrue, LPs still earn — but the UI and SDK default new pool creation to [CPMM](https://docs.raydium.io/products/cpmm.md) because CPMM is cheaper and supports more mint types.
+
+## Hybrid history (context)
+
+At launch, standing up a pool alongside Serum's order book risked fragmenting liquidity. The hybrid design published the AMM's curve onto the book as limit orders, so order-book routers saw the pool's depth for free. After OpenBook forked Serum in late 2022, the program continued working against OpenBook with minimal changes. As CPMM and on-chain aggregators matured, the orderbook-side benefit faded, and AMM v4's OpenBook integration was eventually turned off — the curve is now the pool's only execution surface.
+
+## What AMM v4 gives you (that CPMM does not)
+
+* **Deep liquidity for legacy pairs.** Major pairs (SOL-USDC, mSOL-USDC, etc.) with large AMM v4 TVL remain the deepest venue for those trades.
+
+(Historically, AMM v4 also offered orderbook-side visibility via the OpenBook hybrid mechanism, but that path is no longer active. Any integrator that previously routed through the AMM's OpenBook orders should now route directly via the AMM swap entrypoints.)
+
+## What AMM v4 does not give you
+
+* **Token-2022.** Not supported. AMM v4 was written before Token-2022 existed; its account layouts presume classic SPL Token.
+* **Low account count on v1 swaps.** The legacy `SwapBaseIn` / `SwapBaseOut` layouts still carry the OpenBook market accounts as positional placeholders (they are accepted but no longer validated or used). Use `SwapBaseInV2` / `SwapBaseOutV2` to drop them and shrink the transaction.
+* **Low compute usage.** Even a V2 swap costs more than a CPMM swap.
+* **Default new-pool flow.** New pools are created with `Initialize2` (the legacy `Initialize` / `PreInitialize` entrypoints have been removed and now revert). The Raydium UI, SDK, and `api-v3.raydium.io` no longer surface a "create AMM v4 pool" button — the default path for new pools is CPMM.
+
+## How AMM v4 differs from CPMM
+
+| Dimension | AMM v4 | CPMM |
+| - | - | - |
+| Curve | Constant product | Constant product |
+| OpenBook dependency | Removed (originally yes; now deleted from the program) | No |
+| Token-2022 | No | Yes |
+| Account count per V2 swap | \~9 | \~11 |
+| Compute units per swap | \~80k–120k (V2 path) | \~60k–100k |
+| LP fee | 0.22% of volume | Varies by `AmmConfig` |
+| Protocol fee | 0.03% of volume (fixed) | Varies by `AmmConfig` |
+| Fund fee | None | Yes |
+| TWAP oracle | No native observation account | `observation` ring buffer |
+| Default for new pools | No (still accepted) | Yes |
+
+More detail on fees: [`products/amm-v4/fees`](https://docs.raydium.io/products/amm-v4/fees) and [`reference/fee-comparison`](https://docs.raydium.io/reference/fee-comparison).
+
+## Mental model
+
+An AMM v4 pool today is a constant-product `x · y = k` AMM. Both vaults are entirely available to the curve — no fraction is committed to OpenBook orders, because the OpenBook integration has been removed. Operations are **swap** (user ↔ pool, via `SwapBaseInV2` / `SwapBaseOutV2`) and **deposit** / **withdraw** (LP ops). The old **crank** (`MonitorStep`) has been removed and now reverts if called.
+
+*Historical mental model (pre-deactivation):* a fraction of each vault was escrowed as open-book orders; settlement of filled orders happened during swap and LP operations; routed swaps could fill against the pool's own OpenBook orders. None of this is in operation today.
+
+## Why CPMM is the recommended default
+
+CPMM drops the OpenBook dependency. The tradeoffs:
+
+* CPMM transactions are 2×–3× cheaper in compute.
+* CPMM supports Token-2022 mints.
+* Aggregators now integrate CPMM directly via Raydium SDK, so the order-book-visibility benefit is largely moot.
+* Operational risk: historically OpenBook outages or pauses could degrade AMM v4 pools (stale orders). With the OpenBook dependency now removed from the program, that coupling is gone — but CPMM remains the recommended, lower-cost default.
+
+See [`protocol-overview/versions-and-migration`](https://docs.raydium.io/protocol-overview/versions-and-migration) for the migration guidance.
+
+## When AMM v4 is the right choice
+
+* You are routing a swap and one of the candidate pools is an AMM v4 pool with the best price.
+* You are providing or managing liquidity in an existing AMM v4 pool — migration is a choice, not required; the pool continues to function as a pure AMM.
+* You maintain an integration built against AMM v4 and have no reason to migrate.
+
+(Order-book visibility on OpenBook is no longer a reason to pick AMM v4 — that integration is off.)
+
+For a fresh constant-product pool, [CPMM](https://docs.raydium.io/products/cpmm.md) is the simpler default.
+
+## Where to go next
+
+* [Accounts](https://docs.raydium.io/products/amm-v4/accounts.md) — the AMM's accounts, plus the (now-vestigial) OpenBook reference fields.
+* [Math](https://docs.raydium.io/products/amm-v4/math.md) — constant-product swap math with AMM v4's fee convention.
+* [Instructions](https://docs.raydium.io/products/amm-v4/instructions.md) — the instruction surface: `Initialize2`, `Swap` (v1 / V2), `Deposit`, `Withdraw`, `WithdrawPnl`, `SetParams`.
+* [Fees](https://docs.raydium.io/products/amm-v4/fees.md) — the 0.25% split and how it's collected.
+* [Code demos](https://docs.raydium.io/products/amm-v4/code-demos.md) — TypeScript examples for swap and LP flows.
+
+Sources:
+
+* [`reference/program-addresses`](https://docs.raydium.io/reference/program-addresses) for the canonical program ID
+* OpenBook program repository for the counterparty accounts this page references
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

@@ -1,0 +1,198 @@
+---
+source: https://docs.raydium.io/sdk-api/anchor-idl
+markdown_source: https://docs.raydium.io/sdk-api/anchor-idl.md
+title: "Anchor IDL"
+section: developer-guide
+nav: "Developer Guide / SDK & API"
+collected: 2026-12-15
+---
+
+> **ملخص:** هذه الصفحة «Anchor IDL». ثم تتناول العناوين: What an IDL is، Where to find them، Regenerating a TypeScript client، Regenerating a Rust client (CPI crate). الصفحة تصف المسار بأنه قديم وتوجّه التكاملات الجديدة إلى غيره.
+
+# Anchor IDL
+
+> Where to find each Raydium program's IDL, how to regenerate TS / Rust / Python clients from it, and the protocol's IDL-change policy.
+
+## What an IDL is
+
+Anchor programs on Solana publish an **IDL** (Interface Definition Language) file describing their instructions, account layouts, error enum, and struct schemas. The IDL is the source of truth for client code generation — the TS SDK, Rust CPI crate, and third-party clients are all generated from (or hand-written against) it.
+
+Raydium publishes IDLs for CPMM, CLMM, and LaunchLab. AMM v4, Stable AMM, and Farm (v3 / v5 / v6) predate Anchor or are otherwise not Anchor-distributed — their account structures are hand-maintained in the SDK.
+
+## Where to find them
+
+IDLs are published in the docs' own versioned archive, [`reference/idl`](https://docs.raydium.io/reference/idl/index). Each program release gets an immutable JSON + TS pair with a SHA-256 checksum, and every changelog entry links the IDL of its release:
+
+| Program | IDL file |
+| - | - |
+| CPMM | `raydium_cp_swap.json` — every archived version on [`reference/idl/cpmm`](https://docs.raydium.io/reference/idl/cpmm) |
+| CLMM | `raydium_clmm.json` — every archived version on [`reference/idl/clmm`](https://docs.raydium.io/reference/idl/clmm) |
+| LaunchLab | `raydium_launchpad.json` — every archived version on [`reference/idl/launchlab`](https://docs.raydium.io/reference/idl/launchlab) |
+| AMM v4 | no official IDL — see [`raydium-sdk-V2/src/raydium/liquidity/layout.ts`](https://github.com/raydium-io/raydium-sdk-V2/blob/master/src/raydium/liquidity/layout.ts) for hand-written layouts |
+| Stable AMM | no official IDL — layouts in the SDK |
+| Farm | no official IDL — layouts in the SDK |
+
+Pin the `<version>` directory of the release you build against; the file behind that URL never changes. Each program page lists which version covers which mainnet period.
+
+Some IDLs can also be pulled directly from mainnet:
+
+```bash theme={null}
+anchor idl fetch <PROGRAM_ID> --provider.cluster mainnet
+```
+
+There are now **two** on-chain IDL mechanisms, and Raydium's programs are split across them — which matters because a given Anchor CLI version may only know about one:
+
+| Program | Where its IDL lives | Account | Reports |
+| - | - | - | - |
+| CLMM | Legacy Anchor `anchor:idl` account | `FbDNAPsgm8Y5jWXQkXjpfN6Bp8xHeRkhMmsstAooPyY9` | `raydium_clmm` 0.1.0 — 38 instructions, 52 errors (39 / 53 after the [2026-09-30 upgrade](https://docs.raydium.io/reference/changelog/2026-09-30-clmm-anchor-1-and-excess-lamports.md); 37 / 53 after the [2026-10-22 upgrade](https://docs.raydium.io/reference/changelog/2026-10-22-clmm-customizable-pool-v2.md)) |
+| LaunchLab | Legacy Anchor `anchor:idl` account | `E6wT2uNeoWUvDrwdch1R8ETsyewR1ZM4WAwsa5hLJK5Z` | `raydium_launchpad` 0.2.0 — 27 instructions |
+| Lock (Burn & Earn) | Legacy Anchor `anchor:idl` account | `HzLkUWn57cdtyQNQLJpyu2EPF8qQAiGt4iuiEo1XnEFK` | 4 instructions (pre-`metadata` IDL spec) |
+| **CPMM** | **Program Metadata program** `ProgM6JCCvbYkfKqJYHePx4xxSUSqJp7rh8Lyv7nk7S` | `FHuJXL7cEttfHk4sXdTAXVaRymBdKfVs7ZH6cMgA1ihk` (canonical, seed `idl`) | `raydium_cp_swap` 0.2.0 |
+| AMM v4, Stable AMM, AMM Routing, Farm v3 / v5 / v6 | Nowhere | — | Non-Anchor programs; no IDL is published |
+
+> [!WARNING]
+>
+> **CPMM has no legacy `anchor:idl` account.** Its IDL was migrated to the Program Metadata program, so `anchor idl fetch CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C` fails on any Anchor CLI that only checks the legacy PDA. Download it from [`reference/idl/cpmm`](https://docs.raydium.io/reference/idl/cpmm), or read the metadata account above, until your CLI supports the metadata program.
+
+All three legacy IDL accounts are writable by the IDL authority `2XVnob28A5Qnpcy95UVeHWNT6G8Poy3tpA3AFyAMoZDt`, which is separate from the programs' BPF upgrade authority — so an IDL can be refreshed without redeploying, and can also lag a redeploy. Treat the on-chain IDL as a convenience, not as proof of the deployed bytecode's shape.
+
+## Regenerating a TypeScript client
+
+Anchor's codegen produces a typed client from the IDL:
+
+```bash theme={null}
+# Download the IDL of the release you target. The archive also ships the matching .ts type.
+curl -sO https://raydium-io.github.io/raydium-docs-v1/idl/cpmm/2026-10-30/raydium_cp_swap.json
+
+# Or generate the TS type yourself (Anchor CLI 1.0)
+anchor idl type raydium_cp_swap.json -o raydium_cp_swap.ts
+
+# Or with the `@anchor-lang/core` TS helpers at runtime:
+```
+
+```ts theme={null}
+import { Program, AnchorProvider } from "@anchor-lang/core";
+// Vendor the IDL from reference/idl into your project, pinned to one release.
+import cpmmIdl from "./idls/raydium_cp_swap.json";
+
+const provider = new AnchorProvider(connection, wallet, {});
+// Anchor >= 0.30 reads the program id from `idl.address` — these IDLs are spec 0.1.0
+// and carry it. The three-argument form `new Program(idl, programId, provider)` is
+// pre-0.30 and throws.
+const program  = new Program(cpmmIdl as any, provider);
+
+// Typed method builders auto-generated:
+await program.methods
+  .swapBaseInput(new BN(amountIn), new BN(minAmountOut))
+  .accounts({ ... })
+  .rpc();
+```
+
+Most integrators do **not** do this — they use the higher-level `raydium.cpmm.swap(...)` helper which wraps the Anchor methods plus all the bookkeeping (ATA creation, transfer-fee adjustment, compute budget, Token-2022 program routing). Regenerate only when you need a layer below the SDK.
+
+## Regenerating a Rust client (CPI crate)
+
+Raydium publishes Anchor crates for the programs that have IDLs:
+
+```toml theme={null}
+# Cargo.toml — the dependency key must be the crate's PACKAGE name.
+[dependencies]
+raydium-cp-swap = { git = "https://github.com/raydium-io/raydium-cp-swap", branch = "master", features = ["cpi"] }
+raydium-clmm    = { git = "https://github.com/raydium-io/raydium-clmm",    branch = "master", features = ["cpi"] }
+```
+
+In code, refer to them by their **lib** names, `raydium_cp_swap` and `raydium_clmm`. There is no crate called `raydium_amm_v3` under any spelling. Both repos' `master` pin `anchor-lang` `=1.0.2`, so the two crates share one Anchor line and can live in one crate.
+
+The `cpi` feature exposes `cpi::accounts::<Ix>` account structs and `cpi::<ix>()` invokers — ready-to-use CPI wrappers. See [`sdk-api/rust-cpi`](https://docs.raydium.io/sdk-api/rust-cpi) for usage patterns.
+
+If you prefer to generate fresh bindings:
+
+```rust theme={null}
+// Save raydium_cp_swap.json from reference/idl/cpmm as idls/raydium_cp_swap.json in your crate,
+// then let Anchor generate the bindings at compile time.
+use anchor_lang::prelude::*;
+declare_program!(raydium_cp_swap);
+```
+
+`declare_program!` reads `idls/<name>.json` relative to `CARGO_MANIFEST_DIR` and generates the `cpi`, `accounts` and `types` modules. See [`sdk-api/rust-cpi`](https://docs.raydium.io/sdk-api/rust-cpi).
+
+## Regenerating a Python client
+
+There is no official Raydium Python SDK. Third-party generators include:
+
+* **`anchorpy`** — Python port of Anchor's TypeScript client. Generates typed method builders from IDLs.
+* **`solders`** — low-level Solana primitives (transactions, keypairs, pubkeys) in Rust bindings; used underneath `anchorpy`.
+
+```bash theme={null}
+pip install anchorpy solders solana
+```
+
+```python theme={null}
+from anchorpy import Program, Provider
+from solana.rpc.async_api import AsyncClient
+from pathlib import Path
+import json
+
+idl = json.loads(Path("raydium_cp_swap.json").read_text())  # from reference/idl/cpmm
+provider = Provider(AsyncClient("https://api.mainnet-beta.solana.com"), wallet)
+program  = Program(idl, CPMM_PROGRAM_ID, provider)
+
+await program.rpc["swap_base_input"](amount_in, min_amount_out, ctx=Context(accounts={...}))
+```
+
+See [`sdk-api/python-integration`](https://docs.raydium.io/sdk-api/python-integration) for a fuller walk-through.
+
+## IDL change policy
+
+Raydium follows these rules for IDL stability:
+
+1. **Instruction discriminators never change.** Adding new instructions extends the enum at the end; existing discriminators remain stable.
+2. **Account sizes are stable; new fields come out of reserved padding.** Every Raydium state struct carries a trailing padding region sized at creation, and a new field is carved from that padding rather than appended — so the account's byte length and the offsets of all *pre-existing* fields stay fixed. The corollary is that bytes you previously read as padding can become meaningful, and a field can be retired back into padding (as `PlatformConfig.curve_params` was in the 2026-08-31 release). Re-read the struct definition after an upgrade; do not assume padding stays zero.
+3. **Error enum codes are append-only.** An existing error code always means the same thing.
+4. **Breaking changes ship in new programs.** When a redesign is needed, the team deploys a new program ID (e.g. CPMM as a fresh program rather than upgrading AMM v4). Old pools continue to run on the old program; new pools go to the new one.
+
+This policy keeps regenerated clients mostly backward-compatible: a client generated against an older IDL keeps decoding the fields it knows, at the offsets it knows. What it will *not* see is a field carved out of what it still treats as padding — and, in the rare retirement case, a field it decodes may no longer be written. It does not see "extra trailing bytes": the account length does not change.
+
+## What to do when the IDL changes
+
+1. **Update the SDK.** `npm update @raydium-io/raydium-sdk-v2`.
+2. **Regenerate your client code** if you use Anchor codegen directly.
+3. **Diff the account layout.** The new layout's trailing fields are the only thing your code hasn't seen; confirm whether you need them.
+4. **Don't assume old instruction discriminators are invalid.** Per rule 1, they still work.
+5. **Re-run integration tests** against devnet before rolling to mainnet.
+
+## IDL troubleshooting
+
+### "Invalid discriminator" errors
+
+Usually means a client built against version N of the IDL is trying to invoke an instruction that existed only in a pre-deploy version of the program. Take the IDL of the current release from the [IDL archive](https://docs.raydium.io/reference/idl/index.md), which lists the version live on mainnet for each program.
+
+You can also pull the IDL from the live program, but it can lag an upgrade:
+
+```bash theme={null}
+anchor idl fetch <PROGRAM_ID>
+```
+
+For CPMM this will not work — see the IDL-location table above.
+
+### Account decode failures
+
+If `program.account.<Name>.fetch(pubkey)` throws with "Invalid account discriminator", the account was created by a previous program version and Anchor is rejecting its 8-byte discriminator. The fix is to use the raw layout parser from the SDK (`PoolInfoLayout.decode(accountData)`) which does not enforce Anchor discriminators.
+
+### Missing instructions in the generated client
+
+Anchor's TS codegen only generates methods for instructions whose IDL entry has a `name` that parses as a valid identifier. Raydium's instructions all satisfy this, but if you see a mismatch, check whether the IDL file is from the current SDK release.
+
+## Pointers
+
+* [`sdk-api/rust-cpi`](https://docs.raydium.io/sdk-api/rust-cpi) — using the Rust CPI crates.
+* [`sdk-api/python-integration`](https://docs.raydium.io/sdk-api/python-integration) — Python via `anchorpy`.
+* [`sdk-api/typescript-sdk`](https://docs.raydium.io/sdk-api/typescript-sdk) — the higher-level TS client.
+
+Sources:
+
+* [IDL archive](https://docs.raydium.io/reference/idl/index.md)
+* [Anchor IDL spec](https://www.anchor-lang.com/docs/basics/idl)
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

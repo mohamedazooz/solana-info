@@ -1,0 +1,345 @@
+---
+source: https://docs.raydium.io/products/cpmm/accounts
+markdown_source: https://docs.raydium.io/products/cpmm/accounts.md
+title: "CPMM accounts"
+section: products
+nav: "Products / Products / CPMM"
+collected: 2026-12-15
+---
+
+> **ملخص:** هذه صفحة حسابات بعنوان «CPMM accounts». تعدد الحسابات التي يلمسها المنتج ووظيفة كل حساب، والعناوين الرقمية تحال إلى صفحة عناوين البرامج حين تقول الصفحة ذلك. التخطيط والحقول في المتن. من عناوينها: The six accounts of a CPMM pool، Deriving a pool from nothing but two mints، Account layouts، Account lifecycle.
+
+# CPMM accounts
+
+> Every PDA and shared account a CPMM pool touches: PoolState, AmmConfig, authority, LP mint, token vaults, and the observation ring buffer.
+
+> [!NOTE]
+>
+> Program ID and PDA seeds for CPMM are listed canonically in [`reference/program-addresses`](https://docs.raydium.io/reference/program-addresses). This page focuses on **what each account is for and the invariants it maintains**, not the hardcoded addresses.
+
+## The six accounts of a CPMM pool
+
+Every CPMM pool is fully described by six program-derived addresses (PDAs) under the CPMM program, plus one shared `AmmConfig` account it references. Once you have the two mints, you can derive everything deterministically without touching the network.
+
+| Account | Seed(s) | Owner | Purpose |
+| - | - | - | - |
+| `authority` | `"vault_and_lp_mint_auth_seed"` | CPMM | The signer for every vault move and every LP mint/burn. Shared across **all** CPMM pools. |
+| `poolState` | `"pool"`, `ammConfig`, `token0Mint`, `token1Mint` **or** any signer-provided random keypair | CPMM | The pool's state struct — mint pair, vault balances, LP supply, fee accrual, observation pointer. The CPMM `Initialize` and `InitializeV2` instructions accept either the canonical PDA derived from the four seeds **or** an arbitrary keypair signed by the creator. The random-keypair path exists to defeat a front-running attack where an adversary watches mempool and races to occupy the canonical PDA before the legitimate creator. |
+| `lpMint` | `"pool_lp_mint"`, `poolState` | SPL Token | The pool's LP token. Supply = total LP outstanding. Mint authority = the CPMM authority PDA. |
+| `vault0` | `"pool_vault"`, `poolState`, `token0Mint` | SPL Token / Token-2022 | Holds the pool's balance of token0. Owned by the authority PDA. |
+| `vault1` | `"pool_vault"`, `poolState`, `token1Mint` | SPL Token / Token-2022 | Holds the pool's balance of token1. Owned by the authority PDA. |
+| `observation` | `"observation"`, `poolState` | CPMM | Ring buffer of price samples used for the TWAP. Written on every swap. |
+
+And the shared config:
+
+| Account | Seed(s) | Owner | Purpose |
+| - | - | - | - |
+| `ammConfig` | `"amm_config"`, `index: u16` | CPMM | Holds the trade/protocol/fund/creator fee rates, the default creator-fee share rate, and admin keys. One per "fee tier". Poolstate binds to one at creation and cannot change later. |
+
+And one optional per-creator account:
+
+| Account | Seed(s) | Owner | Purpose |
+| - | - | - | - |
+| `creatorFeeShare` | `"creator_fee_share"`, `creator`, `ammConfig` | CPMM | Overrides `AmmConfig.creator_fee_share_rate` for one pool creator on one fee tier. Optional — when it does not exist the config default applies. Added by the 2026-09-19 creator-fee-share upgrade. |
+
+## Deriving a pool from nothing but two mints
+
+```ts theme={null}
+import { PublicKey } from "@solana/web3.js";
+import BN from "bn.js";
+
+const CPMM_PROGRAM_ID = new PublicKey(
+  "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C"
+); // mainnet — see reference/program-addresses
+
+function u16ToBytes(n: number): Buffer {
+  const b = Buffer.alloc(2);
+  b.writeUInt16BE(n);
+  return b;
+}
+
+// token0 < token1 by byte order. Getting this wrong yields a valid PDA
+// that points at a nonexistent pool.
+function sortMints(a: PublicKey, b: PublicKey): [PublicKey, PublicKey] {
+  return Buffer.compare(a.toBuffer(), b.toBuffer()) < 0 ? [a, b] : [b, a];
+}
+
+export function deriveCpmmAccounts(
+  mintA: PublicKey,
+  mintB: PublicKey,
+  ammConfigIndex = 0,
+) {
+  const [token0Mint, token1Mint] = sortMints(mintA, mintB);
+
+  const [ammConfig] = PublicKey.findProgramAddressSync(
+    [Buffer.from("amm_config"), u16ToBytes(ammConfigIndex)],
+    CPMM_PROGRAM_ID,
+  );
+  const [authority] = PublicKey.findProgramAddressSync(
+    [Buffer.from("vault_and_lp_mint_auth_seed")],
+    CPMM_PROGRAM_ID,
+  );
+  const [poolState] = PublicKey.findProgramAddressSync(
+    [
+      Buffer.from("pool"),
+      ammConfig.toBuffer(),
+      token0Mint.toBuffer(),
+      token1Mint.toBuffer(),
+    ],
+    CPMM_PROGRAM_ID,
+  );
+  const [lpMint] = PublicKey.findProgramAddressSync(
+    [Buffer.from("pool_lp_mint"), poolState.toBuffer()],
+    CPMM_PROGRAM_ID,
+  );
+  const [vault0] = PublicKey.findProgramAddressSync(
+    [Buffer.from("pool_vault"), poolState.toBuffer(), token0Mint.toBuffer()],
+    CPMM_PROGRAM_ID,
+  );
+  const [vault1] = PublicKey.findProgramAddressSync(
+    [Buffer.from("pool_vault"), poolState.toBuffer(), token1Mint.toBuffer()],
+    CPMM_PROGRAM_ID,
+  );
+  const [observation] = PublicKey.findProgramAddressSync(
+    [Buffer.from("observation"), poolState.toBuffer()],
+    CPMM_PROGRAM_ID,
+  );
+
+  return {
+    ammConfig,
+    authority,
+    poolState,
+    lpMint,
+    token0Mint,
+    token1Mint,
+    vault0,
+    vault1,
+    observation,
+  };
+}
+```
+
+> [!TIP]
+>
+> **Always sort mints before deriving the pool PDA.** The seed hashes the two mints in byte order, not in user order. Two pools with `(A, B)` and `(B, A)` would collide on-chain — sorting is how the program makes the mapping canonical.
+
+> [!NOTE]
+>
+> **Pool ID is not always the canonical PDA.** `Initialize` and `InitializeV2` accept an arbitrary signer keypair as `pool_state` in addition to the PDA above. If the passed account does not match the canonical PDA, the program requires it to be a signer — i.e., the creator passes a fresh keypair that they sign with. This is the front-run defence: any third party racing to grab the canonical PDA can be sidestepped by the legitimate creator using a random keypair instead. The downstream PDAs (`lpMint`, `vault0`, `vault1`, `observation`) are still derived from `poolState.key()`, so they remain unique to whichever address was used. When you index pools, always discover the pool ID from the on-chain state (e.g., `PoolState` accounts under the CPMM program), not by deriving the canonical PDA — the latter will miss random-keypair pools.
+
+## Account layouts
+
+The full Rust definitions live in the [`raydium-cp-swap`](https://github.com/raydium-io/raydium-cp-swap) source. The fields below are the ones you will read from an integration.
+
+### `PoolState`
+
+```rust theme={null}
+// programs/cp-swap/src/states/pool.rs
+pub struct PoolState {
+    pub amm_config: Pubkey,               // binds this pool to an AmmConfig
+    pub pool_creator: Pubkey,             // who ran initialize
+    pub token_0_vault: Pubkey,            // == vault0 PDA
+    pub token_1_vault: Pubkey,            // == vault1 PDA
+
+    pub lp_mint: Pubkey,
+    pub token_0_mint: Pubkey,
+    pub token_1_mint: Pubkey,
+
+    pub token_0_program: Pubkey,          // SPL Token or Token-2022 program
+    pub token_1_program: Pubkey,
+
+    pub observation_key: Pubkey,          // == observation PDA
+    pub auth_bump: u8,
+    pub status: u8,                       // bitmask: deposit | withdraw | swap
+    pub lp_mint_decimals: u8,
+    pub mint_0_decimals: u8,
+    pub mint_1_decimals: u8,
+
+    pub lp_supply: u64,                   // mirrors lp_mint supply
+    pub protocol_fees_token_0: u64,
+    pub protocol_fees_token_1: u64,
+    pub fund_fees_token_0: u64,
+    pub fund_fees_token_1: u64,
+
+    pub open_time: u64,                   // unix; swaps rejected before this
+    pub recent_epoch: u64,
+
+    // Creator-fee state (added after the original layout):
+    pub creator_fee_on: u8,               // 0=BothToken, 1=OnlyToken0, 2=OnlyToken1
+    pub enable_creator_fee: bool,
+    pub padding1: [u8; 6],
+    pub creator_fees_token_0: u64,
+    pub creator_fees_token_1: u64,
+
+    pub padding: [u64; 28],
+}
+```
+
+What to actually read:
+
+* **`lp_supply`** — the pool's internal LP total. It is **not** equal to the LP mint's supply: it is exactly 100 base units higher, because the 100 locked units are counted here but never minted. All LP-share math (deposit, withdraw) divides by `lp_supply`, so use this field and do not substitute the mint's on-chain supply.
+* **`protocol_fees_token{0,1}`**, **`fund_fees_token{0,1}`** — *accrued* fees not yet swept. These do not affect swap pricing; they sit in the vaults until `CollectProtocolFee` / `CollectFundFee` is called. `protocol_fees_token{0,1}` also receives the protocol's share of the creator fee when a creator fee is collected, so it grows outside of swaps — see [`products/cpmm/fees`](https://docs.raydium.io/products/cpmm/fees#protocol-share-of-the-creator-fee).
+* **`status`** — a bitmask controlling whether `Swap`, `Deposit`, `Withdraw` are allowed. Updated by the admin via `UpdatePoolStatus`. The SDK checks this before building a transaction; if you are CPI-ing directly, check it yourself.
+* **`token0_program` / `token1_program`** — the token program to CPI into for each vault. One can be classic SPL Token and the other Token-2022; they are independent.
+* **`open_time`** — a Unix timestamp. Swaps before this time fail. Deposits are permitted before `open_time` so the pool can be seeded.
+* **`creator_fee_on` / `enable_creator_fee`** — together control whether the optional creator fee is active for this pool and which side of the swap it is collected from. `enable_creator_fee == false` zeroes the creator-fee path entirely. When enabled, `creator_fee_on` selects: `0` = take fee from whichever token is the swap input (`BothToken`); `1` = take fee from `token_0` only (skip on `token_1 → token_0` swaps); `2` = take fee from `token_1` only. Set at pool creation: `Initialize` always stores it disabled, `InitializeV2` stores the creator's choice (added 2026-10-30), and `InitializeWithPermission` always stores it enabled with the caller's `creator_fee_on`. Cannot change later.
+* **`creator_fees_token_{0,1}`** — accrued creator fees, swept by `CollectCreatorFee` or `CollectCreatorFeePermissionless`. Both paths zero the full counters, but since the 2026-09-19 creator-fee-share upgrade only part of the balance leaves the pool: the protocol's share is **added to `protocol_fees_token_{0,1}`** and the remainder is transferred to the creator. The permissionless path fixes the recipients to `pool_creator`'s canonical ATAs. `PoolState` itself did not change — there is no separate counter for the shared amount.
+
+### `AmmConfig`
+
+```rust theme={null}
+pub struct AmmConfig {
+    pub bump: u8,
+    pub disable_create_pool: bool,
+    pub index: u16,                       // matches the seed
+    pub trade_fee_rate: u64,              // e.g., 2500 = 0.25%
+    pub protocol_fee_rate: u64,           // fraction of trade fee to protocol
+    pub fund_fee_rate: u64,               // fraction of trade fee to fund
+    pub create_pool_fee: u64,             // paid once at init (in SOL or token)
+    pub protocol_owner: Pubkey,           // can call CollectProtocolFee
+    pub fund_owner: Pubkey,               // can call CollectFundFee
+    pub creator_fee_rate: u64,            // optional pool-creator fee rate (1/1_000_000 of volume)
+    pub creator_fee_share_rate: u64,      // protocol's default share OF the creator fee
+    pub padding: [u64; 14],
+}
+// AmmConfig::LEN == 236 bytes — unchanged.
+```
+
+Three things to be careful about:
+
+1. **`trade_fee_rate` and `creator_fee_rate` are fractions of volume**, both denominated in units of `1/1_000_000`. `2500` means 0.25% of the trade volume. **`protocol_fee_rate` and `fund_fee_rate` are fractions of the *trade fee*** (not of volume), in the same `1/1_000_000` denominator. The creator fee is **not** a fraction of the trade fee — it is its own independent rate. Full arithmetic is in [`products/cpmm/fees`](https://docs.raydium.io/products/cpmm/fees).
+2. **`index` is a `u16`**, so the seed hash uses 2 bytes big-endian. Off-by-one on the byte order is a common integration bug.
+3. **`AmmConfig` is immutable at pool level.** A pool points at one `AmmConfig` at creation and never switches. Fee changes propagate because the pool reads the config each swap — but the pool cannot be moved between fee tiers.
+
+A note on creator fees: the **rate** itself (`creator_fee_rate`) lives on `AmmConfig` and is shared across the fee tier. Whether a particular pool actually charges it (`enable_creator_fee`) and which side of the swap it lands on (`creator_fee_on`) live on `PoolState`. The creator fee is **independent** of the trade fee — it is its own rate, accrued to its own counters (`creator_fees_token_{0,1}`), and never reduces the LP / protocol / fund shares of the trade fee. Sweep is via `CollectCreatorFee` or the destination-constrained `CollectCreatorFeePermissionless`, and both paths hand a share of the accrued balance to the protocol on the way out — at `creator_fee_share_rate`, or at the rate on a [`CreatorFeeShare`](#creatorfeeshare) PDA when one exists for that `(creator, amm_config)` pair. See [`products/cpmm/fees`](https://docs.raydium.io/products/cpmm/fees#protocol-share-of-the-creator-fee) for the full mechanics.
+
+### `Permission`
+
+A small access-control account used by `InitializeWithPermission`. The CPMM program supports a permissioned pool-creation path so that other programs (e.g. LaunchLab when graduating a token to CPMM) can prove they are entitled to create a pool against a given `AmmConfig`.
+
+```rust theme={null}
+pub struct Permission {
+    pub authority: Pubkey,    // who is allowed to call InitializeWithPermission
+    pub padding: [u64; 30],
+}
+// Permission::LEN == 8 + 32 + 8 * 30 == 280 bytes
+```
+
+The Permission PDA is created via `CreatePermissionPda` by either the CPMM admin or a dedicated permission-PDA creator authority. Since the 2026-09 upgrade, `ClosePermissionPda` accepts the same two signers; before it was admin-only. End users do not interact with this account directly — it is plumbing for cross-program flows. Since the 2026-10-30 upgrade a `Permission` PDA is no longer needed to create a pool with the creator fee enabled; `InitializeV2` does that for any creator. See [`security/admin-and-multisig`](https://docs.raydium.io/security/admin-and-multisig) for the role boundary and [`reference/program-addresses`](https://docs.raydium.io/reference/program-addresses) for canonical addresses.
+
+### `CreatorFeeShare`
+
+An optional account that overrides the protocol's share of the creator fee for one `(pool creator, AmmConfig)` pair. Added by the 2026-09-19 creator-fee-share upgrade.
+
+```rust theme={null}
+// programs/cp-swap/src/states/creator_fee_share.rs
+pub const CREATOR_FEE_SHARE_SEED: &str = "creator_fee_share";
+
+pub struct CreatorFeeShare {
+    pub bump: u8,
+    pub creator: Pubkey,       // the pool creator this rate applies to
+    pub amm_config: Pubkey,    // the fee tier this rate applies to
+    pub share_rate: u64,       // protocol's share OF the creator fee, 1/1_000_000
+    pub padding: [u64; 8],
+}
+// CreatorFeeShare::LEN == 8 + 1 + 32 * 2 + 8 + 8 * 8 == 145 bytes
+```
+
+```ts theme={null}
+const [creatorFeeShare] = PublicKey.findProgramAddressSync(
+  [Buffer.from("creator_fee_share"), creator.toBuffer(), ammConfig.toBuffer()],
+  CPMM_PROGRAM_ID, // see reference/program-addresses
+);
+```
+
+How it behaves:
+
+* **It is optional, but the account is never optional in the instruction.** `CollectCreatorFee` and `CollectCreatorFeePermissionless` both declare `creator_fee_share` with the seed constraint above and take it on every call. The program then checks whether the account is empty or foreign-owned; if so it falls back to `AmmConfig.creator_fee_share_rate`. So a client must always derive and pass the address, whether or not the account exists.
+* **`share_rate` is capped at `FEE_RATE_DENOMINATOR_VALUE` (`1_000_000`)** at creation, and again when the split runs. `1_000_000` routes the entire creator fee to the protocol; `0` routes none of it.
+* **Created and closed by the admin or a dedicated authority** through `CreateCreatorFeeShare` / `CloseCreatorFeeShare`. Closing it returns the rent to the signer and falls the pair back to the config default; the pool creator is not a signer on either path.
+* **It is keyed on the creator, not the pool.** One account governs every pool that creator has on that `AmmConfig`. A creator with pools on two fee tiers needs two accounts to be covered on both.
+
+The split arithmetic it drives is in [`products/cpmm/fees`](https://docs.raydium.io/products/cpmm/fees#protocol-share-of-the-creator-fee).
+
+### Vaults and Token-2022
+
+`vault0` and `vault1` are owned by the CPMM authority PDA, and their token-program owner (`token_program`) is either SPL Token or Token-2022, determined at pool creation by the mint's program. The pool handles the two cases transparently — you pass the right token-program ID for each side in the `Swap` / `Deposit` / `Withdraw` instruction accounts.
+
+CPMM enforces a strict **extension allow-list** at pool creation (`is_supported_mint` in `utils/token.rs`). A Token-2022 mint can be used in a CPMM pool only if **every** extension it carries is on this list:
+
+* **`TransferFeeConfig`.** Applied by the mint on every transfer. The pool is on the receiving side for `SwapBaseInput` deposits and the sending side for withdrawals. The program computes the **net** amount landing in the vault and sets the curve accordingly. See [`algorithms/token-2022-transfer-fees`](https://docs.raydium.io/algorithms/token-2022-transfer-fees).
+* **`MetadataPointer`** and **`TokenMetadata`.** Standard on-mint metadata. No effect on swap math.
+* **`InterestBearingConfig`.** The mint's UI amount accrues interest. The vault stores raw amounts; the curve operates on raw amounts only. UIs that show APR should call the Token-2022 helpers to render the UI amount.
+* **`ScaledUiAmount`.** UI-display scaling extension. Same treatment as `InterestBearingConfig` — the curve uses raw amounts.
+
+Any other extension — `PermanentDelegate`, `TransferHook`, `DefaultAccountState`, `NonTransferable`, `ConfidentialTransfer`, `Group`/`GroupMember`, `MintCloseAuthority`, etc. — causes `Initialize` to reject with `NotSupportMint`. The one exception is a **per-mint registry**: if a `SupportMintAssociated` PDA exists at seed `[b"support_mint", mint]`, the mint is admitted regardless of its extension set. That PDA is created and removed by the admin (or a dedicated support-mint authority) through `CreateSupportMintAssociated` / `CloseSupportMintAssociated`, so onboarding a specific mint no longer needs a program upgrade.
+
+> [!NOTE]
+>
+> **Changed in 2026-09.** CPMM previously also carried a hardcoded four-address `MINT_WHITELIST` that short-circuited the extension check. That array was **removed**; the registry PDA is now the only bypass. Any mint that was relying on the hardcoded list needs a `SupportMintAssociated` PDA before a new pool can be created for it — existing pools are unaffected, because the check runs only at pool creation.
+
+The vetted-extension list lives in the CP-Swap source under `programs/cp-swap/src/utils/token.rs` and can change with future program upgrades. See [`reference/token-2022-support`](https://docs.raydium.io/reference/token-2022-support) for the cross-program matrix.
+
+### Observation
+
+The observation account is a ring buffer of `ObservationState` entries, each storing a `block_timestamp` and a **cumulative price**. On every swap the program appends a new observation if enough time has passed since the last one. TWAPs are computed by reading two observations and dividing `Δcumulative / Δtime`.
+
+```rust theme={null}
+// OBSERVATION_NUM is hardcoded in the program to 100.
+pub const OBSERVATION_NUM: usize = 100;
+
+pub struct Observation {
+    pub block_timestamp:              u64,
+    pub cumulative_token_0_price_x32: u128,   // Q32.32, top 64 bits left for overflow
+    pub cumulative_token_1_price_x32: u128,
+}
+
+pub struct ObservationState {
+    pub initialized:           bool,
+    pub observation_index:     u16,                            // circular index
+    pub pool_id:               Pubkey,
+    pub observations:          [Observation; OBSERVATION_NUM], // 100 entries
+    pub last_update_timestamp: u64,                            // timestamp of the most recent append
+    pub padding:               [u64; 3],
+}
+```
+
+The ring buffer is sized for **100 observations**. Each observation is 40 bytes (`8 + 16 + 16`), so the array alone is 4,000 bytes; `ObservationState::LEN` is exactly **4,075 bytes** (`8 + 1 + 2 + 32 + 4,000 + 8 × 4`).
+
+Two consumer rules:
+
+* **Do not use a single observation as a price.** It is a *cumulative*, not a spot price. Use two of them to compute a TWAP.
+* **Pick observations at least one block apart.** Swaps within the same block may not produce a new observation; reading back-to-back can return the same record.
+
+More math in [`products/clmm/accounts`](https://docs.raydium.io/products/clmm/accounts).
+
+## Account lifecycle
+
+| Event | Accounts created | Accounts destroyed |
+| - | - | - |
+| `Initialize` / `InitializeV2` / `InitializeWithPermission` | `poolState`, `lpMint`, `vault0`, `vault1`, `observation` | — |
+| `Deposit` | — (may create user LP ATA) | — |
+| `Withdraw` | — | — |
+| `Swap` | — (may create user destination ATA) | — |
+| `CollectProtocolFee` | — | — |
+| `CollectFundFee` | — | — |
+| `CollectCreatorFee` / `CollectCreatorFeePermissionless` | — (permissionless path may create the creator's ATAs) | — |
+| `CreateCreatorFeeShare` | `creatorFeeShare` | — |
+| `CloseCreatorFeeShare` | — | `creatorFeeShare` |
+| `UpdatePoolStatus` | — | — |
+
+CPMM pools and their PDAs are **never closed**. `Permission`, `SupportMintAssociated` and `CreatorFeeShare` are the exceptions — they are standalone admin-managed records, not pool state, and each has an explicit close instruction. Even at zero liquidity the `poolState` remains. This is deliberate: re-seeding the same pool later preserves its historical observation buffer and its PDA derivation remains stable.
+
+## What to read where
+
+* **Instruction account lists** (which of the above are writable/signer for each instruction): [`products/cpmm/instructions`](https://docs.raydium.io/products/cpmm/instructions).
+* **Fee-accrual semantics**: [`products/cpmm/fees`](https://docs.raydium.io/products/cpmm/fees).
+* **Swap math / observation update rule**: [`products/cpmm/math`](https://docs.raydium.io/products/cpmm/math).
+* **Canonical seeds / program IDs**: [`reference/program-addresses`](https://docs.raydium.io/reference/program-addresses).
+
+Sources:
+
+* [`raydium-io/raydium-cp-swap` — PoolState, AmmConfig, ObservationState](https://github.com/raydium-io/raydium-cp-swap)
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.
