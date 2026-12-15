@@ -45,7 +45,7 @@ from solana.rpc.async_api import AsyncClient
 from solders.keypair import Keypair
 
 client = AsyncClient("https://api.mainnet-beta.solana.com", commitment="confirmed")
-owner  = Keypair.from_bytes(bytes(open("keypair.json", "rb").read()))
+owner = Keypair.from_bytes(bytes(open("keypair.json", "rb").read()))
 ```
 
 `AsyncClient` is the `async` variant; the sync `Client` is available for quick scripts but async is preferred for anything that sends multiple requests.
@@ -56,6 +56,7 @@ Most production usage reads decoded pool state from Raydium's REST API (see [`sd
 
 ```python theme={null}
 import httpx
+
 
 async def get_pool(pool_id: str) -> dict:
     async with httpx.AsyncClient() as http:
@@ -69,6 +70,7 @@ async def get_pool(pool_id: str) -> dict:
             raise RuntimeError(data["error"]["message"])
         return data["data"][0]
 
+
 pool = await get_pool("58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2")
 print(pool["price"], pool["day"]["volume"])
 ```
@@ -80,18 +82,19 @@ from construct import Struct, Int64ul, Int128ul, Bytes, this
 
 # Partial CPMM PoolState layout (first few fields)
 POOL_STATE_LAYOUT = Struct(
-    "discriminator"     / Bytes(8),
-    "amm_config"        / Bytes(32),
-    "pool_creator"      / Bytes(32),
-    "token_0_vault"     / Bytes(32),
-    "token_1_vault"     / Bytes(32),
-    "lp_mint"           / Bytes(32),
-    "token_0_mint"      / Bytes(32),
-    "token_1_mint"      / Bytes(32),
+    "discriminator" / Bytes(8),
+    "amm_config" / Bytes(32),
+    "pool_creator" / Bytes(32),
+    "token_0_vault" / Bytes(32),
+    "token_1_vault" / Bytes(32),
+    "lp_mint" / Bytes(32),
+    "token_0_mint" / Bytes(32),
+    "token_1_mint" / Bytes(32),
     # ...
 )
 
 from solders.pubkey import Pubkey
+
 
 async def decode_pool(pool_id: Pubkey) -> dict:
     resp = await client.get_account_info(pool_id)
@@ -111,18 +114,19 @@ import base64
 from solders.transaction import VersionedTransaction
 from solana.rpc.types import TxOpts
 
+
 async def swap(pool_id: str, amount_in: int, slippage_bps: int):
     async with httpx.AsyncClient() as http:
         r = await http.get(
             "https://transaction-v1.raydium.io/transaction/swap-base-in",
             params={
-                "poolId":       pool_id,
-                "amount":       amount_in,
-                "inputMint":    "So11111111111111111111111111111111111111112",  # WSOL
-                "outputMint":   "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",  # USDC
-                "slippageBps":  slippage_bps,
-                "wallet":       str(owner.pubkey()),
-                "txVersion":    "V0",
+                "poolId": pool_id,
+                "amount": amount_in,
+                "inputMint": "So11111111111111111111111111111111111111112",  # WSOL
+                "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",  # USDC
+                "slippageBps": slippage_bps,
+                "wallet": str(owner.pubkey()),
+                "txVersion": "V0",
                 "computeUnitPriceMicroLamports": 50_000,
             },
         )
@@ -130,8 +134,8 @@ async def swap(pool_id: str, amount_in: int, slippage_bps: int):
         data = r.json()["data"]
 
     # Decode the pre-built tx, sign with our keypair, send.
-    raw  = base64.b64decode(data["tx"]["transaction"])
-    tx   = VersionedTransaction.from_bytes(raw)
+    raw = base64.b64decode(data["tx"]["transaction"])
+    tx = VersionedTransaction.from_bytes(raw)
     tx.sign([owner])
 
     sig = await client.send_transaction(tx, opts=TxOpts(skip_preflight=False))
@@ -153,7 +157,7 @@ import json
 
 idl = json.load(open("raydium_cp_swap.json"))  # from reference/idl/cpmm
 provider = Provider(client, Wallet(owner))
-program  = Program(idl, Pubkey.from_string(CPMM_PROGRAM_ID), provider)
+program = Program(idl, Pubkey.from_string(CPMM_PROGRAM_ID), provider)
 
 # Invoke swap_base_input:
 tx_sig = await program.rpc["swap_base_input"](
@@ -161,19 +165,19 @@ tx_sig = await program.rpc["swap_base_input"](
     minimum_amount_out,
     ctx=Context(
         accounts={
-            "payer":                owner.pubkey(),
-            "authority":            owner.pubkey(),
-            "amm_config":           amm_config_pk,
-            "pool_state":           pool_state_pk,
-            "input_token_account":  user_input_ata,
+            "payer": owner.pubkey(),
+            "authority": owner.pubkey(),
+            "amm_config": amm_config_pk,
+            "pool_state": pool_state_pk,
+            "input_token_account": user_input_ata,
             "output_token_account": user_output_ata,
-            "input_vault":          input_vault_pk,
-            "output_vault":         output_vault_pk,
-            "input_token_program":  TOKEN_PROGRAM_ID,
+            "input_vault": input_vault_pk,
+            "output_vault": output_vault_pk,
+            "input_token_program": TOKEN_PROGRAM_ID,
             "output_token_program": TOKEN_PROGRAM_ID,
-            "input_token_mint":     input_mint,
-            "output_token_mint":    output_mint,
-            "observation_state":    observation_state_pk,
+            "input_token_mint": input_mint,
+            "output_token_mint": output_mint,
+            "observation_state": observation_state_pk,
         },
     ),
 )
@@ -231,13 +235,15 @@ Key decisions for production:
 ```python theme={null}
 FARM_V6_ID = Pubkey.from_string("...")
 
+
 async def get_farm_v6(farm_id: Pubkey):
     resp = await client.get_account_info(farm_id)
     return farm_v6_idl_program.account["FarmState"].decode(resp.value.data)
 
+
 farm = await get_farm_v6(farm_id)
 print(farm.total_staked, farm.reward_info_count)
-for r in farm.reward_infos[:farm.reward_info_count]:
+for r in farm.reward_infos[: farm.reward_info_count]:
     print(r.reward_mint, r.emission_per_second_x64)
 ```
 

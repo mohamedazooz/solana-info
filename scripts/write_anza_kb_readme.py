@@ -84,7 +84,9 @@ def write_folder_readmes(pages: list[dict[str, str]]) -> int:
         ]
         if len(owned) < 2:
             continue
-        intro = FOLDER_INTROS.get(relative, "صفحات هذا المجلد جزء من وثائق Agave. افتح الملف للنص الكامل.")
+        intro = FOLDER_INTROS.get(
+            relative, "صفحات هذا المجلد جزء من وثائق Agave. افتح الملف للنص الكامل."
+        )
         lines = [
             f"# {relative}",
             "",
@@ -202,7 +204,9 @@ def main() -> None:
         index.append("")
     (KB / "index.md").write_text("\n".join(index), encoding="utf-8")
     folder_count = write_folder_readmes(data["pages"])
-    print(f"readme_sections={len(order)} pages={sum(len(v) for v in groups.values())} folder_readmes={folder_count}")
+    print(
+        f"readme_sections={len(order)} pages={sum(len(v) for v in groups.values())} folder_readmes={folder_count}"
+    )
     unknown = set(groups) - set(INTROS)
     if unknown:
         print("unknown", unknown)

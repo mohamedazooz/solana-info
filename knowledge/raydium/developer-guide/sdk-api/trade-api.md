@@ -130,16 +130,19 @@ from solders.keypair import Keypair
 from solana.rpc.api import Client
 
 rpc = Client("https://api.mainnet-beta.solana.com")
-kp = Keypair.from_bytes(bytes([...]))    # your signer
+kp = Keypair.from_bytes(bytes([...]))  # your signer
 
-SOL  = "So11111111111111111111111111111111111111112"
+SOL = "So11111111111111111111111111111111111111112"
 USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
 
 quote = requests.get(
     "https://transaction-v1.raydium.io/compute/swap-base-in",
     params={
-        "inputMint": SOL, "outputMint": USDC,
-        "amount": 1_000_000_000, "slippageBps": 50, "txVersion": "V0",
+        "inputMint": SOL,
+        "outputMint": USDC,
+        "amount": 1_000_000_000,
+        "slippageBps": 50,
+        "txVersion": "V0",
     },
 ).json()
 
