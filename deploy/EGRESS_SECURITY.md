@@ -15,7 +15,7 @@ The application validates every target URL and redirect hop. The proxy independe
 - The MCP container has no direct external route and must use `http://egress-proxy:3128`.
 - Squid permits only the app subnet, HTTP/HTTPS safe ports, and public destination IPs. It denies loopback, private, link-local, CGNAT, documentation, benchmark, multicast, reserved, IPv6 ULA, IPv6 link-local, and selected transition ranges.
 - The app's `INTILIGENCE_REQUIRE_EGRESS_PROXY=true` makes missing proxy configuration fail closed.
-- `INTILIGENCE_REQUIRE_SHARED_RATE_LIMIT=true` requires `INTILIGENCE_REDIS_URL`; Redis reservations use one atomic Lua script and Redis server time, so multiple app processes share a host pacing schedule. Redis failures do not silently fall back to process-local pacing.
+- `INTILIGENCE_REQUIRE_SHARED_RATE_LIMITER=true` requires `INTILIGENCE_REDIS_URL`; Redis reservations use one atomic Lua script and Redis server time, so multiple app processes share a host pacing schedule. Redis failures do not silently fall back to process-local pacing.
 - `INTILIGENCE_REQUIRE_SHARED_ROBOTS_CACHE=true` requires the same Redis endpoint. Robots.txt status/body records are shared by origin, and a bounded Redis lock prevents workers from stampeding the same origin on cache misses. Redis errors fail closed.
 
 ## Build and run

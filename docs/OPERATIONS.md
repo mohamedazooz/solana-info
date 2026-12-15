@@ -5,7 +5,7 @@
 1. Use Python 3.12 or 3.13.
 2. Create a virtual environment.
 3. Install the package with development extras.
-4. Copy .env.example to a local .env only if configuring services that require it.
+4. Keep local paths, provider keys, and service secrets in `.env`. Use `.env.example` as the key list when creating that file. `.env` is the only runtime file for those values.
 5. Keep secrets out of Git and out of issue/trace output.
 
 ```powershell
@@ -17,7 +17,7 @@ python -m pytest -q
 
 ## Environment
 
-The existing runtime reads settings with the INTILIGENCE_ prefix. The daily worker settings include:
+The existing runtime reads settings with the INTILIGENCE_ prefix from `.env`. The daily worker settings include:
 - INTILIGENCE_SOLANA_DAILY_ENABLED
 - INTILIGENCE_SOLANA_DAILY_INTERVAL_SECONDS
 - INTILIGENCE_SOLANA_DAILY_MAX_SOURCES_PER_TOPIC (1-10)

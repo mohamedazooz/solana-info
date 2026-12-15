@@ -45,6 +45,9 @@ See [the domain map](docs/DOMAIN_MAP.md) for the full research navigation.
 - [Security, privacy and responsible research](docs/SECURITY.md)
 - [Roadmap and release gates](docs/ROADMAP.md)
 - [Contributing](CONTRIBUTING.md)
+- [Anza Agave documentation archive](Anza-Docs/README.md)
+- [Where to look in the Agave docs](.firecrawl/docs.anza.xyz/README.md)
+- [Raydium documentation knowledge base](knowledge/raydium/README.md) — Arabic index of the official docs mirror
 
 ## Repository structure
 
@@ -58,6 +61,7 @@ src/intiligence_mcp/       Reused, tested research/acquisition runtime
   policy/                  Access and crawl policy
 config/                    Runtime and source/domain configuration
 docs/                      Product, operator, source and research guides
+Anza-Docs/                 Agave docs archive plus the pinned agave client source
 knowledge/                 Generated Markdown knowledge base (sources + topics)
 tests/unit/                Offline unit tests
 scripts/                   Health and maintenance utilities

@@ -60,6 +60,10 @@ See:
 - 03-ARBITRAGE-HFT/KAMINO-DLMM-FLASH-LOAN-EXECUTION-DESIGN.md
 - 03-ARBITRAGE-HFT/RUST-HFT-WORKSPACE-AND-ALGORITHMS.md
 
+## Mainnet canary — 2026-12-15
+
+SOLANA-HFT ran one capped mainnet canary (`APP_MODE=canary`, `--max-live-submits 1`, `--max-runtime-secs 1200`) against the 8 most liquid pools per DEX. No transaction was signed. Confirmed balance of `2Cby3xFT48ifATWhqDVmpnMCe4tiXvY8MtGFWYDfec7n` stayed `24,958,235` lamports. Quote cycles from 13:29:31Z to 13:34:57Z kept `above_min_profit=0`. The Helius `slotSubscribe` stream then ended and did not reconnect before the process exited at the runtime cap. Details: `SOLANA-HFT/docs/reports/MAINNET-CANARY-2026-12-15.md`.
+
 ## Still pending
 
 1. DLMM Pro: fund the disposable Devnet wallet J13x2a6EBEpoBpYbcQkwWWoEd1vWp953xutAXXdKVAWW with at least 0.2 SOL (0.5 recommended), then run simulation and one controlled signed swap. The public airdrop endpoint previously returned HTTP 410. Never put the private key in chat or Git.
@@ -69,7 +73,7 @@ See:
 5. PR #55: review and merge only after normal review/approval; its 542-test report belongs to the open PR head.
 6. RPCFast: when an API key is configured locally, run a controlled Quark mainnet query for a known mint; compare result completeness, slot context, CU and latency against the existing provider.
 7. Repeat the existing Devnet Kamino→DLMM cycle with a larger but capped disposable principal; reconcile live reserve fee, token deltas, requested/consumed CU, base fee, priority fee, Jito/provider tip and net P&L.
-8. Complete multi-bin/bitmap-extension and Token-2022 differential matrices, WebSocket reconnect/fork soak, mainnet shadow soak, independent security review and human approval before any live canary.
+8. Complete multi-bin/bitmap-extension and Token-2022 differential matrices, WebSocket reconnect/fork soak, mainnet shadow soak, and an independent security review before any wider live mode. The 2026-12-15 capped canary searched and did not submit; it does not close those gates.
 
 ## Recommended execution order
 
