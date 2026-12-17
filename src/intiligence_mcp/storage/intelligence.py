@@ -49,7 +49,9 @@ class IntelligenceStore:
                 CREATE TABLE IF NOT EXISTS kg_entities (
                     entity_id TEXT PRIMARY KEY, name TEXT NOT NULL, normalized_name TEXT NOT NULL UNIQUE,
                     entity_type TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
-                    metadata_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+                    metadata_json TEXT NOT NULL DEFAULT '{}',
+                    identity_namespace TEXT, identity_value TEXT,
+                    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
                 );
                 CREATE TABLE IF NOT EXISTS kg_relations (
                     relation_id TEXT PRIMARY KEY, source_entity_id TEXT NOT NULL REFERENCES kg_entities(entity_id),
@@ -81,6 +83,16 @@ class IntelligenceStore:
                     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
                 );
             """)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(kg_entities)")}
+            if "identity_namespace" not in columns:
+                db.execute("ALTER TABLE kg_entities ADD COLUMN identity_namespace TEXT")
+            if "identity_value" not in columns:
+                db.execute("ALTER TABLE kg_entities ADD COLUMN identity_value TEXT")
+            db.execute(
+                """CREATE UNIQUE INDEX IF NOT EXISTS idx_kg_entities_identity
+                ON kg_entities(identity_namespace, identity_value)
+                WHERE identity_namespace IS NOT NULL AND identity_value IS NOT NULL"""
+            )
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -95,7 +107,14 @@ class IntelligenceStore:
             db.close()
 
     def upsert_entity(
-        self, name: str, entity_type: str, description: str = "", metadata: dict | None = None
+        self,
+        name: str,
+        entity_type: str,
+        description: str = "",
+        metadata: dict | None = None,
+        *,
+        identity_namespace: str | None = None,
+        identity_value: str | None = None,
     ) -> dict:
         clean = " ".join(name.split())
         if not clean or len(clean) > 300:
@@ -104,21 +123,61 @@ class IntelligenceStore:
             raise ValueError(f"entity_type must be one of: {', '.join(sorted(ENTITY_TYPES))}")
         if len(description) > 4000:
             raise ValueError("description exceeds 4000 characters")
+
+        namespace = identity_namespace.strip().casefold() if identity_namespace else None
+        identifier = identity_value.strip() if identity_value else None
+        if bool(namespace) != bool(identifier):
+            raise ValueError("identity_namespace and identity_value must be supplied together")
+        if namespace and (len(namespace) > 100 or len(identifier or "") > 500):
+            raise ValueError("Entity identity exceeds its allowed length")
         metadata_json = json.dumps(metadata or {}, sort_keys=True)
-        normalized = clean.casefold()
-        entity_id = hashlib.sha256(normalized.encode()).hexdigest()
+        if namespace and identifier:
+            normalized = f"{clean.casefold()}::{namespace}:{identifier}"
+            entity_id = hashlib.sha256(f"identity:{namespace}:{identifier}".encode()).hexdigest()
+        else:
+            normalized = clean.casefold()
+            entity_id = hashlib.sha256(normalized.encode()).hexdigest()
+
         with self._connect() as db:
-            db.execute(
-                """INSERT INTO kg_entities(entity_id,name,normalized_name,entity_type,description,metadata_json)
-                VALUES(?,?,?,?,?,?) ON CONFLICT(normalized_name) DO UPDATE SET
-                name=excluded.name, entity_type=excluded.entity_type,
-                description=CASE WHEN excluded.description='' THEN kg_entities.description ELSE excluded.description END,
-                metadata_json=CASE WHEN excluded.metadata_json='{}' THEN kg_entities.metadata_json ELSE excluded.metadata_json END""",
-                (entity_id, clean, normalized, entity_type, description, metadata_json),
-            )
-            row = db.execute(
-                "SELECT * FROM kg_entities WHERE normalized_name=?", (normalized,)
-            ).fetchone()
+            row = None
+            if namespace and identifier:
+                row = db.execute(
+                    "SELECT * FROM kg_entities WHERE identity_namespace=? AND identity_value=?",
+                    (namespace, identifier),
+                ).fetchone()
+            if row is not None:
+                db.execute(
+                    """UPDATE kg_entities SET name=?, entity_type=?,
+                    description=CASE WHEN ?='' THEN description ELSE ? END,
+                    metadata_json=CASE WHEN ?='{}' THEN metadata_json ELSE ? END
+                    WHERE entity_id=?""",
+                    (clean, entity_type, description, description, metadata_json, metadata_json, row["entity_id"]),
+                )
+            else:
+                db.execute(
+                    """INSERT INTO kg_entities(
+                        entity_id,name,normalized_name,entity_type,description,metadata_json,
+                        identity_namespace,identity_value
+                    ) VALUES(?,?,?,?,?,?,?,?)
+                    ON CONFLICT(normalized_name) DO UPDATE SET
+                    name=excluded.name, entity_type=excluded.entity_type,
+                    description=CASE WHEN excluded.description='' THEN kg_entities.description ELSE excluded.description END,
+                    metadata_json=CASE WHEN excluded.metadata_json='{}' THEN kg_entities.metadata_json ELSE excluded.metadata_json END,
+                    identity_namespace=excluded.identity_namespace,
+                    identity_value=excluded.identity_value""",
+                    (entity_id, clean, normalized, entity_type, description, metadata_json, namespace, identifier),
+                )
+            if namespace and identifier:
+                row = db.execute(
+                    "SELECT * FROM kg_entities WHERE identity_namespace=? AND identity_value=?",
+                    (namespace, identifier),
+                ).fetchone()
+            else:
+                row = db.execute(
+                    "SELECT * FROM kg_entities WHERE normalized_name=?", (normalized,)
+                ).fetchone()
+        if row is None:
+            raise RuntimeError("Entity upsert did not persist")
         return dict(row)
 
     def add_relation(

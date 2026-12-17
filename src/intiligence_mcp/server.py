@@ -21,6 +21,7 @@ from intiligence_mcp.extraction.trafilatura_adapter import extract_main_text
 from intiligence_mcp.policy.robots import robots_policy
 from intiligence_mcp.research.archive import ArchiveLookupError, search_web_archive
 from intiligence_mcp.research.deep_web import search_deep_web
+from intiligence_mcp.research.domain_catalog import find_domain, load_domain_catalog
 from intiligence_mcp.research.facade import ResearchFacade
 from intiligence_mcp.research.github import GitHubResearchError, inspect_public_repository
 from intiligence_mcp.research.knowledge_base import KnowledgeBase
@@ -57,10 +58,27 @@ _refresh_service = RefreshService(
     _source_registry, _evidence_store, _freshness_store, _challenge_store
 )
 _research_facade = ResearchFacade(
-    _source_registry, _evidence_store, _freshness_store, _refresh_service
+    _source_registry,
+    _evidence_store,
+    _freshness_store,
+    _refresh_service,
+    review_store=_intelligence_store,
+    require_source_approval=True,
 )
 
 mcp = FastMCP("Intiligence MCP")
+
+
+@mcp.tool(annotations=_READ_ONLY_LOCAL)
+async def research_list_domains(domain_id: str = "") -> dict:
+    """List the curated Solana research domains, aliases, query packs and playbooks."""
+    catalog = load_domain_catalog()
+    if domain_id.strip():
+        selected = find_domain(domain_id, catalog)
+        if selected is None:
+            return {"status": "not_found", "domain_id": domain_id}
+        return {"status": "ok", "domain": selected}
+    return {"status": "ok", "count": len(catalog), "domains": catalog}
 
 _READ_ONLY_OPEN_WORLD = ToolAnnotations(readOnlyHint=True, openWorldHint=True)
 _READ_ONLY_LOCAL = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
