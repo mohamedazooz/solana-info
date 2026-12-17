@@ -714,9 +714,21 @@ async def research_solana_intelligence(max_sources_per_topic: int = 10) -> dict:
 
 
 @mcp.tool(annotations=_WRITE_LOCAL_IDEMPOTENT)
-async def intelligence_upsert_entity(name: str, entity_type: str, description: str = "") -> dict:
-    """Create or update a Solana project, protocol, wallet, token, validator, or organization node."""
-    return _intelligence_store.upsert_entity(name, entity_type, description)
+async def intelligence_upsert_entity(
+    name: str,
+    entity_type: str,
+    description: str = "",
+    identity_namespace: str = "",
+    identity_value: str = "",
+) -> dict:
+    """Create or update an entity; pass a stable external identity when names are ambiguous."""
+    return _intelligence_store.upsert_entity(
+        name,
+        entity_type,
+        description,
+        identity_namespace=identity_namespace or None,
+        identity_value=identity_value or None,
+    )
 
 
 @mcp.tool(annotations=_WRITE_LOCAL_IDEMPOTENT)
