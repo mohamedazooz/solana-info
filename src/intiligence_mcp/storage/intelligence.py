@@ -151,7 +151,15 @@ class IntelligenceStore:
                     description=CASE WHEN ?='' THEN description ELSE ? END,
                     metadata_json=CASE WHEN ?='{}' THEN metadata_json ELSE ? END
                     WHERE entity_id=?""",
-                    (clean, entity_type, description, description, metadata_json, metadata_json, row["entity_id"]),
+                    (
+                        clean,
+                        entity_type,
+                        description,
+                        description,
+                        metadata_json,
+                        metadata_json,
+                        row["entity_id"],
+                    ),
                 )
             else:
                 db.execute(
@@ -165,7 +173,16 @@ class IntelligenceStore:
                     metadata_json=CASE WHEN excluded.metadata_json='{}' THEN kg_entities.metadata_json ELSE excluded.metadata_json END,
                     identity_namespace=excluded.identity_namespace,
                     identity_value=excluded.identity_value""",
-                    (entity_id, clean, normalized, entity_type, description, metadata_json, namespace, identifier),
+                    (
+                        entity_id,
+                        clean,
+                        normalized,
+                        entity_type,
+                        description,
+                        metadata_json,
+                        namespace,
+                        identifier,
+                    ),
                 )
             if namespace and identifier:
                 row = db.execute(
