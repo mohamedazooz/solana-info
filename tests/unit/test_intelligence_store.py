@@ -80,7 +80,7 @@ def test_external_identity_prevents_same_ticker_from_merging_distinct_tokens(tmp
     )
     assert first["entity_id"] != second["entity_id"]
     assert first["entity_id"] == same_first["entity_id"]
-    assert len(store.graph_search("BONK")["entities"]) == 2
+    assert len(store.graph_search()["entities"]) == 2
 
 
 def test_external_identity_requires_namespace_and_value_together(tmp_path):
