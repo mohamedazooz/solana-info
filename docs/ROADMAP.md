@@ -1,6 +1,6 @@
 # Roadmap
 
-Roadmap items are gated by evidence of correctness, not just feature completion.
+Roadmap items are gated by evidence of correctness, not just feature completion. Phase 1–3 are still partial: checked items describe implemented slices, not release completion.
 
 ## Phase 0 — Repository foundation (in progress)
 - [x] Establish the new Solana Info repository.
@@ -11,21 +11,21 @@ Roadmap items are gated by evidence of correctness, not just feature completion.
 - [ ] Add CI and establish a green default branch.
 
 ## Phase 1 — Complete research navigation
-- [ ] Machine-readable domain/topic catalog with aliases, query packs and entity types.
-- [ ] Curated source directory with source tier, coverage, method, access policy and review date.
+- [x] Machine-readable domain/topic catalog with aliases, query packs and entity types (`config/domain_catalog.json`, validated loader and MCP discovery tool).
+- [x] Curated source directory with source tier, coverage, method, access policy and review date (`docs/SOURCE_CATALOG.md`).
 - [ ] Beginner-to-advanced guides, glossary and practical playbooks per domain.
-- [ ] User-facing “where to search” directory and guided research templates.
+- [x] User-facing “where to search” directory and guided research templates (`docs/TOOLS_DIRECTORY.md`, `docs/DOMAIN_MAP.md`, standard investigation template).
 
 ## Phase 2 — Source discovery and operational reliability
-- [ ] Candidate source discovery on each scheduled cycle.
-- [ ] Source review queue: approve, reject, quarantine, rate-limit and retire.
+- [x] Candidate source discovery on each scheduled cycle (bounded search/feed sweep).
+- [x] Source review queue: approve/reject/needs-review with reviewer rationale; first acquisition is blocked until approval. Quarantine/rate-limit/retire lifecycle actions remain open.
 - [ ] Source health, freshness, content drift, robots and policy monitoring.
 - [ ] Better provider adapters for official APIs, GitHub, RSS and structured datasets.
 - [ ] Metrics, structured logs, alerting, retries and operational dashboards.
 
 ## Phase 3 — Knowledge graph and analyst workflow
-- [ ] Entity resolution with stable IDs and uncertainty.
-- [ ] Claims, evidence links, contradiction handling and temporal history.
+- [ ] Entity resolution with stable IDs and uncertainty. Deterministic external identity keys are implemented; alias resolution and uncertainty scoring remain open.
+- [ ] Claims, evidence links, contradiction handling and append-only review history are implemented in `storage/claims.py`; valid-time intervals and supersession history remain open.
 - [ ] Near-duplicate clustering without destroying independent sources.
 - [ ] Reproducible analyst notebooks and domain-specific calculations.
 - [ ] Human review and correction workflow.
