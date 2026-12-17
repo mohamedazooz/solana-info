@@ -150,11 +150,10 @@ class ResearchFacade:
         for result in discovery_results:
             if len(evidence_packets) >= max_sources:
                 break
-            if result.url in seen_urls:
-                continue
-            seen_urls.add(result.url)
-
             canonical_url = canonicalize_url(result.url)
+            if canonical_url in seen_urls:
+                continue
+            seen_urls.add(canonical_url)
             source_id = hashlib.sha256(canonical_url.encode("utf-8")).hexdigest()
             source = self.sources.get(source_id)
             if source is None and self.require_source_approval:
