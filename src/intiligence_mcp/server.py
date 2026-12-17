@@ -1,5 +1,6 @@
 """MCP server exposing bounded, provenance-preserving research tools."""
 
+import hashlib
 import json
 import sys
 from dataclasses import asdict
@@ -44,7 +45,7 @@ from intiligence_mcp.storage.evidence import EvidenceStore
 from intiligence_mcp.storage.freshness import FreshnessStore
 from intiligence_mcp.storage.indicators import IndicatorStore, extract_indicators
 from intiligence_mcp.storage.intelligence import IntelligenceStore
-from intiligence_mcp.storage.source_registry import SourceRegistry
+from intiligence_mcp.storage.source_registry import SourceRegistry, canonicalize_url
 
 _source_registry = SourceRegistry(settings.source_registry_path)
 _evidence_store = EvidenceStore(settings.source_registry_path)
@@ -125,7 +126,24 @@ def _capture_payload(capture: Any) -> dict[str, Any]:
 
 @mcp.tool(annotations=_WRITE_OPEN_WORLD)
 async def research_fetch(url: str) -> dict:
-    """Fetch a permitted public page and persist its raw capture and extracted evidence."""
+    """Fetch an approved public source; new URLs must pass operator review first."""
+    _validate_public_url(url)
+    canonical_url = canonicalize_url(url)
+    source_id = hashlib.sha256(canonical_url.encode("utf-8")).hexdigest()
+    if _source_registry.get(source_id) is None:
+        candidate = _intelligence_store.propose_source(
+            canonical_url,
+            "",
+            "research-fetch",
+            "Direct fetch requested; operator registration/approval is required before acquisition.",
+            0.0,
+        )
+        return {
+            "status": "awaiting_source_review",
+            "candidate_id": candidate["candidate_id"],
+            "candidate_status": candidate["status"],
+            "url": candidate["url"],
+        }
     try:
         response = await fetch_response_details(
             url,
