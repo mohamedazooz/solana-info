@@ -31,7 +31,15 @@ def load_domain_catalog(path: str | Path | None = None) -> list[dict[str, Any]]:
         if domain_id in seen_ids:
             raise ValueError(f"Duplicate domain id: {domain_id}")
         seen_ids.add(domain_id)
-        for field in ("title", "aliases", "entity_types", "source_families", "query_packs", "playbooks"):
+        required_fields = (
+            "title",
+            "aliases",
+            "entity_types",
+            "source_families",
+            "query_packs",
+            "playbooks",
+        )
+        for field in required_fields:
             if field not in domain:
                 raise ValueError(f"Domain {domain_id} is missing {field}")
         if not isinstance(domain["title"], str) or not domain["title"].strip():
