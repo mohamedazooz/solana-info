@@ -1,5 +1,6 @@
 """MCP server exposing bounded, provenance-preserving research tools."""
 
+import hashlib
 import json
 import sys
 from dataclasses import asdict
@@ -21,6 +22,7 @@ from intiligence_mcp.extraction.trafilatura_adapter import extract_main_text
 from intiligence_mcp.policy.robots import robots_policy
 from intiligence_mcp.research.archive import ArchiveLookupError, search_web_archive
 from intiligence_mcp.research.deep_web import search_deep_web
+from intiligence_mcp.research.domain_catalog import find_domain, load_domain_catalog
 from intiligence_mcp.research.facade import ResearchFacade
 from intiligence_mcp.research.github import GitHubResearchError, inspect_public_repository
 from intiligence_mcp.research.knowledge_base import KnowledgeBase
@@ -43,7 +45,7 @@ from intiligence_mcp.storage.evidence import EvidenceStore
 from intiligence_mcp.storage.freshness import FreshnessStore
 from intiligence_mcp.storage.indicators import IndicatorStore, extract_indicators
 from intiligence_mcp.storage.intelligence import IntelligenceStore
-from intiligence_mcp.storage.source_registry import SourceRegistry
+from intiligence_mcp.storage.source_registry import SourceRegistry, canonicalize_url
 
 _source_registry = SourceRegistry(settings.source_registry_path)
 _evidence_store = EvidenceStore(settings.source_registry_path)
@@ -57,10 +59,27 @@ _refresh_service = RefreshService(
     _source_registry, _evidence_store, _freshness_store, _challenge_store
 )
 _research_facade = ResearchFacade(
-    _source_registry, _evidence_store, _freshness_store, _refresh_service
+    _source_registry,
+    _evidence_store,
+    _freshness_store,
+    _refresh_service,
+    review_store=_intelligence_store,
+    require_source_approval=True,
 )
 
 mcp = FastMCP("Intiligence MCP")
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+async def research_list_domains(domain_id: str = "") -> dict:
+    """List the curated Solana research domains, aliases, query packs and playbooks."""
+    catalog = load_domain_catalog()
+    if domain_id.strip():
+        selected = find_domain(domain_id, catalog)
+        if selected is None:
+            return {"status": "not_found", "domain_id": domain_id}
+        return {"status": "ok", "domain": selected}
+    return {"status": "ok", "count": len(catalog), "domains": catalog}
 
 _READ_ONLY_OPEN_WORLD = ToolAnnotations(readOnlyHint=True, openWorldHint=True)
 _READ_ONLY_LOCAL = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
@@ -107,7 +126,24 @@ def _capture_payload(capture: Any) -> dict[str, Any]:
 
 @mcp.tool(annotations=_WRITE_OPEN_WORLD)
 async def research_fetch(url: str) -> dict:
-    """Fetch a permitted public page and persist its raw capture and extracted evidence."""
+    """Fetch an approved public source; new URLs must pass operator review first."""
+    _validate_public_url(url)
+    canonical_url = canonicalize_url(url)
+    source_id = hashlib.sha256(canonical_url.encode("utf-8")).hexdigest()
+    if _source_registry.get(source_id) is None:
+        candidate = _intelligence_store.propose_source(
+            canonical_url,
+            "",
+            "research-fetch",
+            "Direct fetch requested; operator registration/approval is required before acquisition.",
+            0.0,
+        )
+        return {
+            "status": "awaiting_source_review",
+            "candidate_id": candidate["candidate_id"],
+            "candidate_status": candidate["status"],
+            "url": candidate["url"],
+        }
     try:
         response = await fetch_response_details(
             url,
@@ -678,9 +714,21 @@ async def research_solana_intelligence(max_sources_per_topic: int = 10) -> dict:
 
 
 @mcp.tool(annotations=_WRITE_LOCAL_IDEMPOTENT)
-async def intelligence_upsert_entity(name: str, entity_type: str, description: str = "") -> dict:
-    """Create or update a Solana project, protocol, wallet, token, validator, or organization node."""
-    return _intelligence_store.upsert_entity(name, entity_type, description)
+async def intelligence_upsert_entity(
+    name: str,
+    entity_type: str,
+    description: str = "",
+    identity_namespace: str = "",
+    identity_value: str = "",
+) -> dict:
+    """Create or update an entity; pass a stable external identity when names are ambiguous."""
+    return _intelligence_store.upsert_entity(
+        name,
+        entity_type,
+        description,
+        identity_namespace=identity_namespace or None,
+        identity_value=identity_value or None,
+    )
 
 
 @mcp.tool(annotations=_WRITE_LOCAL_IDEMPOTENT)

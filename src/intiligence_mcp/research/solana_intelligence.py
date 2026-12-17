@@ -382,13 +382,6 @@ class SolanaIntelligenceService:
                     findings_by_id.setdefault(evidence_id, item)
                     if item["url"].startswith(("http://", "https://")):
                         used_urls.add(item["url"])
-                        self.intelligence_store.propose_source(
-                            item["url"],
-                            item["title"],
-                            "daily-solana-agent",
-                            f"Discovered during topic scan: {topic['label']}",
-                            0.5,
-                        )
                     topic_links.add((evidence_id, topic["key"]))
                     topic_findings.append(item)
                 topic_results.append(
@@ -399,6 +392,7 @@ class SolanaIntelligenceService:
                         "search": packet.get("search", {}),
                         "feeds": packet.get("feeds", {}),
                         "seeds": packet.get("seeds", {}),
+                        "review_queue": packet.get("review_queue", {}),
                         "evidence_count": len(topic_findings),
                         "findings": topic_findings,
                     }

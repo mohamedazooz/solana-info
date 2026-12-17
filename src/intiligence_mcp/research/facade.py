@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from typing import Any
 
 from intiligence_mcp.config import settings
@@ -13,7 +14,8 @@ from intiligence_mcp.research.search import SearchProviderError, SearchResult, s
 from intiligence_mcp.security.url_policy import URLPolicyError, validate_url
 from intiligence_mcp.storage.evidence import EvidenceStore
 from intiligence_mcp.storage.freshness import FreshnessStore
-from intiligence_mcp.storage.source_registry import SourceRegistry
+from intiligence_mcp.storage.intelligence import IntelligenceStore
+from intiligence_mcp.storage.source_registry import SourceRegistry, canonicalize_url
 
 
 class ResearchFacade:
@@ -25,11 +27,18 @@ class ResearchFacade:
         evidence: EvidenceStore,
         freshness: FreshnessStore,
         refresh: RefreshService,
+        *,
+        review_store: IntelligenceStore | None = None,
+        require_source_approval: bool = False,
     ) -> None:
+        if require_source_approval and review_store is None:
+            raise ValueError("review_store is required when source approval is enforced")
         self.sources = sources
         self.evidence = evidence
         self.freshness = freshness
         self.refresh = refresh
+        self.review_store = review_store
+        self.require_source_approval = require_source_approval
 
     async def research(
         self,
@@ -135,16 +144,41 @@ class ResearchFacade:
 
         evidence_packets: list[dict[str, Any]] = []
         acquisition_outcomes: list[dict[str, str]] = []
+        pending_review: list[dict[str, str]] = []
         seen_urls: set[str] = set()
 
         for result in discovery_results:
             if len(evidence_packets) >= max_sources:
                 break
-            if result.url in seen_urls:
+            canonical_url = canonicalize_url(result.url)
+            if canonical_url in seen_urls:
                 continue
-            seen_urls.add(result.url)
+            seen_urls.add(canonical_url)
+            source_id = hashlib.sha256(canonical_url.encode("utf-8")).hexdigest()
+            source = self.sources.get(source_id)
+            if source is None and self.require_source_approval:
+                assert self.review_store is not None
+                candidate = self.review_store.propose_source(
+                    canonical_url,
+                    result.title,
+                    "research-facade",
+                    f"Discovered from research intent: {normalized[:500]}",
+                    0.0,
+                )
+                if candidate["status"] != "approved":
+                    pending_review.append(
+                        {
+                            "candidate_id": candidate["candidate_id"],
+                            "url": candidate["url"],
+                            "title": candidate["title"],
+                            "status": candidate["status"],
+                        }
+                    )
+                    continue
+                source = self.sources.add(canonical_url, result.title)
+            elif source is None:
+                source = self.sources.add(canonical_url, result.title)
 
-            source = self.sources.add(result.url, result.title)
             state = self.freshness.ensure(source.source_id, "web")
             cached = self.evidence.latest_for_source(source.source_id)
             should_refresh = freshness_mode == "strict" or state.state != "fresh" or cached is None
@@ -197,6 +231,8 @@ class ResearchFacade:
         return {
             "status": "ok"
             if evidence_packets or specialist_payload["result_count"]
+            else "awaiting_source_review"
+            if pending_review
             else "no_evidence_found",
             "intent": normalized,
             "freshness_mode": freshness_mode,
@@ -213,9 +249,13 @@ class ResearchFacade:
                 "result_count": len(seed_results),
             },
             "acquisition": {
-                "attempted_sources": len(seen_urls),
+                "considered_sources": len(seen_urls),
                 "evidence_count": len(evidence_packets),
                 "unavailable_or_challenged": acquisition_outcomes,
+            },
+            "review_queue": {
+                "pending_count": len(pending_review),
+                "items": pending_review,
             },
             "evidence": evidence_packets,
             "specialist_discovery": specialist_payload,

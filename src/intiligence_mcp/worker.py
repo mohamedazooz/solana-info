@@ -16,6 +16,7 @@ from intiligence_mcp.research.solana_intelligence import SolanaIntelligenceServi
 from intiligence_mcp.storage.challenges import AccessChallengeStore
 from intiligence_mcp.storage.evidence import EvidenceStore
 from intiligence_mcp.storage.freshness import FreshnessStore
+from intiligence_mcp.storage.intelligence import IntelligenceStore
 from intiligence_mcp.storage.source_registry import SourceRegistry
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -28,7 +29,14 @@ def _build_services() -> tuple[RefreshService, SolanaIntelligenceService]:
     freshness = FreshnessStore(settings.source_registry_path)
     challenges = AccessChallengeStore(settings.source_registry_path)
     refresh = RefreshService(sources, evidence, freshness, challenges)
-    research = ResearchFacade(sources, evidence, freshness, refresh)
+    research = ResearchFacade(
+        sources,
+        evidence,
+        freshness,
+        refresh,
+        review_store=IntelligenceStore(settings.source_registry_path),
+        require_source_approval=True,
+    )
     knowledge = (
         KnowledgeBase(
             settings.knowledge_dir,

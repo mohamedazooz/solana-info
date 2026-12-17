@@ -61,3 +61,29 @@ def test_report_storage_round_trip(tmp_path):
     loaded = store.get_report(report["report_id"])
     assert loaded["content"] == "Evidence summary"
     assert loaded["evidence_ids"] == ["ev-1"]
+
+
+
+def test_external_identity_prevents_same_ticker_from_merging_distinct_tokens(tmp_path):
+    store = IntelligenceStore(tmp_path / "identity.sqlite3")
+    first = store.upsert_entity(
+        "BONK", "token", identity_namespace="solana_mint",
+        identity_value="MintAddress1111111111111111111111111111111",
+    )
+    second = store.upsert_entity(
+        "BONK", "token", identity_namespace="solana_mint",
+        identity_value="MintAddress2222222222222222222222222222222",
+    )
+    same_first = store.upsert_entity(
+        "Bonk Token", "token", identity_namespace="solana_mint",
+        identity_value="MintAddress1111111111111111111111111111111",
+    )
+    assert first["entity_id"] != second["entity_id"]
+    assert first["entity_id"] == same_first["entity_id"]
+    assert len(store.graph_search()["entities"]) == 2
+
+
+def test_external_identity_requires_namespace_and_value_together(tmp_path):
+    store = IntelligenceStore(tmp_path / "identity-validation.sqlite3")
+    with pytest.raises(ValueError, match="supplied together"):
+        store.upsert_entity("Token", "token", identity_namespace="solana_mint")

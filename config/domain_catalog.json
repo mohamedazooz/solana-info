@@ -1,0 +1,406 @@
+{
+  "schema_version": 1,
+  "description": "Canonical Solana research taxonomy. Search results are discovery leads, not trusted evidence.",
+  "domains": [
+    {
+      "id": "protocol_runtime_governance",
+      "title": "Protocol, runtime and governance",
+      "aliases": [
+        "solana core",
+        "runtime",
+        "simd",
+        "governance",
+        "protocol upgrades"
+      ],
+      "entity_types": [
+        "protocol",
+        "program",
+        "proposal",
+        "validator",
+        "organization"
+      ],
+      "source_families": [
+        "official_docs",
+        "github",
+        "governance",
+        "status"
+      ],
+      "query_packs": [
+        "Solana runtime releases upgrades SIMD proposal status activation validator client changes",
+        "Agave Firedancer compatibility release notes feature gates"
+      ],
+      "playbooks": [
+        "release_impact_review",
+        "simd_lifecycle_tracking",
+        "validator_client_compatibility"
+      ]
+    },
+    {
+      "id": "defi_liquidity",
+      "title": "DeFi and liquidity",
+      "aliases": [
+        "defi",
+        "dex",
+        "amm",
+        "lending",
+        "borrowing",
+        "stablecoins",
+        "staking"
+      ],
+      "entity_types": [
+        "protocol",
+        "program",
+        "token",
+        "pool",
+        "market"
+      ],
+      "source_families": [
+        "official_docs",
+        "github",
+        "analytics",
+        "onchain"
+      ],
+      "query_packs": [
+        "Solana DEX AMM CLMM DLMM liquidity fees pool program SDK updates",
+        "Solana lending borrowing liquidation oracle risk parameters"
+      ],
+      "playbooks": [
+        "protocol_due_diligence",
+        "pool_liquidity_review",
+        "lending_market_risk"
+      ]
+    },
+    {
+      "id": "trading_market_structure",
+      "title": "Trading and market structure",
+      "aliases": [
+        "trading",
+        "market structure",
+        "token launches",
+        "execution"
+      ],
+      "entity_types": [
+        "token",
+        "market",
+        "pool",
+        "wallet",
+        "program"
+      ],
+      "source_families": [
+        "market_data",
+        "github",
+        "onchain",
+        "protocol_docs"
+      ],
+      "query_packs": [
+        "Solana market microstructure liquidity slippage routing failed transactions execution costs",
+        "Solana token launch liquidity migration market data"
+      ],
+      "playbooks": [
+        "token_market_snapshot",
+        "liquidity_migration_review",
+        "execution_cost_comparison"
+      ]
+    },
+    {
+      "id": "mev_arbitrage",
+      "title": "MEV and arbitrage research",
+      "aliases": [
+        "mev",
+        "arbitrage",
+        "jito",
+        "searchers",
+        "bundles"
+      ],
+      "entity_types": [
+        "protocol",
+        "program",
+        "validator",
+        "market",
+        "transaction"
+      ],
+      "source_families": [
+        "official_docs",
+        "github",
+        "onchain",
+        "research"
+      ],
+      "query_packs": [
+        "Solana Jito bundles block engine priority fees searchers MEV transaction ordering",
+        "Solana atomic arbitrage flash loans DEX fee slippage landing probability"
+      ],
+      "playbooks": [
+        "mev_mechanism_map",
+        "bundle_lifecycle",
+        "arbitrage_hypothesis_validation"
+      ]
+    },
+    {
+      "id": "tokens_onchain",
+      "title": "Tokens, wallets and on-chain analytics",
+      "aliases": [
+        "tokens",
+        "wallets",
+        "spl",
+        "token-2022",
+        "onchain"
+      ],
+      "entity_types": [
+        "token",
+        "wallet",
+        "program",
+        "transaction",
+        "organization"
+      ],
+      "source_families": [
+        "official_docs",
+        "explorer",
+        "rpc",
+        "analytics"
+      ],
+      "query_packs": [
+        "Solana SPL Token Token-2022 extensions mint authority transfer hooks",
+        "Solana wallet token account program activity transaction flows"
+      ],
+      "playbooks": [
+        "token_due_diligence",
+        "mint_authority_review",
+        "holder_concentration_analysis"
+      ]
+    },
+    {
+      "id": "nft_gaming_consumer",
+      "title": "NFTs, gaming and consumer applications",
+      "aliases": [
+        "nft",
+        "compressed nft",
+        "gaming",
+        "consumer"
+      ],
+      "entity_types": [
+        "project",
+        "protocol",
+        "program",
+        "token",
+        "organization"
+      ],
+      "source_families": [
+        "official_docs",
+        "github",
+        "marketplace",
+        "analytics"
+      ],
+      "query_packs": [
+        "Solana compressed NFTs standards marketplaces metadata royalties",
+        "Solana gaming consumer applications creator economy program SDK"
+      ],
+      "playbooks": [
+        "collection_research",
+        "compressed_nft_walkthrough",
+        "marketplace_comparison"
+      ]
+    },
+    {
+      "id": "airdrops_rewards",
+      "title": "Airdrops, points, grants and rewards",
+      "aliases": [
+        "airdrop",
+        "points",
+        "rewards",
+        "grants",
+        "incentives"
+      ],
+      "entity_types": [
+        "project",
+        "organization",
+        "token",
+        "wallet",
+        "campaign"
+      ],
+      "source_families": [
+        "official_announcement",
+        "governance",
+        "github",
+        "community"
+      ],
+      "query_packs": [
+        "Solana official airdrop points rewards eligibility snapshot campaign terms",
+        "Solana grants ecosystem incentives official application windows"
+      ],
+      "playbooks": [
+        "campaign_verification",
+        "eligibility_checklist",
+        "points_program_tracker"
+      ]
+    },
+    {
+      "id": "developer_tooling",
+      "title": "Developer tools and application engineering",
+      "aliases": [
+        "developers",
+        "rust",
+        "anchor",
+        "sdk",
+        "api",
+        "rpc",
+        "testing"
+      ],
+      "entity_types": [
+        "repository",
+        "package",
+        "program",
+        "organization",
+        "release"
+      ],
+      "source_families": [
+        "official_docs",
+        "github",
+        "package_registry",
+        "research"
+      ],
+      "query_packs": [
+        "Solana Rust Anchor SDK API RPC tooling testing deployment releases",
+        "Solana Kit Codama IDL generated clients version compatibility"
+      ],
+      "playbooks": [
+        "local_development_setup",
+        "rpc_integration",
+        "deployment_upgrade_review"
+      ]
+    },
+    {
+      "id": "validators_infrastructure",
+      "title": "Validators and infrastructure",
+      "aliases": [
+        "validators",
+        "rpc providers",
+        "agave",
+        "firedancer",
+        "infrastructure"
+      ],
+      "entity_types": [
+        "validator",
+        "organization",
+        "client",
+        "provider",
+        "service"
+      ],
+      "source_families": [
+        "official_docs",
+        "github",
+        "status",
+        "telemetry",
+        "provider_docs"
+      ],
+      "query_packs": [
+        "Solana validator Agave Firedancer client releases hardware performance",
+        "Solana RPC WebSocket provider quotas latency reliability"
+      ],
+      "playbooks": [
+        "validator_due_diligence",
+        "rpc_provider_comparison",
+        "node_health_review"
+      ]
+    },
+    {
+      "id": "security_incidents",
+      "title": "Security, audits and incidents",
+      "aliases": [
+        "security",
+        "audit",
+        "vulnerability",
+        "exploit",
+        "incident"
+      ],
+      "entity_types": [
+        "program",
+        "protocol",
+        "organization",
+        "incident",
+        "release"
+      ],
+      "source_families": [
+        "security_advisory",
+        "audit",
+        "github",
+        "postmortem",
+        "status"
+      ],
+      "query_packs": [
+        "Solana protocol security advisory vulnerability exploit incident remediation",
+        "Solana program audit scope finding affected versions patch"
+      ],
+      "playbooks": [
+        "incident_triage",
+        "audit_scope_review",
+        "dependency_vulnerability_check"
+      ]
+    },
+    {
+      "id": "ecosystem_projects",
+      "title": "Ecosystem projects, teams and funding",
+      "aliases": [
+        "ecosystem",
+        "projects",
+        "startups",
+        "funding",
+        "partnerships"
+      ],
+      "entity_types": [
+        "project",
+        "organization",
+        "person",
+        "protocol",
+        "grant"
+      ],
+      "source_families": [
+        "official_announcement",
+        "github",
+        "ecosystem_directory",
+        "governance"
+      ],
+      "query_packs": [
+        "Solana ecosystem projects startups integrations funding grants accelerators",
+        "Solana protocol partnership integration project status"
+      ],
+      "playbooks": [
+        "project_profile",
+        "grant_tracking",
+        "ecosystem_map"
+      ]
+    },
+    {
+      "id": "research_metrics_education",
+      "title": "Research, metrics and education",
+      "aliases": [
+        "research",
+        "datasets",
+        "metrics",
+        "benchmarks",
+        "education"
+      ],
+      "entity_types": [
+        "dataset",
+        "metric",
+        "paper",
+        "organization",
+        "project"
+      ],
+      "source_families": [
+        "research_paper",
+        "dataset",
+        "analytics",
+        "official_docs"
+      ],
+      "query_packs": [
+        "Solana technical research papers datasets metrics benchmarks reproducibility",
+        "Solana network and DeFi metric definitions methodology refresh cadence"
+      ],
+      "playbooks": [
+        "metric_dictionary",
+        "dashboard_audit",
+        "research_reproducibility_review"
+      ]
+    }
+  ]
+}
