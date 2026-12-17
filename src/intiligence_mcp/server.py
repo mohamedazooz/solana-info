@@ -69,7 +69,7 @@ _research_facade = ResearchFacade(
 mcp = FastMCP("Intiligence MCP")
 
 
-@mcp.tool(annotations=_READ_ONLY_LOCAL)
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
 async def research_list_domains(domain_id: str = "") -> dict:
     """List the curated Solana research domains, aliases, query packs and playbooks."""
     catalog = load_domain_catalog()
