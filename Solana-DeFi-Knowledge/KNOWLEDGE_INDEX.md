@@ -135,3 +135,4 @@ See [coverage ledger](00-INDEX/COVERAGE.md). This mirror is partial; a listed pa
 - [RPCFast Solana HFT and Quark review](03-ARBITRAGE-HFT/RPCFAST-SOLANA-HFT-AND-QUARK.md): HTTPS/WSS, Quark DLMM LbPair filter shape, Beam HTTP/QUIC, gRPC exclusions and RPCFast blog/docs findings.
 - [Kamino + DLMM execution design](03-ARBITRAGE-HFT/KAMINO-DLMM-FLASH-LOAN-EXECUTION-DESIGN.md): protocol-level execution design.
 - [Rust HFT algorithms and workspace](03-ARBITRAGE-HFT/RUST-HFT-WORKSPACE-AND-ALGORITHMS.md): algorithms, math and module ownership.
+- [HFT function catalog](03-ARBITRAGE-HFT/HFT-FUNCTION-CATALOG.md): full extracted formulas, plus a code-match appendix against `SOLANA-HFT/crates` (2026-12-16).
