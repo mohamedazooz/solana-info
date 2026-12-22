@@ -24,6 +24,8 @@ def test_domain_catalog_rejects_duplicate_aliases(tmp_path):
         "playbooks": ["playbook"],
     }
     duplicate = {**domain, "id": "domain_two"}
-    path.write_text(json.dumps({"schema_version": 1, "domains": [domain, duplicate]}), encoding="utf-8")
+    path.write_text(
+        json.dumps({"schema_version": 1, "domains": [domain, duplicate]}), encoding="utf-8"
+    )
     with pytest.raises(ValueError, match="Duplicate domain alias"):
         load_domain_catalog(path)
