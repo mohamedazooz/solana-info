@@ -22,15 +22,24 @@ async def test_new_discovery_is_queued_before_fetch_until_approved(tmp_path, mon
     review_store = IntelligenceStore(database)
     refresh = RefreshService(sources, evidence, freshness, AccessChallengeStore(database))
     service = ResearchFacade(
-        sources, evidence, freshness, refresh,
-        review_store=review_store, require_source_approval=True,
+        sources,
+        evidence,
+        freshness,
+        refresh,
+        review_store=review_store,
+        require_source_approval=True,
     )
 
     async def search(_query, limit):
-        return [SearchResult(
-            title="Example Solana Docs", url="https://example.org/solana",
-            snippet="Solana docs", engine="test", published_at=None,
-        )][:limit]
+        return [
+            SearchResult(
+                title="Example Solana Docs",
+                url="https://example.org/solana",
+                snippet="Solana docs",
+                engine="test",
+                published_at=None,
+            )
+        ][:limit]
 
     async def no_feeds(_intent, limit, *, exclude_urls=None, focus_terms=None):
         return []
@@ -57,7 +66,10 @@ async def test_new_discovery_is_queued_before_fetch_until_approved(tmp_path, mon
 
     candidate = first["review_queue"]["items"][0]
     reviewed = review_store.review_source(
-        candidate["candidate_id"], "approved", "operator-1", "Verified publisher",
+        candidate["candidate_id"],
+        "approved",
+        "operator-1",
+        "Verified publisher",
     )
     assert reviewed["status"] == "approved"
     sources.add(reviewed["url"], reviewed["title"])
@@ -65,12 +77,19 @@ async def test_new_discovery_is_queued_before_fetch_until_approved(tmp_path, mon
     async def fetch_approved(source_id, *, force=False):
         raw = b"<html><body>Approved source evidence.</body></html>"
         evidence.capture(
-            source_id, raw, "Approved source evidence.", media_type="text/html",
-            http_status=200, final_url=sources.get(source_id).url,
-            extractor_name="test", extractor_version="1",
+            source_id,
+            raw,
+            "Approved source evidence.",
+            media_type="text/html",
+            http_status=200,
+            final_url=sources.get(source_id).url,
+            extractor_name="test",
+            extractor_version="1",
         )
         freshness.mark_verified(
-            source_id, raw_sha256=hashlib.sha256(raw).hexdigest(), http_status=200,
+            source_id,
+            raw_sha256=hashlib.sha256(raw).hexdigest(),
+            http_status=200,
         )
         return {"status": "updated"}
 

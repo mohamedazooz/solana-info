@@ -81,6 +81,7 @@ async def research_list_domains(domain_id: str = "") -> dict:
         return {"status": "ok", "domain": selected}
     return {"status": "ok", "count": len(catalog), "domains": catalog}
 
+
 _READ_ONLY_OPEN_WORLD = ToolAnnotations(readOnlyHint=True, openWorldHint=True)
 _READ_ONLY_LOCAL = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 _WRITE_OPEN_WORLD = ToolAnnotations(
