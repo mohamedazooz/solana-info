@@ -63,19 +63,24 @@ def test_report_storage_round_trip(tmp_path):
     assert loaded["evidence_ids"] == ["ev-1"]
 
 
-
 def test_external_identity_prevents_same_ticker_from_merging_distinct_tokens(tmp_path):
     store = IntelligenceStore(tmp_path / "identity.sqlite3")
     first = store.upsert_entity(
-        "BONK", "token", identity_namespace="solana_mint",
+        "BONK",
+        "token",
+        identity_namespace="solana_mint",
         identity_value="MintAddress1111111111111111111111111111111",
     )
     second = store.upsert_entity(
-        "BONK", "token", identity_namespace="solana_mint",
+        "BONK",
+        "token",
+        identity_namespace="solana_mint",
         identity_value="MintAddress2222222222222222222222222222222",
     )
     same_first = store.upsert_entity(
-        "Bonk Token", "token", identity_namespace="solana_mint",
+        "Bonk Token",
+        "token",
+        identity_namespace="solana_mint",
         identity_value="MintAddress1111111111111111111111111111111",
     )
     assert first["entity_id"] != second["entity_id"]

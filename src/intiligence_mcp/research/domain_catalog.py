@@ -24,7 +24,7 @@ def load_domain_catalog(path: str | Path | None = None) -> list[dict[str, Any]]:
     seen_aliases: set[str] = set()
     for domain in domains:
         if not isinstance(domain, dict):
-            raise ValueError("Each domain entry must be an object")
+            raise TypeError("Each domain entry must be an object")
         domain_id = domain.get("id")
         if not isinstance(domain_id, str) or not _DOMAIN_ID.fullmatch(domain_id):
             raise ValueError(f"Invalid domain id: {domain_id!r}")
@@ -46,8 +46,10 @@ def load_domain_catalog(path: str | Path | None = None) -> list[dict[str, Any]]:
             raise ValueError(f"Domain {domain_id} has an empty title")
         for field in ("aliases", "entity_types", "source_families", "query_packs", "playbooks"):
             values = domain[field]
-            if not isinstance(values, list) or not values or any(
-                not isinstance(value, str) or not value.strip() for value in values
+            if (
+                not isinstance(values, list)
+                or not values
+                or any(not isinstance(value, str) or not value.strip() for value in values)
             ):
                 raise ValueError(f"Domain {domain_id} has invalid {field}")
         for alias in domain["aliases"]:
