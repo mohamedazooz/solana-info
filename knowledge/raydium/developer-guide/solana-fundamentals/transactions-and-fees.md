@@ -37,11 +37,12 @@ A single transaction can contain multiple instructions. They execute in order; i
 
 A typical Raydium swap transaction includes:
 
-1. `ComputeBudget::SetComputeUnitLimit` — raise the default CU limit.
-2. `ComputeBudget::SetComputeUnitPrice` — set a priority fee.
-3. Optional `CreateAssociatedTokenAccount` — create the output ATA if the user doesn't have one.
-4. `Raydium::SwapBaseInput` — execute the swap.
-5. Optional `CloseAccount` — close a wrapped-SOL ATA.
+1. Resource limits: for legacy/v0, `ComputeBudget::SetComputeUnitLimit` and `ComputeBudget::SetComputeUnitPrice`. For v1, set compute-unit limit, loaded-accounts data size, and priority fee in the message `transactionConfig`. ComputeBudget instructions do not configure v1 resources.
+2. Optional `CreateAssociatedTokenAccount` — create the output ATA if the user doesn't have one.
+3. `Raydium::SwapBaseInput` — execute the swap.
+4. Optional `CloseAccount` — close a wrapped-SOL ATA.
+
+Corrected 2026-12-20 from https://solana.com/developers/docs/core/transactions/versioned-transactions.
 
 The SDK packs these automatically — via the pool type's own builder (`raydium.cpmm.swap`, `raydium.clmm.swap`, `raydium.liquidity.swap`), or `raydium.tradeV2.swap` for a multi-hop route.
 
@@ -58,7 +59,9 @@ For a CPMM swap, the account list has \~13 entries (see [`solana-fundamentals/ac
 
 ## Transaction size limit
 
-Solana caps transactions at **1232 bytes** including signatures, message, and headers. This is the single most common obstruction for complex transactions — Raydium's CLMM with multi-hop routing regularly pushes against this limit.
+Serialized size depends on transaction version. Legacy and v0 transactions remain capped at **1232 bytes**. After Transaction v1 (`SIMD-0385`) activated on mainnet at epoch 1035 on 2026-09-15, a v1 transaction may be up to **4096 bytes**, has no Address Lookup Tables, and must use base64 to send. Base58 send remains limited to the 1232-byte packet size. Raydium CLMM multi-hop routes still need an explicit size check against the version actually being sent.
+
+Sources: https://solana.com/upgrades/larger-transaction-sizes and https://solana.com/developers/docs/core/transactions/versioned-transactions. Local evidence: `Anza-Docs/agave/rpc/src/rpc.rs`. Corrected 2026-12-20.
 
 Breakdown of a typical \~1000-byte Raydium swap:
 
@@ -95,13 +98,14 @@ const { transaction } = await raydium.cpmm.swap({ /* ..., txVersion: TxVersion.V
 
 Every transaction has a **compute unit (CU) budget**. Exceeding it terminates execution and fails the transaction.
 
-* **Default**: 200,000 CU per transaction.
-* **Maximum**: 1,400,000 CU per transaction (raised via `ComputeBudget::SetComputeUnitLimit`).
+* **legacy/v0 default**: 200,000 CU per instruction, capped at 1,400,000 CU per transaction, unless `ComputeBudget::SetComputeUnitLimit` is present.
+* **v1 default**: unset compute-unit limit and loaded-accounts data size are 0, so the transaction fails unless those fields are set in `transactionConfig`.
+* **Maximum**: 1,400,000 CU per transaction.
 * **Per-block ceiling**: 48M CU per block (protocol-level).
 
-Typical Raydium CU consumption (see [`integration-guides/priority-fee-tuning`](https://docs.raydium.io/integration-guides/priority-fee-tuning) for the full table):
+The CU figures below are **engineering estimates** from the captured Raydium page, not live measurements. A later CPI page measured CPMM `swap_base_input` at about 23,000 CU on 2026-09-09. Budget from simulation. See [`integration-guides/priority-fee-tuning`](https://docs.raydium.io/integration-guides/priority-fee-tuning) and [`integration-guides/cpi-integration`](https://docs.raydium.io/integration-guides/cpi-integration).
 
-| Instruction | CU |
+| Instruction | Estimated CU |
 | - | - |
 | CPMM swap | \~140,000 |
 | CLMM swap (no tick crossings) | \~170,000 |
@@ -109,7 +113,8 @@ Typical Raydium CU consumption (see [`integration-guides/priority-fee-tuning`](h
 | Farm v6 stake | \~130,000 |
 | CPMM pool creation | \~250,000 |
 
-Always set an explicit CU limit via `ComputeBudget`; otherwise you get the 200k default, which is too low for most Raydium instructions.
+Always set an explicit CU limit: `ComputeBudget` for legacy/v0, or `transactionConfig` for v1. Corrected 2026-12-20.
+
 
 ```ts theme={null}
 import { ComputeBudgetProgram } from "@solana/web3.js";
@@ -123,11 +128,15 @@ If you set your CU limit too low, the transaction fails when it hits the cap; se
 
 ## Priority fees
 
-Beyond the base transaction fee (5000 lamports per signature), validators increasingly prioritize transactions paying **priority fees**: a per-CU tip in microlamports.
+Beyond the base transaction fee (5000 lamports per signature), validators prioritize transactions paying **priority fees**.
+
+For legacy/v0 the fee is a per-CU price:
 
 ```
-priority_fee = compute_unit_price (micro-lamports) × compute_unit_limit
+priority_fee = compute_unit_price (micro-lamports) × compute_unit_limit / 1e6
 ```
+
+For v1 the priority fee is a total lamport amount in message config, not a per-CU price. ComputeBudget instructions do not set the v1 fee. Corrected 2026-12-20 from https://solana.com/developers/docs/core/transactions/versioned-transactions.
 
 Example: 10,000 µL/CU × 300,000 CU = 3,000,000 µL = 0.003 SOL.
 
@@ -143,9 +152,9 @@ See [`integration-guides/priority-fee-tuning`](https://docs.raydium.io/integrati
 
 ## Instruction count and account count limits
 
-Beyond the 1232-byte total limit:
+These account and instruction limits apply together with the versioned size limit above. v1 has no Address Lookup Tables; accounts are inline. SIMD-0385 lists 64 accounts for v1.
 
-* **Max accounts per transaction**: 128.
+* **Max accounts per transaction**: 128 for legacy/v0 as captured on this page; 64 for v1 under SIMD-0385.
 * **Max accounts per instruction (CPI)**: 64.
 * **Max instructions per transaction**: no hard limit, bounded only by the size limit.
 * **Max CPI depth**: 4 (a program can call another, which can call another, 4 levels deep).

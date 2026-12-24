@@ -2,6 +2,10 @@
 
 **Purpose:** source-backed engineering reference for Kamino KLend and Meteora liquidity protocols, with a separate flash-loan arbitrage/HFT synthesis layer.
 
+## Dual-copy layout — 2026-12-20
+
+This tree exists as two overlapping curated copies: `solana-info/Solana-DeFi-Knowledge` and `SOLANA-HFT/main-knowledge/Solana-DeFi-Knowledge`. After the 2026-12-20 correction, overlapping files are maintained to the same corrected facts. Unique files stay unique: `03-ARBITRAGE-HFT/HFT-FUNCTION-CATALOG.md` exists only in the solana-info copy; `00-INDEX/CODE-COMPARISON-2026-12-15.md` exists only in the main-knowledge copy. See [correction log](00-INDEX/KNOWLEDGE-CORRECTION-2026-12-20.md) and `solana-info/docs/research/MAIN-KNOWLEDGE-CORRECTION-PLAN.md`.
+
 ## Current capture status
 - Latest mapped inventory: Kamino Build 334 URLs; Meteora Developer Guides 134 URLs; Meteora Core Products 85 URLs. These root counts may overlap and are not a unique URL count.
 - Confirmed official documentation captures: **46 pages (11 Kamino, 35 Meteora)**. Three invalid Kamino route attempts were replaced with canonical source pointers and are not counted as official page captures.

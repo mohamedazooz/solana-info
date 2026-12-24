@@ -1,0 +1,20 @@
+[package]
+name = "arbitrage-lab"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Fail-closed Rust policy, fee ledger and admission lab derived from the Meteora/Kamino knowledge base"
+license = "Proprietary"
+
+[dependencies]
+
+[lib]
+name = "arbitrage_lab"
+path = "src/lib.rs"
+
+[[bin]]
+name = "arbitrage-lab"
+path = "src/bin/arbitrage-lab.rs"
+
+[profile.release]
+overflow-checks = true

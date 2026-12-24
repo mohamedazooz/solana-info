@@ -105,7 +105,8 @@ const { txIds } = await execute({ sequentially: true });
 console.log("harvest txs:", txIds);
 ```
 
-The builder packs as many farms per transaction as the 1232-byte limit allows and splits the rest into follow-up transactions, which is why it returns `txIds` rather than a single `txId`.
+The builder packs as many farms per transaction as the size limit of the transaction version being sent allows: 1232 bytes for legacy/v0, 4096 bytes for v1. Remaining farms go into follow-up transactions, which is why it returns `txIds` rather than a single `txId`. Corrected 2026-12-20.
+
 
 For a single farm, harvest with the `amount: 0` idiom — this is what [`src/farm/harvest.ts`](https://github.com/raydium-io/raydium-sdk-V2-demo/blob/master/src/farm/harvest.ts) does, on every version including v6:
 
@@ -181,7 +182,7 @@ Key points:
 * `perSecond` is the emission rate per second in the reward mint's **raw** units, passed as a decimal string. The SDK packs it into the on-chain fixed-point representation before sending.
 * The full budget (`perSecond × (endTime − openTime)`) must be present in your reward ATA — `create` moves it into the reward vault atomically.
 * **Token-2022 reward mints are not supported by the SDK's farm builders** at this SDK version; use a plain SPL mint for rewards.
-* You can seed up to 5 rewards in one `create` call. The account list grows by `(reward_mint, reward_vault, sender_ata, token_program)` per extra stream; stay aware of the 1232-byte transaction size limit. For 4+ rewards, create with 1–2 and use `addNewRewardsToken` in follow-up transactions.
+* You can seed up to 5 rewards in one `create` call. The account list grows by `(reward_mint, reward_vault, sender_ata, token_program)` per extra stream; stay aware of the versioned transaction size limit: 1232 bytes for legacy/v0, 4096 bytes for v1. For 4+ rewards, create with 1–2 and use `addNewRewardsToken` in follow-up transactions. Corrected 2026-12-20.
 
 ## Add a new reward stream
 

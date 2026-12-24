@@ -22,7 +22,7 @@ All fees are paid directly to the pools you route through:
 * Each AMM v4 hop pays the AMM v4 fee (0.25% split).
 * Each CPMM hop pays the CPMM fee (configurable, typically 0.25% split).
 * Each CLMM hop pays the CLMM fee (configurable per pool).
-* Each stable hop pays the stable-swap fee (0.02% — much lower than AMM v4).
+* Each Stable AMM hop pays the Stable AMM fee (0.02% — much lower than AMM v4). Pricing is lookup-table interpolation, not a closed-form stableswap curve. Corrected 2026-12-20 from https://docs.raydium.io/products/stable/fees and https://docs.raydium.io/products/stable/math.
 
 ## Total effective fees on a route
 

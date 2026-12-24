@@ -1,0 +1,95 @@
+{
+  "verified_at": "2026-12-23",
+  "verification_method": "npm registry /latest + GitHub commits/HEAD (online, read-only)",
+  "captured_knowledge_baseline": "2026-12-10 (Solana-DeFi-Knowledge/04-REFERENCES/SOURCE-VERSION-MANIFEST.md)",
+  "rule": "Program deployment version, IDL bytes, SDK package and Rust crate are separate release streams. Never infer one from another. Pin by exact version + integrity + commit SHA.",
+  "npm": {
+    "@meteora-ag/dlmm": {
+      "version": "1.9.17",
+      "integrity": "sha512-sqiYobm5PwQ7cx5ZD9RKZtwu8oj8UmdXbqx5+NVc+BCs7uCvSHUS1klaFRjQWh3DXUMUvJy+Dk7u6pttXNrm6w==",
+      "shasum": "b6cac15251ac7cb0f43c8343150b2335d9614437",
+      "repository": "https://github.com/MeteoraAg/dlmm-sdk"
+    },
+    "@meteora-ag/dlmm-pro-sdk": {
+      "version": "0.2.0",
+      "integrity": "sha512-ACINcu9v4ywyk5TZxLGOXzwui+NWtdsjnRJVtjgSbVpDNhO3LFQri0BPgLJE2XJEvOeSlL/IxdyXrM77mWSDeg==",
+      "shasum": "08652e6c9019d1c61432a85891eefc8201b787f7",
+      "repository": "https://github.com/MeteoraAg/dlmm-pro-sdk"
+    },
+    "@meteora-ag/cp-amm-sdk": {
+      "version": "1.6.0",
+      "integrity": "sha512-5AOOLfNlbQLypKqGgml37AVnBzDHPwJ3unVTHqSaDFaQPUV5woQ1dNkZn9QIz+NceAgRRzQ9z8JIdAxlHVdHHg==",
+      "shasum": "fb3ed347313716ae2f56ce859f9822013a880ec1",
+      "repository": "https://github.com/MeteoraAg/damm-v2-sdk"
+    },
+    "@meteora-ag/dynamic-amm-sdk": {
+      "version": "2.0.0",
+      "integrity": "sha512-Hi5fEFjkNKXptuWf9mQK9X+x3jP6nVaYNqAZ2liPZwytYeshxmY46CzTey0FuKmPdoKIq1FNm/7h+dzSkqgYjA==",
+      "shasum": "0391cc0c16195e99670c0cde31c6f359a06f34d3",
+      "repository": "https://github.com/MeteoraAg/dynamic-amm-sdk"
+    },
+    "@meteora-ag/dynamic-bonding-curve-sdk": {
+      "version": "2.0.1",
+      "integrity": "sha512-TiUO/qvXUubBENaIdj3yB+eH/34A+efj2Uuf4k6DHNRxmzTcA0z34AM3cKxxLUOeRTDoQV1t8yie1a7DU5bjxQ==",
+      "shasum": "d979d2dbc1dd9191240c433e5c81006552bb50c5",
+      "repository": "https://github.com/MeteoraAg/dynamic-bonding-curve-sdk"
+    },
+    "@kamino-finance/klend-sdk": {
+      "version": "14.1.1",
+      "integrity": "sha512-A+Ad8ZVYlh7Xb+6MdCD3XD60dR4cQdwmYuDmCqnz0OtLDnbymwLbaab8AzjOyK6p2RRL2tz+yKajsoxZIZgUnQ==",
+      "shasum": "2a59024c4d5aaccb37ed813b513337fe0ed397c3",
+      "repository": "https://github.com/Kamino-Finance/klend-sdk",
+      "git_head": "785207203efd36974d1d1daa3df58cf909c48cbe"
+    }
+  },
+  "git_pins": {
+    "MeteoraAg/dlmm-sdk@HEAD": {
+      "sha": "60a7606d20dce8235679512a974482cef71836df",
+      "date": "2026-12-23T02:32:32Z",
+      "subject": "feat: add findBinsBelowMinimumLiquidity (#339)",
+      "note": "Program 0.13.1 rejects deposits whose position liquidity share stays below MINIMUM_LIQUIDITY; findBinsBelowMinimumLiquidity accounts for active-bin composition fee. SDK now uses @solana/kit + LiteSVM tests."
+    },
+    "MeteoraAg/dlmm-pro-sdk@captured": {
+      "sha": "908b1d8c46c26b86b0b42ad3ce2a6db787a238a8",
+      "ts_sdk": "0.1.4",
+      "commons_crate": "dlmm-pro-commons 0.1.1 @ 6c8ab97c3451f6801bce623a887e9add80b78d4e",
+      "idl_metadata": "dlmm_pro 0.1.0"
+    },
+    "MeteoraAg/damm-v1-sdk@captured": {
+      "sha": "5386170f55d32deed0b4a128a36fd6a34d339610",
+      "idl_blob": "3579871748f8b0a8088c619d4347e420aa007f01",
+      "idl_metadata": "amm 0.5.7"
+    },
+    "Kamino-Finance/klend-sdk@captured": {
+      "sha": "6a26d6f1b5afb29953ffd139ee8c0c4ca5f26ce6",
+      "ts_sdk": "13.0.3"
+    },
+    "Kamino-Finance/klend@captured": {
+      "sha": "c3258aaab68c1820fb0e34cab33d0d5e09ebf118",
+      "program_crate": "kamino_lending 1.28.1"
+    },
+    "MeteoraAg/dlmm-sdk@SOLANA-HFT-production": {
+      "sha": "1532e540db41ac405dbf4c5bb2ddfceaa1f98ff1",
+      "component": "commons::quote::quote_exact_in reference implementation",
+      "idl_captured": "lb_clmm 0.12.0 (04-REFERENCES/dlmm.md; fetched from moving main, exact blob SHA not yet recorded)"
+    },
+    "Kamino-Finance/klend-interface@SOLANA-HFT-production": {
+      "sha": "686913ee421e0c5f3dc44c4c8344461ee0e4fb89",
+      "release": "0.12.0"
+    }
+  },
+  "audit_2026_12_23_corrections": [
+    "LbPair.parameters.protocol_share (u16 bps, max 2500) is authoritative at runtime; IDL creation default is 500 bps while fee docs cite 1000/2000 bps - NEVER hard-code",
+    "MAX_BIN_PER_ARRAY = 70 (ignore stale IDL docstring claiming 600); inline bitmap covers -512..=511, extension required beyond",
+    "Missing bin array is IncompleteState (error), never zero liquidity",
+    "amountLeft belongs to DLMM Pro QuoteExactInResult; classic lb_clmm uses SwapQuote.consumedInAmount and Swap2Evt.amount_left",
+    "So11111111111111111111111111111111111111112 is standard WSOL, NOT the Token-2022 native SOL mint (9pan9bMn5HatX4EJdBwg9VgCa7Uz5HL8N1m5D3NdXejP)",
+    "Classic CollectFeeMode 0=InputOnly / 1=OnlyY; DLMM Pro 0=OutputToken / 1=OnlyY - never share enum decoding",
+    "Classic MAX_FEE_RATE=10%, DLMM Pro/DBC/DAMM v2 V1=99%, DAMM v2 V0=50%, DAMM v1 fee denominator=100000"
+  ],
+  "unpinned_gaps": [
+    "Classic dlmm.json IDL from moving main lacks exact commit/blob SHA pin",
+    "DAMM v2 IDL cp_amm 0.2.5, Dynamic Vault 0.9.1, DBC program 0.2.2 cite moving main; no commit pin",
+    "No immutable deployed-program binary hash / upgrade authority verification recorded yet"
+  ]
+}

@@ -4,6 +4,8 @@
 
 - تاريخ الجمع: 2026-12-15
 - المصدر: https://docs.raydium.io
+- تصحيحات 2026-12-20 مكتوبة في متن الصفحات لحدود المعاملة ورسوم AMM v4 وStable وCU. الفهرس: [../RUNTIME-ERRATA-ATOMIC-ARBITRAGE.md](../RUNTIME-ERRATA-ATOMIC-ARBITRAGE.md)
+- هذه الشجرة نسخة متداخلة مع `SOLANA-HFT/main-knowledge/knowledge`
 - صفحة البداية على الموقع: https://docs.raydium.io/introduction
 - فهرس الموقع الذي اكتُشفت منه الصفحات: https://docs.raydium.io/llms.txt
 - خريطة العناوين: https://docs.raydium.io/sitemap.xml

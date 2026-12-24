@@ -51,9 +51,9 @@ collected: 2026-12-15
 
 **CLMM** — Concentrated Liquidity Market Maker, Raydium's 2022 Uniswap-V3-style product. See [`products/clmm/overview`](https://docs.raydium.io/products/clmm/overview).
 
-**Compute Budget** — Per-transaction limit on compute units. Default 200k, max 1.4M. Set via `ComputeBudget::SetComputeUnitLimit`. See [`solana-fundamentals/transactions-and-fees`](https://docs.raydium.io/solana-fundamentals/transactions-and-fees).
+**Compute Budget** — Per-transaction limit on compute units. Max 1.4M. For legacy/v0 the default is 200k per instruction and the limit is set via `ComputeBudget::SetComputeUnitLimit`. For v1 the limit is set in message config; ComputeBudget instructions do not configure v1 resources, and an unset v1 limit is 0. See [`solana-fundamentals/transactions-and-fees`](https://docs.raydium.io/solana-fundamentals/transactions-and-fees). Corrected 2026-12-20.
 
-**Compute Unit (CU)** — Solana's unit of computational cost. Priority fees are charged per CU. See [`integration-guides/priority-fee-tuning`](https://docs.raydium.io/integration-guides/priority-fee-tuning).
+**Compute Unit (CU)** — Solana's unit of computational cost. Legacy/v0 priority fees are priced per CU; v1 priority fees are a total lamport amount. See [`integration-guides/priority-fee-tuning`](https://docs.raydium.io/integration-guides/priority-fee-tuning). Corrected 2026-12-20.
 
 **Constant product** — The AMM invariant `x × y = k`. See [`algorithms/constant-product`](https://docs.raydium.io/algorithms/constant-product).
 

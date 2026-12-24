@@ -11,6 +11,8 @@
 
 التلخيص العربي لأهم العناوين: [SUMMARY.md](SUMMARY.md).
 
+تصحيح تشغيلي مؤرخ 2026-12-20 لحقائق الأربيتراج الذري، دون إعادة كتابة مصدر agave: [RUNTIME-ERRATA-ATOMIC-ARBITRAGE.md](RUNTIME-ERRATA-ATOMIC-ARBITRAGE.md). صفحات `pages/` نسخة متداخلة مع `SOLANA-HFT/main-knowledge/Anza-Docs/pages`.
+
 لو بتدور على موضوع ومش عارف الملف: [دليل البحث](../.firecrawl/docs.anza.xyz/README.md).
 
 ## ماذا نُسخ

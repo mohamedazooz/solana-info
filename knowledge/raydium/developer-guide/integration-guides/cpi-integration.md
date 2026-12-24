@@ -269,7 +269,7 @@ Add \~1,500 for each CPI frame and your own program's overhead on top. CLMM swap
 > from a documented number — and note that a full transaction costs more than the Raydium
 > instruction alone once ATA creation, wSOL wrapping and compute-budget instructions are counted.
 
-Always set an explicit `ComputeBudgetProgram::set_compute_unit_limit`:
+Always set an explicit compute-unit limit. For legacy/v0 use `ComputeBudgetProgram::set_compute_unit_limit`. For v1 set the limit in message `transactionConfig`; ComputeBudget instructions do not configure v1 resources. Corrected 2026-12-20.
 
 ```ts theme={null}
 import { ComputeBudgetProgram } from "@solana/web3.js";

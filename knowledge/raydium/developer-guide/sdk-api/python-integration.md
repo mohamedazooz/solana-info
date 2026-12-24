@@ -265,7 +265,7 @@ Some farm versions use slot counters; LaunchLab uses timestamps. `solana-py` ret
 
 ### 4. Transaction size limits
 
-Python-built transactions are not smaller than TS-built ones — the 1232-byte limit applies equally. Use V0 transactions (address lookup tables) for anything that routes through more than \~2 pools.
+Python-built transactions follow the same versioned size limits as TS-built ones. Legacy/v0 remain capped at 1232 bytes; v0 can use address lookup tables. v1 raises the size to 4096 bytes and does not support lookup tables. Check the version actually being sent. Corrected 2026-12-20 from https://solana.com/developers/docs/core/transactions/versioned-transactions.
 
 ## Pointers
 

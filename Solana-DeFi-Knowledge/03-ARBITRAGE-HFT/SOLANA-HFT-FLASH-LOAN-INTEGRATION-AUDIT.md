@@ -72,14 +72,14 @@ The Kamino adapter rejects a reserve unless:
 
 ### Fee arithmetic
 
-The code mirrors the pinned KLend exclusive origination-fee path with U68F60 fixed-point arithmetic:
+The code mirrors the pinned KLend exclusive origination-fee path with U68F60 fixed-point arithmetic over the live reserve field `flashLoanFeeSf`. This is not a global 0.001% constant. Captured `04-REFERENCES/Kamino-Finance-klend-programs-klend-src-lending_market-flash_ixs.rs` does not compute this fee. CPI remains forbidden.
 - flash_loan_fee_sf == u64::MAX means disabled.
 - A zero fee or zero amount follows the explicit zero-fee branch.
 - Otherwise fee is rounded half-away-from-zero and floored at one raw unit.
 - fee >= principal is rejected as BorrowTooSmall.
 - The sizing fraction is advisory; exact fee calculation remains authoritative.
 
-Do not replace this with floating point or a generic percentage.
+Do not replace this with floating point or a generic percentage. Corrected 2026-12-20.
 
 ### Atomic instruction order
 

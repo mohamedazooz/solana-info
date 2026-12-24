@@ -79,9 +79,10 @@ A coarse scan can bracket the optimum; refine with integer search or derivative-
 
 ## 6. Execution costs
 - Base transaction fee is distinct from prioritization fee.
-- Priority fee depends on compute-unit price and requested/consumed CU under Solana fee rules; use current runtime documentation and actual transaction parameters.
+- Priority fee depends on transaction version. Legacy/v0 use `ceil(CU_limit * micro_lamports / 1e6)`. v1 uses a total lamport amount in message config. Use current runtime documentation and actual transaction parameters.
 - Jito tip is a separate transfer/payment to the selected tip account; don't fold it into priority fee.
-- Compute-unit limit and price are transaction instructions; CU consumption is a resource constraint and price contributes to priority cost.
+- For legacy/v0, compute-unit limit and price are ComputeBudget instructions. For v1 they live in message config; ComputeBudget instructions do not configure v1 resources. CU consumption remains a resource constraint.
+- Legacy/v0 serialized size remains 1232 bytes. v1 size is 4096 bytes. Base58 send remains 1232. Sources: https://solana.com/developers/docs/core/transactions/versioned-transactions and SIMD-0385. Corrected 2026-12-20.
 - Account contention and writable hot accounts can affect landing probability even when the nominal fee is high.
 
 ## 7. Required test vectors
@@ -94,4 +95,4 @@ A coarse scan can bracket the optimum; refine with integer search or derivative-
 - lender borrow/repay same transaction;
 - failed intermediate swap reverts atomic route;
 - stale slot / mixed slot rejection;
-- transaction account/size/CU limit rejection.
+- transaction account/size/CU limit rejection, using the limits of the transaction version being built.
