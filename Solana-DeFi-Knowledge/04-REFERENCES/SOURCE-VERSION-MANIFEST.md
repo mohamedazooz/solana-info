@@ -42,7 +42,7 @@ Program IDs:
 
 The current repository's program crate uses Anchor 0.28.0 and Solana 1.16.0. The quote crate pulls in dynamic-vault code and stable-swap/depeg dependencies. Do not mix this legacy dependency stack with the current DLMM Pro or Kamino toolchain without isolation.
 
-IDL note: `idls/dynamic_amm.json` and `target/idl/dynamic_amm.json` were not present at the inspected repository ref. The repository contains the Rust program source and generated/typed client material, but a canonical standalone DAMM v1 IDL has not yet been captured. Generate it from the pinned source/toolchain or locate an official published artifact before claiming IDL completeness.
+DAMM v1 canonical off-chain IDL is captured at `04-REFERENCES/MeteoraAg-damm-v1-sdk-ts-client-src-amm-idl.json` from `ts-client/src/amm/idl.json` at the pinned commit. `idls/dynamic_amm.json` and `target/idl/dynamic_amm.json` were not present at the inspected repository ref. No IDL was fabricated. The on-chain Anchor IDL PDA remaining empty is a separate fact.
 
 ## Kamino KLend
 
@@ -77,10 +77,11 @@ Do not infer that the entire flash-loan transaction is safe merely because both 
 
 ## Known gaps
 
-- DAMM v1 standalone canonical IDL has not yet been found at the inspected source revision.
+- DAMM v1 on-chain Anchor IDL PDA was empty at the checked slots. The official off-chain IDL file is captured and is not a remaining gap.
 - DLMM Pro's published IDL does not describe all variable-length account tails; use the documented dynamic parsers.
 - No immutable deployed-program binary hash/upgrade-authority verification has been recorded in this manifest yet.
 - Kamino SDK commit and program commit are different snapshots and must be compatibility-tested before being used together.
+- DBC source captures cite `https://github.com/MeteoraAg/dynamic-bonding-curve/blob/main/...`. That branch is mutable. This manifest has no DBC commit pin. None was invented.
 
 Additional DAMM v1 IDL verification: the standard Anchor IDL PDA `7GcrfSznxDSJ8dLEq9sgRZT8KnJKtmjU2eCRfq7Gar3v` returned no account on Devnet slot 531676528 and Mainnet-Beta slot 479949121. No on-chain Anchor IDL was found at the canonical PDA.
 
@@ -143,3 +144,7 @@ Additional pinned SDK flash-loan sources saved: generated borrow/repay builders,
 ## Test environment blockers
 - Exact Rust 1.94.0 toolchain install/re-run attempted; rustup rolled back because the rustc component download failed DNS resolution for `static.rust-lang.org`. The successful 43-test DLMM Pro Rust run remains under installed stable Rust 1.100.0.
 - DAMM v1 checkout for `cargo test -p dynamic-amm-quote test_quote --locked` attempted at the pinned commit but GitHub fetch failed with connection reset / early EOF before checkout. No DAMM v1 Rust test result is claimed.
+
+## Dual copies
+
+This manifest is maintained in both `solana-info/Solana-DeFi-Knowledge` and `SOLANA-HFT/main-knowledge/Solana-DeFi-Knowledge`. Corrected 2026-12-20.

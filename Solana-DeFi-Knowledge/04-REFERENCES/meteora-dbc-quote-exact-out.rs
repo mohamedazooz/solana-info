@@ -1,6 +1,6 @@
 <!-- Source: https://github.com/MeteoraAg/dynamic-bonding-curve/blob/main/dynamic-bonding-curve-sdk/src/quote_exact_out.rs
 Retrieved: 2026-12-10T20:38:35.723Z
-Classification: SOURCE_CODE_VERIFIED_REFERENCE; branch path is mutable. -->
+Classification: SOURCE_CODE_VERIFIED_REFERENCE. The URL points at moving branch main. SOURCE-VERSION-MANIFEST.md has no DBC commit pin. Do not invent a commit. Re-verify against a pinned revision before treating this capture as immutable. Corrected 2026-12-20. -->
 
 use crate::transfer_fee::{get_transfer_fees, SwapResultWithTransferFee};
 use anchor_spl::token_2022::spl_token_2022::extension::transfer_fee::TransferFeeConfig;

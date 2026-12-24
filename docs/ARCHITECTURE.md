@@ -54,6 +54,10 @@ The daily service delegates topics to the shared `ResearchFacade`; it does not i
 8. Analysis output stores method, inputs, time window, assumptions, and evidence references.
 9. Reports expose both the conclusion and the route back to primary evidence.
 
+## Knowledge copies
+
+This repository stores overlapping knowledge copies of `SOLANA-HFT/main-knowledge`: `knowledge/`, `Anza-Docs/pages`, and `Solana-DeFi-Knowledge/`. The named canonical tree remains `C:\Users\azoozz\Projects\SOLANA-HFT\main-knowledge` and is not inside solana-info. Dual-copy correction notes live in `docs/research/MAIN-KNOWLEDGE-CORRECTION-PLAN.md`. Unique files are not copied across trees.
+
 ## Storage evolution
 
 SQLite is appropriate for the current single-node baseline and tests. Keep repositories behind storage interfaces so a later move to PostgreSQL, object storage, and a search/vector index does not leak into domain logic. Raw snapshots should have retention controls and content hashes; large binary assets should not be placed directly in relational rows.

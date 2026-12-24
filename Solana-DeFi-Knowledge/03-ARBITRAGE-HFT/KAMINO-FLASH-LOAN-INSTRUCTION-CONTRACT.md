@@ -51,7 +51,7 @@ The repay index is the position of the borrow instruction in the **final transac
 
 ## Program-enforced transaction invariants
 
-The pinned `flash_ixs.rs` source confirms the following:
+The pinned source `04-REFERENCES/Kamino-Finance-klend-programs-klend-src-lending_market-flash_ixs.rs` confirms the following. That file checks constraints and forbids CPI; it does not compute the flash fee. The fee comes from live reserve `flashLoanFeeSf` as U68F60. `u64::MAX` disables flash loans. The helper `04-REFERENCES/Kamino-Finance-klend-libs-klend-interface-src-helpers-flash.rs` builds the borrow/repay pair and does not compute the fee.
 
 1. Borrow and repay are forbidden through CPI; both must be top-level transaction instructions.
 2. During borrow, the program scans later transaction instructions and requires a matching repay.
@@ -100,3 +100,7 @@ The final user/reserve balance reconciliation must show principal plus required 
 - `04-REFERENCES/Kamino-Finance-klend-libs-klend-interface-src-helpers-flash.rs`
 - `04-REFERENCES/Kamino-Finance-klend-programs-klend-src-lending_market-flash_ixs.rs`
 - `04-REFERENCES/Kamino-Finance-klend-libs-klend-interface-examples-flash_loan.rs`
+
+## Fee source
+
+The flash fee is the live reserve field `flashLoanFeeSf` encoded as U68F60. It is not a global 0.001% constant. CPI remains forbidden for flash borrow and flash repay. Corrected 2026-12-20.

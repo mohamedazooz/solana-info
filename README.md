@@ -48,6 +48,27 @@ See [the domain map](docs/DOMAIN_MAP.md) for the full research navigation.
 - [Anza Agave documentation archive](Anza-Docs/README.md)
 - [Where to look in the Agave docs](.firecrawl/docs.anza.xyz/README.md)
 - [Raydium documentation knowledge base](knowledge/raydium/README.md) — Arabic index of the official docs mirror
+- [Main-knowledge correction plan](docs/research/MAIN-KNOWLEDGE-CORRECTION-PLAN.md) — dual-copy knowledge correction, 2026-12-20
+- [Runtime errata for atomic arbitrage](knowledge/RUNTIME-ERRATA-ATOMIC-ARBITRAGE.md)
+
+### Atomic arbitrage lab (Rust)
+
+- [C4 architecture, rules and fail-closed policy](docs/ARBITRAGE-C4.md)
+- [Junior curriculum with graded Rust homework](docs/ARBITRAGE-CURRICULUM.md)
+- [Runbook: gates from the lab to SOLANA-HFT execution](docs/ARBITRAGE-RUNBOOK.md)
+- [Mainnet read-only verification report (2026-12-23)](docs/MAINNET-READONLY-REPORT-2026-12-23.md) — RPC/program/wallet checks, no signing
+- [Best strategy & algorithm research (2026-12-23)](docs/ARBITRAGE-STRATEGY-RESEARCH.md) — LVR/MEV papers, open-source audit, optimal sizing & execution
+- [Rust crate `arbitrage-lab/`](arbitrage-lab/) — offline decision lab, no keys, no signing
+- [Rust crate `arbitrage-lab/live-probe/`](arbitrage-lab/live-probe/) — read-only live Meteora DLMM/DAMM v2 + Kamino flash-loan profit optimizer & v0 tx build-time profiler (no broadcast)
+- [Pinned SDK/program versions](arbitrage-lab/SDK_PINS.md) — verified online 2026-12-23
+
+```powershell
+cd arbitrage-lab
+cargo test          # 34 passing tests
+cargo clippy --all-targets
+cargo run --quiet -- --demo    # ALLOW_SHADOW / REJECT decisions, full fee ledger
+```
+
 
 ## Repository structure
 
@@ -60,9 +81,11 @@ src/intiligence_mcp/       Reused, tested research/acquisition runtime
   security/                URL, network and egress safeguards
   policy/                  Access and crawl policy
 config/                    Runtime and source/domain configuration
+arbitrage-lab/             Rust fail-closed atomic arbitrage decision lab (offline, no signing)
 docs/                      Product, operator, source and research guides
-Anza-Docs/                 Agave docs archive plus the pinned agave client source
-knowledge/                 Generated Markdown knowledge base (sources + topics)
+Anza-Docs/                 Agave docs archive plus the pinned agave client source; overlapping copy of main-knowledge/Anza-Docs
+knowledge/                 Raydium+Jito knowledge mirror; overlapping copy of SOLANA-HFT/main-knowledge/knowledge
+Solana-DeFi-Knowledge/     Kamino/Meteora/HFT curated knowledge; overlapping copy of main-knowledge/Solana-DeFi-Knowledge
 tests/unit/                Offline unit tests
 scripts/                   Health and maintenance utilities
 deploy/                    Deployment assets

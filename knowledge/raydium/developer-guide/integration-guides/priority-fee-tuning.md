@@ -15,9 +15,11 @@ collected: 2026-12-15
 
 > [!NOTE]
 >
-> Every Solana transaction sets (implicitly or explicitly) two parameters: a **compute unit limit** (max CUs the tx may consume; default 200,000 × number of instructions up to a per-tx cap) and a **priority fee** in micro-lamports per CU. Under-sizing either kills transactions — too-low CU limits cause `ProgramFailedToComplete`; too-low priority fees cause the tx to sit unconfirmed until expiry.
+> Resource limits depend on transaction version. Legacy/v0 use a **compute unit limit** and a **priority fee** in micro-lamports per CU, usually via ComputeBudget instructions. v1 stores the compute-unit limit and a **total lamport priority fee** in message `transactionConfig`. Under-sizing the CU limit still fails the transaction.
 
 ## The two settings
+
+The ComputeBudget example below is the legacy/v0 path. For v1, set the same resources in message config and do not rely on ComputeBudget instructions. Corrected 2026-12-20.
 
 ```ts theme={null}
 import { ComputeBudgetProgram } from "@solana/web3.js";
@@ -35,7 +37,9 @@ Cost math: a 250k CU limit at 50k micro-lamports/CU bids `250_000 × 50_000 / 1e
 
 ## CU benchmarks per instruction
 
-Benchmarks from mainnet execution logs, averaged across recent runs. Numbers are approximate (±15%); re-measure for your specific flows.
+The table below is a set of **engineering estimates** captured from this Raydium page. It is not a live measurement. The CPI integration page records a mainnet measurement dated **2026-09-09**: CPMM `swap_base_input` about 23,000 CU, and says earlier estimates were 5–7× higher. Re-fetched 2026-12-20: https://docs.raydium.io/integration-guides/cpi-integration. Budget from simulation, not from this table.
+
+The page originally described these figures as benchmarks from mainnet execution logs, averaged across recent runs, approximate ±15%. That wording is retained only as the capture's own claim; treat the numbers as estimates.
 
 | Instruction | SPL Token | Token-2022 (simple) | Token-2022 (transfer fee) |
 | - | - | - | - |

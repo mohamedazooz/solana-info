@@ -1,6 +1,6 @@
 <!-- Source: https://github.com/MeteoraAg/dynamic-bonding-curve/blob/main/README.md
 Retrieved: 2026-12-10T20:36:12.366Z
-Classification: OFFICIAL_REPOSITORY_REFERENCE. -->
+Classification: OFFICIAL_REPOSITORY_REFERENCE. The URL points at moving branch main. SOURCE-VERSION-MANIFEST.md has no DBC commit pin. Do not invent a commit. Re-verify against a pinned revision before treating this capture as immutable. Corrected 2026-12-20. -->
 
 # Dynamic Bonding Curve
 

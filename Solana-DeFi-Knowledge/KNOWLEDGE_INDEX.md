@@ -135,4 +135,21 @@ See [coverage ledger](00-INDEX/COVERAGE.md). This mirror is partial; a listed pa
 - [RPCFast Solana HFT and Quark review](03-ARBITRAGE-HFT/RPCFAST-SOLANA-HFT-AND-QUARK.md): HTTPS/WSS, Quark DLMM LbPair filter shape, Beam HTTP/QUIC, gRPC exclusions and RPCFast blog/docs findings.
 - [Kamino + DLMM execution design](03-ARBITRAGE-HFT/KAMINO-DLMM-FLASH-LOAN-EXECUTION-DESIGN.md): protocol-level execution design.
 - [Rust HFT algorithms and workspace](03-ARBITRAGE-HFT/RUST-HFT-WORKSPACE-AND-ALGORITHMS.md): algorithms, math and module ownership.
-- [HFT function catalog](03-ARBITRAGE-HFT/HFT-FUNCTION-CATALOG.md): full extracted formulas, plus a code-match appendix against `SOLANA-HFT/crates` (2026-12-16).
+
+<!-- CORRECTION-2026-12-20-INDEX -->
+## Dual-copy note — 2026-12-20
+
+This curated tree exists in two overlapping copies:
+
+- `C:\Users\azoozz\Projects\solana-info\Solana-DeFi-Knowledge`
+- `C:\Users\azoozz\Projects\SOLANA-HFT\main-knowledge\Solana-DeFi-Knowledge`
+
+Unique files that must stay unique:
+
+- `03-ARBITRAGE-HFT/HFT-FUNCTION-CATALOG.md` exists only in the solana-info copy. It names `mul_div_floor` / `mul_div_ceil` as engineering/code identifiers. Those names are **not** present in `main-knowledge` Raydium captures; `knowledge/raydium/products/cpmm/math.md` documents rounding direction only.
+- `00-INDEX/CODE-COMPARISON-2026-12-15.md` exists only in the main-knowledge copy.
+
+Correction plan: `solana-info/docs/research/MAIN-KNOWLEDGE-CORRECTION-PLAN.md`.
+
+- HFT function catalog: unique to the solana-info copy at `03-ARBITRAGE-HFT/HFT-FUNCTION-CATALOG.md`; full extracted formulas plus a code-match appendix against `SOLANA-HFT/crates` (2026-12-16). Do not expect this relative file inside the main-knowledge copy.
+- Code comparison 2026-12-15: unique to the main-knowledge copy at `00-INDEX/CODE-COMPARISON-2026-12-15.md`. Do not expect this relative file inside the solana-info copy.

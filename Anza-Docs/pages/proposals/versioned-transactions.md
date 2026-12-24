@@ -10,11 +10,14 @@ copyright: Copyright © 2026 Anza. Local research capture of the public page.
 
 ## Problem
 
-Messages transmitted to Solana validators must not exceed the IPv6 MTU size to ensure fast and reliable network transmission of cluster info over UDP. Solana's networking stack uses a conservative MTU size of 1280 bytes which, after accounting for headers, leaves 1232 bytes for packet data like serialized transactions.
+This captured page describes the historical v0 / packet-MTU constraint: Solana's networking stack uses a conservative MTU of 1280 bytes which, after headers, leaves **1232 bytes** for packet data. That 1232-byte limit still applies to legacy and v0 transactions and to base58 send.
 
-Developers building applications on Solana must design their on-chain program interfaces within the above transaction size limit constraint. One common work-around is to store state temporarily on-chain and consume that state in later transactions. This is the approach used by the BPF loader program for deploying Solana programs.
+Current runtime, corrected 2026-12-20: Transaction v1 (`SIMD-0385`) activated on mainnet at epoch 1035 on 2026-09-15 and raises the serialized size to **4096 bytes**, removes Address Lookup Tables, and moves resource limits into message config. Sources: https://solana.com/upgrades/larger-transaction-sizes and https://solana.com/developers/docs/core/transactions/versioned-transactions. Local evidence: `Anza-Docs/agave/rpc/src/rpc.rs`.
 
-However, this workaround doesn't work well when developers compose many on-chain programs in a single atomic transaction. With more composition comes more account inputs, each of which takes up 32 bytes. There is currently no available workaround for increasing the number of accounts used in a single transaction since each transaction must list all accounts that it needs to properly lock accounts for parallel execution. Therefore the current cap is about 35 accounts after accounting for signatures and other transaction metadata.
+
+Developers building applications on Solana must design their on-chain program interfaces within the transaction size limit of the version they send: 1232 bytes for legacy/v0, 4096 bytes for v1. One common work-around is to store state temporarily on-chain and consume that state in later transactions. This is the approach used by the BPF loader program for deploying Solana programs.
+
+However, this workaround doesn't work well when developers compose many on-chain programs in a single atomic transaction. With more composition comes more account inputs, each of which takes up 32 bytes. On the historical v0 design described by this page, each transaction had to list the accounts it needed, and the practical cap was about 35 accounts after signatures and metadata. v0 later added Address Lookup Tables. v1 removes lookup tables and raises the size to 4096 bytes. Corrected 2026-12-20.
 
 ## Proposed Solution
 

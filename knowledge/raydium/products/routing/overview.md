@@ -61,7 +61,7 @@ The router **does not compute prices itself**. Each hop delegates to the child p
 * **AMM v4**: uses the constant-product formula with OpenBook hybrid pricing.
 * **CPMM**: uses the constant-product formula with the configured fee tier.
 * **CLMM**: uses the concentrated-liquidity math with tick-based pricing.
-* **Stable**: uses the stable-swap curve for like-kind tokens.
+* **Stable**: prices from the pool lookup table with binary search and linear interpolation. This is not a closed-form stableswap curve. See [`products/stable/math`](https://docs.raydium.io/products/stable/math). Corrected 2026-12-20 from https://docs.raydium.io/products/stable/math and https://docs.raydium.io/products/stable/overview.
 
 Fees are charged by each pool according to its own configuration. The router takes no fee of its own.
 

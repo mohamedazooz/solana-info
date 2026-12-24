@@ -1,7 +1,7 @@
 # Knowledge Base — Current State and Next Execution Steps
 
 **Updated:** 2026-12-11  
-**Root:** C:\Users\azoozz\Projects\solana-info\Solana-DeFi-Knowledge
+**Roots:** overlapping copies in `solana-info/Solana-DeFi-Knowledge` and `SOLANA-HFT/main-knowledge/Solana-DeFi-Knowledge`
 
 ## Verified knowledge-base state
 
@@ -86,3 +86,9 @@ SOLANA-HFT ran one capped mainnet canary (`APP_MODE=canary`, `--max-live-submits
 ## Safety boundary
 
 A quote, local unit test, LiteSVM test or simulation alone is not proof of profitable or reliable execution. The historical Devnet transaction is a successful execution proof for that one route and size only. Never use a production wallet for experiments.
+
+<!-- CORRECTION-2026-12-20-NEXT-STEPS -->
+
+## Dual-copy correction — 2026-12-20
+
+This page is maintained as overlapping curated knowledge. Unique files remain unique: `HFT-FUNCTION-CATALOG.md` stays in solana-info only; `CODE-COMPARISON-2026-12-15.md` stays in main-knowledge only.

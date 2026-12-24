@@ -1,0 +1,265 @@
+===== dbc-formulas.md =====
+1: <!-- Source: https://docs.meteora.ag/core-products/dbc/formulas
+2: Retrieved: 2026-12-10T20:34:05.596Z
+3: Classification: OFFICIAL_DOCUMENTATION -->
+4: 
+5: [Skip to main content](https://docs.meteora.ag/core-products/dbc/formulas#content-area)
+6: 
+7: DBC
+8: 
+9: # DBC Formulas
+10: 
+11: Copy pageCopy page
+12: 
+13: Understand the product math behind DBC price movement, universal curve segments, migration thresholds, trading fees, surplus, protocol migration fees, and leftover tokens.
+14: 
+15: Copy pageCopy page
+16: 
+17: DBC uses concentrated-liquidity style math to create a customizable bonding curve. You do not need to understand every implementation detail to use the product, but the formulas below explain the main economic levers behind a launch.On-chain fee numerators use a denominator of `1,000,000,000`. For example, `2,500,000` is `0.25%`, and `990,000,000` is `99%`.
+18: 
+19: ## Curve Segment Formula
+20: 
+21: Each DBC curve segment behaves like a constant-product price range.x×y=kx \\times y = k
+22: x×y=kIn DBC product terms:
+23: 
+24: - `x` represents the base token side of the curve.
+25: - `y` represents the quote token side of the curve.
+26: - `L` represents virtual liquidity.
+27: - `sqrt_price` represents the square root of the token price.
+28: 
+29: The curve is built from one or more price ranges. Each range has a lower price, an upper price, and a liquidity value.
+30: 
+31: ## Base Tokens Sold Through a Segment
+32: 
+33: The amount of base token available across a curve segment is:Base Amount=L×(1Plower−1Pupper)\\text{Base Amount} = L \\times \\left(\\frac{1}{\\sqrt{P\_\\text{lower}}} - \\frac{1}{\\sqrt{P\_\\text{upper}}}\\right)
+34: Base Amount=L×(Plower​​1​−Pupper​​1​)In product terms, this tells you how much launched token can be sold while the price moves through that segment.If a segment has more liquidity, more quote tokens are needed to move price through the segment. If it has less liquidity, price moves faster.
+35: 
+36: ## Quote Tokens Collected Through a Segment
+37: 
+38: The amount of quote token needed to move through a segment is:Quote Amount=L×(Pupper−Plower)\\text{Quote Amount} = L \\times (\\sqrt{P\_\\text{upper}} - \\sqrt{P\_\\text{lower}})
+39: Quote Amount=L×(Pupper​​−Plower​​)In product terms, this tells you how much buying demand is needed to move from one curve price to the next.
+40: 
+41: ## Migration Quote Threshold
+42: 
+43: The migration quote threshold is the amount of quote reserve needed before the launch can graduate.For a multi-segment curve, the total quote amount is the sum of the quote amount across each segment up to the migration price:Migration Quote Threshold=∑iLi×(Pi−Pi−1)\\text{Migration Quote Threshold} =
+44: \\sum\_i L\_i \\times (\\sqrt{P\_i} - \\sqrt{P\_{i-1}})
+45: Migration Quote Threshold=i∑​Li​×(Pi​​−Pi−1​​)The pool becomes migration-ready when:Quote Reserve≥Migration Quote Threshold\\text{Quote Reserve} \\ge \\text{Migration Quote Threshold}
+46: Quote Reserve≥Migration Quote Threshold
+47: 
+48: ## Migration Price
+49: 
+50: The migration price is the price reached when the quote reserve hits the migration threshold. DBC derives this price from the curve and uses it to initialize the migrated DAMM pool.Migration Price=(Pmigration)2\\text{Migration Price} = \\left(\\sqrt{P\_\\text{migration}}\\right)^2
+51: Migration Price=(Pmigration​​)2This matters because the post-migration DAMM pool should open around the price discovered by the bonding curve, not an unrelated price chosen after the fact.
+52: 
+53: ## Total Trading Fee
+54: 
+55: DBC trading fees have two layers:Total Trading Fee=Base Fee+Dynamic Fee\\text{Total Trading Fee} = \\text{Base Fee} + \\text{Dynamic Fee}
+56: Total Trading Fee=Base Fee+Dynamic FeeThe base fee is always present. The dynamic fee is optional and becomes zero when disabled.The total fee numerator is capped at `990,000,000`, or `99%`.
+57: 
+58: ## Base Fee
+59: 
+60: The base fee is the default trading fee behavior. DBC supports fee scheduler and rate limiter behavior:
+61: 
+62: | Base Fee Mode | Product Meaning |
+63: | --- | --- |
+64: | Fee scheduler | Fee can stay fixed, decrease linearly, or decrease exponentially by schedule. |
+65: | Rate limiter | Fee increases with buy size during the configured launch window. |
+66: 
+67: A fixed-fee launch can be represented as a scheduler that does not decay.
+68: 
+69: ## Dynamic Fee
+70: 
+71: The dynamic fee responds to volatility.Dynamic Fee=⌈(Volatility Accumulator×Bin Step)2×Variable Fee Control100000000000⌉\\text{Dynamic Fee} =
+72: \\left\\lceil
+73: \\frac{(\\text{Volatility Accumulator} \\times \\text{Bin Step})^2 \\times \\text{Variable Fee Control}}{100000000000}
+74: \\right\\rceil
+75: Dynamic Fee=⌈100000000000(Volatility Accumulator×Bin Step)2×Variable Fee Control​⌉In product terms, the dynamic fee rises when price movement becomes more intense and decays when trading calms down.
+76: 
+77: ## Fee Split
+78: 
+79: DBC first splits the total trading fee into protocol and non-protocol portions.Protocol Fee=Trading Fee×20%\\text{Protocol Fee} = \\text{Trading Fee} \\times 20\\%
+80: Protocol Fee=Trading Fee×20%If a referral is included, the referral receives a share of the protocol fee.Referral Fee=Protocol Fee×20%\\text{Referral Fee} = \\text{Protocol Fee} \\times 20\\%
+81: Referral Fee=Protocol Fee×20%The remaining trading fee is shared between partner and creator according to the config.Creator Fee=LP Fee×Creator Trading Fee Percentage\\text{Creator Fee} = \\text{LP Fee} \\times \\text{Creator Trading Fee Percentage}
+82: Creator Fee=LP Fee×Creator Trading Fee PercentagePartner Fee=LP Fee−Creator Fee\\text{Partner Fee} = \\text{LP Fee} - \\text{Creator Fee}
+83: Partner Fee=LP Fee−Creator Fee
+84: 
+85: ## Migration Fee
+86: 
+87: DBC can take a configured migration fee from the quote reserve at graduation.That fee can be split between partner and creator.Creator Migration Fee=Migration Fee×Creator Migration Fee Percentage\\text{Creator Migration Fee} =
+88: \\text{Migration Fee} \\times \\text{Creator Migration Fee Percentage}
+89: Creator Migration Fee=Migration Fee×Creator Migration Fee PercentagePartner Migration Fee=Migration Fee−Creator Migration Fee\\text{Partner Migration Fee} =
+90: \\text{Migration Fee} - \\text{Creator Migration Fee}
+91: Partner Migration Fee=Migration Fee−Creator Migration FeePartner and creator migration-fee withdrawals are available after the curve is complete because the program can then confirm the launch reached its migration quote threshold.The quote amount used for migration is calculated by removing the configured migration fee from the migration threshold, rounded up:Migration Quote Amount=⌈Migration Quote Threshold×100−Migration Fee Percentage100⌉\\text{Migration Quote Amount} =
+92: \\left\\lceil
+93: \\text{Migration Quote Threshold} \\times \\frac{100 - \\text{Migration Fee Percentage}}{100}
+94: \\right\\rceil
+95: Migration Quote Amount=⌈Migration Quote Threshold×100100−Migration Fee Percentage​⌉Migration Fee=Migration Quote Threshold−Migration Quote Amount\\text{Migration Fee} =
+96: \\text{Migration Quote Threshold} - \\text{Migration Quote Amount}
+97: Migration Fee=Migration Quote Threshold−Migration Quote Amount
+98: 
+99: A fixed 0.2% protocol liquidity migration fee also applies during migration. It is separate from the configurable partner and creator migration fee, and it reduces the base and quote liquidity deposited into the migrated pool.
+100: 
+101: ## Pool Creation Fee
+102: 
+103: Partners can configure a pool creation fee that is paid when a creator launches from the config.Protocol Pool Creation Fee=Pool Creation Fee×10%\\text{Protocol Pool Creation Fee} = \\text{Pool Creation Fee} \\times 10\\%
+104: Protocol Pool Creation Fee=Pool Creation Fee×10%Partner Pool Creation Fee=Pool Creation Fee−Protocol Pool Creation Fee\\text{Partner Pool Creation Fee} = \\text{Pool Creation Fee} - \\text{Protocol Pool Creation Fee}
+105: Partner Pool Creation Fee=Pool Creation Fee−Protocol Pool Creation FeePool creation fee claims are tied to virtual pool creation, not to curve completion or migration.If configured, the pool creation fee must be between `0.001 SOL` and `100 SOL`, denominated in lamports.
+106: 
+107: ## Surplus
+108: 
+109: Surplus is extra quote reserve above the migration threshold.Total Surplus=Quote Reserve−Migration Quote Threshold\\text{Total Surplus} = \\text{Quote Reserve} - \\text{Migration Quote Threshold}
+110: Total Surplus=Quote Reserve−Migration Quote ThresholdDBC allocates 80% of surplus to partner and creator, then splits that share using the creator trading fee percentage. The remaining 20% is protocol surplus.Partner and Creator Surplus=⌊Total Surplus×80%⌋\\text{Partner and Creator Surplus} = \\left\\lfloor\\text{Total Surplus} \\times 80\\%\\right\\rfloor
+111: Partner and Creator Surplus=⌊Total Surplus×80%⌋Protocol Surplus=Total Surplus−⌊Total Surplus×80%⌋\\text{Protocol Surplus} = \\text{Total Surplus} - \\left\\lfloor\\text{Total Surplus} \\times 80\\%\\right\\rfloor
+112: Protocol Surplus=Total Surplus−⌊Total Surplus×80%⌋
+113: 
+114: ## Leftover
+115: 
+116: Leftover applies to fixed-supply launches.Leftover=Remaining Base Vault Amount−Protocol and Trading Base Fees−Protocol Migration Base Fee\\text{Leftover} =
+117: \\text{Remaining Base Vault Amount}
+118: \- \\text{Protocol and Trading Base Fees}
+119: \- \\text{Protocol Migration Base Fee}
+120: Leftover=Remaining Base Vault Amount−Protocol and Trading Base Fees−Protocol Migration Base FeeIn product terms, leftover is the unused base token supply that remains after the migrated pool is created and claimable base-token fee balances are excluded.
+121: 
+122: ## Transfer Fees
+123: 
+124: A Token 2022 transfer fee is charged by the token program on the transfer. The curve and the DBC trading-fee numerator use the post-fee amount.On an exact-in swap, the curve input is the amount left after the input mint’s transfer fee. The amount the user receives is the curve output after the output mint’s transfer fee. On an exact-out swap, the curve output is grossed up so the user still receives the requested amount after the output mint’s fee, and the input is grossed up by the input mint’s fee.Curve Input=Amount In−Input Transfer Fee\\text{Curve Input} = \\text{Amount In} - \\text{Input Transfer Fee}
+125: Curve Input=Amount In−Input Transfer FeeAmount Received=Curve Output−Output Transfer Fee\\text{Amount Received} = \\text{Curve Output} - \\text{Output Transfer Fee}
+126: Amount Received=Curve Output−Output Transfer FeeA fee is zero when its basis points are `0` or its maximum fee is `0`. The base mint fee is the config’s `transfer_fee_basis_points` with a maximum fee of `u64::MAX`. The quote mint fee is the `TransferFeeConfig` epoch fee.At migration, version `1` configs on the transfer-fee path deposit the transfer-fee-excluded amount of each mint. The side whose fee takes the larger fraction of its budget is deposited at that post-fee amount. The other side is scaled by the same ratio. Scaled base rounds up. Scaled quote rounds down. The liquidity that reaches DAMM v2 is lower by the larger of the two fees. The part of the scaled side that is not deposited is added to the protocol migration fee.
+127: 
+128: Was this page helpful?
+129: 
+130: YesNo
+131: 
+132: [LONG LINE 9128 chars truncated]
+133: [LONG LINE 127911 chars truncated]
+
+===== damm-v1-formulas.md =====
+1: # damm v1 formulas
+2: 
+3: > Official source: https://docs.meteora.ag/legacy-products/damm-v1/damm-v1-formulas
+4: > Retrieved: 2026-12-10
+5: > Evidence: official documentation capture. Check current program deployment and pinned SDK before production use.
+6: 
+7: [Skip to main content](https://docs.meteora.ag/legacy-products/damm-v1/damm-v1-formulas#content-area)
+8: 
+9: DAMM v1
+10: 
+11: # DAMM v1 Formulas
+12: 
+13: Copy pageCopy page
+14: 
+15: Understand the product math behind DAMM v1 constant-product pools, stable pools, fees, LP shares, virtual price, vault yield, and farming rewards.
+16: 
+17: Copy pageCopy page
+18: 
+19: DAMM v1 is a full-range AMM with two main curve designs: constant-product pools for volatile assets, and stable-swap pools for assets that should trade close together. The formulas below explain how the product behaves without turning this page into an integration guide.
+20: 
+21: ## Constant-product pools
+22: 
+23: The basic volatile-pool formula is:x×y=kx \\times y = k
+24: x×y=kWhere:
+25: 
+26: - `x` is the amount of token A in the pool.
+27: - `y` is the amount of token B in the pool.
+28: - `k` is the pool invariant.
+29: 
+30: When a trader adds token A and removes token B, `x` rises and `y` falls. The pool reprices the trade so the relationship between both reserves stays balanced.For users, this means:
+31: 
+32: - Larger pools usually create lower price impact.
+33: - Larger trades move price more than smaller trades.
+34: - The pool supports a continuous price range from very low to very high prices.
+35: 
+36: ## Constant-product swap output
+37: 
+38: Before fees, a simplified output calculation looks like this:new source reserve=source reserve+input amount\\text{new source reserve} = \\text{source reserve} + \\text{input amount}
+39: new source reserve=source reserve+input amountnew destination reserve=knew source reserve\\text{new destination reserve} = \\frac{k}{\\text{new source reserve}}
+40: new destination reserve=new source reservek​output amount=destination reserve−new destination reserve\\text{output amount} = \\text{destination reserve} - \\text{new destination reserve}
+41: output amount=destination reserve−new destination reserveDAMM v1 uses safe on-chain integer math, so tiny rounding differences can happen at the smallest token unit. Product-wise, the idea is straightforward: every buy makes the bought token scarcer in the pool, which raises its price for the next trade.
+42: 
+43: ## Stable pools
+44: 
+45: Stable pools are designed for assets that should trade near a target relationship, such as USDC/USDT or SOL/LST markets. Instead of using only `x × y = k`, DAMM v1 stable pools use a StableSwap-style invariant with an amplification factor.A simplified StableSwap invariant can be represented as:A⋅nn⋅∑xi+D=A⋅nn⋅D+Dn+1nn⋅∏xiA \\cdot n^n \\cdot \\sum x\_i + D = A \\cdot n^n \\cdot D + \\frac{D^{n+1}}{n^n \\cdot \\prod x\_i}
+46: A⋅nn⋅∑xi​+D=A⋅nn⋅D+nn⋅∏xi​Dn+1​Where:
+47: 
+48: - `A` is the amplification factor.
+49: - `n` is the number of assets in the pool. DAMM v1 pools are two-token pools.
+50: - `x_i` represents normalized token balances.
+51: - `D` is the stable pool invariant.
+52: 
+53: In plain English: amplification makes the pool behave as if it has deeper liquidity near the target price. That helps reduce slippage when both assets are close to their expected relationship.
+54: 
+55: A higher amplification factor concentrates more liquidity near the target relationship, but it also makes the pool less forgiving when the assets move far away from that relationship.
+56: 
+57: ## Token normalization
+58: 
+59: Stable pools normalize token amounts before applying the curve. This matters when two tokens have different decimals.normalized amount=raw amount×token multiplier\\text{normalized amount} = \\text{raw amount} \\times \\text{token multiplier}
+60: normalized amount=raw amount×token multiplierThe goal is to compare both assets on a consistent precision scale before calculating swaps, deposits, and withdrawals.
+61: 
+62: ## LST depeg adjustment
+63: 
+64: For supported LST pools, DAMM v1 can account for the changing value of the staking token relative to SOL. The program stores and updates a base virtual price for the LST side of the pool.Conceptually:pegged LST amount=LST amount×LST virtual price\\text{pegged LST amount} = \\text{LST amount} \\times \\text{LST virtual price}
+65: pegged LST amount=LST amount×LST virtual priceThis lets the pool reason about an LST’s value instead of treating one LST as always equal to one SOL. That is important because LSTs generally increase in SOL terms as staking rewards accrue.
+66: 
+67: ## LP share ownership
+68: 
+69: LP tokens represent a share of the pool. A simplified LP ownership formula is:LP ownership share=LP tokens heldpool.lp\_mint\_supply\\text{LP ownership share} = \\frac{\\text{LP tokens held}}{\\text{pool.lp\\\_mint\\\_supply}}
+70: LP ownership share=pool.lp\_mint\_supplyLP tokens held​The denominator is `pool.lp_mint_supply`. It changes when the program mints or burns pool LP. Burning LP through the token program does not reduce it.The value of that share depends on the pool’s underlying token value:LP share value=ownership share×total pool value\\text{LP share value} = \\text{ownership share} \\times \\text{total pool value}
+71: LP share value=ownership share×total pool valueDAMM v1 pools route token balances through Dynamic Vaults. The pool converts its vault LP balance into underlying tokens with the vault LP supply for that vault’s version: `vault.total_lp_supply` when `version` is `1`, and the vault LP mint supply when `version` is `0`.
+72: 
+73: ## Virtual price
+74: 
+75: Virtual price is a useful way to understand whether a pool share is becoming more valuable over time.virtual price=Dpool.lp\_mint\_supply\\text{virtual price} = \\frac{D}{\\text{pool.lp\\\_mint\\\_supply}}
+76: virtual price=pool.lp\_mint\_supplyD​`D` is the curve invariant computed from the pool’s vault-backed token amounts. For constant-product pools, DAMM v1 uses `sqrt(x * y)`. For stable pools, it uses the StableSwap invariant.Virtual price can rise when:
+77: 
+78: - Swaps generate fees that remain in the pool.
+79: - Eligible vault assets earn yield.
+80: - Rewards or yield increase the underlying value backing pool shares.
+81: 
+82: For LPs, virtual price is the bridge between pool activity and share value.
+83: 
+84: ## Trading fees
+85: 
+86: DAMM v1 charges trading fees on swaps. A simplified fee calculation is:trading fee=input amount×trade fee numeratortrade fee denominator\\text{trading fee} = \\text{input amount} \\times \\frac{\\text{trade fee numerator}}{\\text{trade fee denominator}}
+87: trading fee=input amount×trade fee denominatortrade fee numerator​DAMM v1 also supports protocol fees:protocol fee=trading fee×protocol fee numeratorprotocol fee denominator\\text{protocol fee} = \\text{trading fee} \\times \\frac{\\text{protocol fee numerator}}{\\text{protocol fee denominator}}
+88: protocol fee=trading fee×protocol fee denominatorprotocol fee numerator​The protocol fee is computed from the total trading fee. The remaining fee value benefits LPs because it stays with the pool and increases the value backing LP tokens.
+89: 
+90: DAMM v1’s fee math has a minimum-fee behavior for non-zero trades when the calculated fee would otherwise round down to zero. This prevents tiny trades from bypassing fees entirely.
+91: 
+92: ## Base APY from virtual price
+93: 
+94: DAMM v1 APY can be estimated from virtual price growth over a time window:base APY=((Virtual Price2Virtual Price1)1 yeartimeframe−1)×100\\text{base APY} = \\left(\\left(\\frac{\\text{Virtual Price}\_{2}}{\\text{Virtual Price}\_{1}}\\right)^{\\frac{\\text{1 year}}{\\text{timeframe}}} - 1\\right) \\times 100
+95: base APY=((Virtual Price1​Virtual Price2​​)timeframe1 year​−1)×100Where:
+96: 
+97: - `Virtual Price 1` is the earlier virtual price.
+98: - `Virtual Price 2` is the later virtual price.
+99: - `timeframe` is the time between the two measurements.
+100: 
+101: This base APY can include the effect of trading fees and eligible vault yield because both can increase the value backing each LP token.
+102: 
+103: ## 365-day fee over TVL
+104: 
+105: A simple fee efficiency metric annualizes recent swap fees against pool liquidity:365d fee / TVL=24h fees×365pool TVL\\text{365d fee / TVL} = \\frac{\\text{24h fees} \\times 365}{\\text{pool TVL}}
+106: 365d fee / TVL=pool TVL24h fees×365​This helps LPs compare how much fee activity a pool is generating relative to the amount of liquidity supplied.
+107: 
+108: ## External farm rewards
+109: 
+110: External DAMM v1 farms distribute reward tokens to staked LP tokens over time. Farming is a separate reward layer around the AMM LP token, not core swap logic inside the AMM program. A simplified reward rate is:reward rate=funded reward amountreward duration\\text{reward rate} = \\frac{\\text{funded reward amount}}{\\text{reward duration}}
+111: reward rate=reward durationfunded reward amount​Reward per staked LP token grows as time passes:reward per token=previous reward per token+elapsed time×reward ratetotal staked LP tokens\\text{reward per token} = \\text{previous reward per token} + \\frac{\\text{elapsed time} \\times \\text{reward rate}}{\\text{total staked LP tokens}}
+112: reward per token=previous reward per token+total staked LP tokenselapsed time×reward rate​A user’s pending reward is based on their staked balance:user reward=staked LP tokens×reward per token since last update\\text{user reward} = \\text{staked LP tokens} \\times \\text{reward per token since last update}
+113: user reward=staked LP tokens×reward per token since last updateDAMM v1 farm integrations have historically supported up to two reward tokens. Check the farm program and campaign configuration for exact reward-accounting behavior.
+114: 
+115: ## LM APR
+116: 
+117: Liquidity mining APR estimates the annualized value of farm emissions relative to farm TVL:LM APR=((1+farm reward per dayfarm TVL)365−1)×100\\text{LM APR} = \\left(\\left(1 + \\frac{\\text{farm reward per day}}{\\text{farm TVL}}\\right)^{365} - 1\\right) \\times 100
+118: LM APR=((1+farm TVLfarm reward per day​)365−1)×100Where:
+119: 
+120: - `farm reward per day` is the daily token emission value in USD.
+121: - `farm TVL` is the value of LP tokens staked in the farm.
+122: - `pool TVL` is the value of all token A and token B liquidity in the pool.
+123: 
+124: Was this page helpful?
+125: 
+126: YesNo
+127: 
+128: [LONG LINE 9128 chars truncated]
+129: [LONG LINE 111340 chars truncated]

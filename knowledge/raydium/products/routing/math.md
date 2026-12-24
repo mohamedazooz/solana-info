@@ -22,7 +22,7 @@ Each hop prices off its own pool program's curve:
 * **AMM v4 hops:** use the constant-product formula (`x · y = k`) with OpenBook hybrid pricing. See [`products/amm-v4/math`](https://docs.raydium.io/products/amm-v4/math).
 * **CPMM hops:** use the constant-product formula with configurable fee tiers. See [`products/cpmm/math`](https://docs.raydium.io/products/cpmm/math).
 * **CLMM hops:** use concentrated-liquidity tick math. See [`algorithms/clmm-math`](https://docs.raydium.io/algorithms/clmm-math).
-* **Stable hops:** use the stable-swap curve for like-kind assets. See [`products/stable/math`](https://docs.raydium.io/products/stable/math).
+* **Stable hops:** price from the pool lookup table with binary search and linear interpolation. This is not a closed-form stableswap curve. See [`products/stable/math`](https://docs.raydium.io/products/stable/math). Corrected 2026-12-20 from https://docs.raydium.io/products/stable/math and https://docs.raydium.io/products/stable/overview.
 
 The router's only involvement is:
 
@@ -102,7 +102,7 @@ If the pool's price drifts beyond your bounds before the transaction lands, the 
 
 Each pool charges its own fee according to its configuration:
 
-* **AMM v4:** 0.25% (fixed) split between LP, protocol, and fund.
+* **AMM v4:** 0.25% (fixed) split 88% LP / 12% protocol. AMM v4 has no fund share and no creator fee. Corrected 2026-12-20 from https://docs.raydium.io/products/amm-v4/fees and https://docs.raydium.io/products/amm-v4/math.
 * **CPMM:** configurable per `AmmConfig` (default 0.25%, split varies by tier).
 * **CLMM:** configurable per pool, taken off the input amount.
 * **Stable:** 0.02% (fixed), split 88% LP / 12% protocol.
@@ -161,7 +161,7 @@ If a hop produces a zero amount due to extreme price ratios (e.g., swapping 1 la
 * [`products/amm-v4/math`](https://docs.raydium.io/products/amm-v4/math) — constant-product math.
 * [`products/cpmm/math`](https://docs.raydium.io/products/cpmm/math) — CPMM constant-product with Token-2022.
 * [`algorithms/clmm-math`](https://docs.raydium.io/algorithms/clmm-math) — concentrated liquidity pricing.
-* [`products/stable/math`](https://docs.raydium.io/products/stable/math) — stable-swap curve.
+* [`products/stable/math`](https://docs.raydium.io/products/stable/math) — lookup-table pricing with binary search and interpolation.
 * [`products/routing/code-demos`](https://docs.raydium.io/products/routing/code-demos) — examples of quoting before routing.
 
 
