@@ -41,12 +41,14 @@ pub fn normalize_venue(pool_type: &str) -> &str {
         "DLMM" => "DLMM",
         "DAMM_V2" => "DAMM_V2",
         "RAYDIUM_CLMM" => "RAYDIUM_CLMM",
+        "RAYDIUM_CPMM" => "RAYDIUM_CPMM",
         _ => "RAYDIUM_STD",
     }
 }
 
 /// Only venues with exact-quote support in the optimizer can execute;
-/// Raydium Standard/CPMM is discovery-only today.
+/// Raydium AMM v4 (RAYDIUM_STD) has no LivePool quote adapter yet, while
+/// CPMM is quote-supported via `LivePool::RaydiumCpmm`.
 pub fn venue_quote_supported(venue: &str) -> bool {
     venue != "RAYDIUM_STD"
 }

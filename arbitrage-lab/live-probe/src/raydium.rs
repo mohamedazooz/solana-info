@@ -285,6 +285,12 @@ pub fn quote_clmm_active_range_exact_in(
 }
 
 /// Verified Raydium CPMM `PoolState` prefix (from `knowledge/raydium/products/cpmm/accounts.md` & `raydium-cp-swap`).
+/// Layout (638B): disc@0, amm_config@8, pool_creator@40, token_0_vault@72,
+/// token_1_vault@104, lp_mint@136, token_0_mint@168, token_1_mint@200,
+/// token_0_program@232, token_1_program@264, observation_key@296,
+/// auth_bump@328, status@329, ..., protocol_fees@341/349, fund_fees@357/365,
+/// open_time@373, recent_epoch@381, creator_fee_on@389, enable_creator_fee@390,
+/// creator_fees@397/405.
 #[derive(Debug, Clone)]
 pub struct DecodedRaydiumCpmmPool {
     pub address: String,
@@ -293,14 +299,22 @@ pub struct DecodedRaydiumCpmmPool {
     pub token_1_vault: String,
     pub token_0_mint: String,
     pub token_1_mint: String,
+    pub token_0_program: String,
+    pub token_1_program: String,
+    pub observation_key: String,
     pub protocol_fees_token_0: u64,
     pub protocol_fees_token_1: u64,
     pub fund_fees_token_0: u64,
     pub fund_fees_token_1: u64,
+    pub creator_fees_token_0: u64,
+    pub creator_fees_token_1: u64,
+    /// 0=BothToken, 1=OnlyToken0, 2=OnlyToken1.
+    pub creator_fee_on: u8,
+    pub enable_creator_fee: bool,
 }
 
 pub fn decode_raydium_cpmm_pool(address: &str, data: &[u8]) -> Result<DecodedRaydiumCpmmPool, String> {
-    if data.len() < 373 {
+    if data.len() < 413 {
         return Err(format!("CPMM PoolState too short: {} bytes", data.len()));
     }
     Ok(DecodedRaydiumCpmmPool {
@@ -310,11 +324,129 @@ pub fn decode_raydium_cpmm_pool(address: &str, data: &[u8]) -> Result<DecodedRay
         token_1_vault: read_pubkey(data, 104)?,
         token_0_mint: read_pubkey(data, 168)?,
         token_1_mint: read_pubkey(data, 200)?,
+        token_0_program: read_pubkey(data, 232)?,
+        token_1_program: read_pubkey(data, 264)?,
+        observation_key: read_pubkey(data, 296)?,
         protocol_fees_token_0: read_u64(data, 341)?,
         protocol_fees_token_1: read_u64(data, 349)?,
         fund_fees_token_0: read_u64(data, 357)?,
         fund_fees_token_1: read_u64(data, 365)?,
+        creator_fees_token_0: read_u64(data, 397)?,
+        creator_fees_token_1: read_u64(data, 405)?,
+        creator_fee_on: read_u8(data, 389)?,
+        enable_creator_fee: read_u8(data, 390)? != 0,
     })
+}
+
+/// Raydium CPMM `AmmConfig` (236B account): disc@0, bump@8,
+/// disable_create_pool@9, index u16@10, trade_fee_rate u64@12,
+/// protocol_fee_rate u64@20, fund_fee_rate u64@28, create_pool_fee u64@36,
+/// protocol_owner@44, fund_owner@76, creator_fee_rate u64@108,
+/// creator_fee_share_rate u64@116 (carved from former padding[0] 2026-09-19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecodedCpmmAmmConfig {
+    pub index: u16,
+    pub disable_create_pool: bool,
+    pub trade_fee_rate: u64,
+    pub protocol_fee_rate: u64,
+    pub fund_fee_rate: u64,
+    pub creator_fee_rate: u64,
+    pub creator_fee_share_rate: u64,
+}
+
+pub fn decode_cpmm_amm_config(data: &[u8]) -> Result<DecodedCpmmAmmConfig, String> {
+    if data.len() < 124 {
+        return Err(format!("CPMM AmmConfig too short: {} bytes", data.len()));
+    }
+    Ok(DecodedCpmmAmmConfig {
+        index: read_u16(data, 10)?,
+        disable_create_pool: read_u8(data, 9)? != 0,
+        trade_fee_rate: read_u64(data, 12)?,
+        protocol_fee_rate: read_u64(data, 20)?,
+        fund_fee_rate: read_u64(data, 28)?,
+        creator_fee_rate: read_u64(data, 108)?,
+        creator_fee_share_rate: read_u64(data, 116)?,
+    })
+}
+
+/// SPL/Token-2022 token-account raw amount (`amount` u64 LE at offset 64).
+pub fn decode_token_account_amount(data: &[u8]) -> Result<u128, String> {
+    Ok(u128::from(read_u64(data, 64)?))
+}
+
+fn read_i128(data: &[u8], off: usize) -> Result<i128, String> {
+    let s = data.get(off..off + 16).ok_or_else(|| format!("oob i128 @ {off}"))?;
+    let mut b = [0u8; 16];
+    b.copy_from_slice(s);
+    Ok(i128::from_le_bytes(b))
+}
+
+/// One initialized tick inside a CLMM `TickArrayState`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecodedTickBoundary {
+    pub tick_index: i32,
+    pub liquidity_net: i128,
+    pub liquidity_gross: u128,
+}
+
+pub const TICK_ARRAY_SIZE: usize = 60;
+pub const TICK_STATE_BYTES: usize = 168;
+
+/// Decode initialized tick boundaries from a `TickArrayState` account
+/// (10240B): disc@0, pool_id@8, start_tick_index@40, ticks@44 (168B each:
+/// tick@0 i32, liquidity_net@4 i128, liquidity_gross@20 u128).
+pub fn decode_tick_array_boundaries(data: &[u8]) -> Result<Vec<DecodedTickBoundary>, String> {
+    let need = 44 + TICK_ARRAY_SIZE * TICK_STATE_BYTES;
+    if data.len() < need {
+        return Err(format!("CLMM TickArrayState too short: {} bytes", data.len()));
+    }
+    let mut out = Vec::new();
+    for j in 0..TICK_ARRAY_SIZE {
+        let base = 44 + j * TICK_STATE_BYTES;
+        let tick_index = read_i32(data, base)?;
+        let liquidity_net = read_i128(data, base + 4)?;
+        let liquidity_gross = read_u128(data, base + 20)?;
+        if liquidity_gross != 0 || liquidity_net != 0 {
+            out.push(DecodedTickBoundary {
+                tick_index,
+                liquidity_net,
+                liquidity_gross,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// `start_tick_index` of the tick array containing `tick`:
+/// `floor(tick / (60 * tick_spacing)) * (60 * tick_spacing)`.
+pub fn tick_array_start_index(tick: i32, tick_spacing: u16) -> i32 {
+    let span = 60i64 * i64::from(tick_spacing.max(1));
+    let q = tick.div_euclid(span as i32);
+    q.saturating_mul(span as i32)
+}
+
+/// TickArray PDA: seeds `["tick_array", pool_state, start_tick_index BE]`
+/// under the Raydium CLMM program.
+pub fn derive_tick_array_pda(
+    pool_state: &str,
+    start_tick_index: i32,
+) -> Result<String, String> {
+    let pool_bytes = bs58::decode(pool_state)
+        .into_vec()
+        .map_err(|e| format!("pool_state bs58: {e}"))?;
+    if pool_bytes.len() != 32 {
+        return Err("pool_state must decode to 32 bytes".to_string());
+    }
+    let prog_bytes = bs58::decode(RAYDIUM_CLMM_PROGRAM)
+        .into_vec()
+        .map_err(|e| format!("clmm program bs58: {e}"))?;
+    let mut prog = [0u8; 32];
+    prog.copy_from_slice(&prog_bytes);
+    let (pda, _bump) = crate::decode::find_program_address(
+        &[b"tick_array", &pool_bytes, &start_tick_index.to_be_bytes()],
+        &prog,
+    )?;
+    Ok(bs58::encode(pda).into_string())
 }
 
 #[cfg(test)]
@@ -346,6 +478,48 @@ mod tests {
         assert_eq!(q.fund_fee, (248 * 40_000) / 1_000_000);
         assert!(q.net_amount_out < q.amount_out_before_t22);
         assert!(q.net_amount_out > 0);
+    }
+
+    #[test]
+    fn cpmm_amm_config_offsets_decode() {
+        let mut buf = vec![0u8; 236];
+        buf[10..12].copy_from_slice(&7u16.to_le_bytes());
+        buf[12..20].copy_from_slice(&2_500u64.to_le_bytes()); // trade
+        buf[20..28].copy_from_slice(&300_000u64.to_le_bytes()); // protocol split
+        buf[28..36].copy_from_slice(&100_000u64.to_le_bytes()); // fund split
+        buf[108..116].copy_from_slice(&500u64.to_le_bytes()); // creator rate
+        buf[116..124].copy_from_slice(&120_000u64.to_le_bytes()); // creator share
+        let cfg = decode_cpmm_amm_config(&buf).expect("config");
+        assert_eq!(cfg.index, 7);
+        assert_eq!(cfg.trade_fee_rate, 2_500);
+        assert_eq!(cfg.protocol_fee_rate, 300_000);
+        assert_eq!(cfg.fund_fee_rate, 100_000);
+        assert_eq!(cfg.creator_fee_rate, 500);
+        assert_eq!(cfg.creator_fee_share_rate, 120_000);
+        assert!(decode_cpmm_amm_config(&buf[..100]).is_err());
+    }
+
+    #[test]
+    fn tick_array_boundaries_decode_and_pda_start_index() {
+        let mut buf = vec![0u8; 10_240];
+        // tick slot 3: tick=-60, net=+2_000_000, gross=2_000_000
+        let base = 44 + 3 * 168;
+        buf[base..base + 4].copy_from_slice(&(-60i32).to_le_bytes());
+        buf[base + 4..base + 20].copy_from_slice(&2_000_000i128.to_le_bytes());
+        buf[base + 20..base + 36].copy_from_slice(&2_000_000u128.to_le_bytes());
+        let ticks = decode_tick_array_boundaries(&buf).expect("ticks");
+        assert_eq!(ticks.len(), 1);
+        assert_eq!(ticks[0].tick_index, -60);
+        assert_eq!(ticks[0].liquidity_net, 2_000_000);
+        assert_eq!(tick_array_start_index(-61, 60), -3_600);
+        assert_eq!(tick_array_start_index(0, 60), 0);
+        assert_eq!(tick_array_start_index(3_601, 60), 3_600);
+        let pda = derive_tick_array_pda(
+            "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK",
+            0,
+        )
+        .expect("pda");
+        assert_eq!(pda.len(), 44);
     }
 
     #[test]

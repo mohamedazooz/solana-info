@@ -16,7 +16,48 @@ pub const DEFAULT_LOADED_ACCOUNTS_DATA_SIZE: u32 = 16 * 1024 * 1024; // 16 MiB e
 
 const KAMINO_FLASH_BORROW_DISC: [u8; 8] = [135, 231, 52, 167, 7, 52, 212, 193];
 const KAMINO_FLASH_REPAY_DISC: [u8; 8] = [185, 117, 0, 203, 96, 245, 180, 186];
+/// Legacy exact-in `swap` discriminator `sha256("global:swap")[0..8]`, shared
+/// by Meteora DLMM and DAMM v2 (verified in local IDLs
+/// `Solana-DeFi-Knowledge/04-REFERENCES/{meteora-dlmm,meteora-damm-v2}-idl.json`).
 const METEORA_SWAP_DISC: [u8; 8] = [248, 198, 158, 145, 225, 117, 135, 200];
+/// Raydium CPMM `swap_base_input` disc `sha256("global:swap_base_input")[0..8]`
+/// (derived per Anchor rule; cross-checked vs pinned Raydium IDL 2026-10-30).
+const RAYDIUM_CPMM_SWAP_BASE_INPUT_DISC: [u8; 8] = [143, 190, 90, 218, 196, 30, 51, 222];
+/// Raydium CLMM `swap_v2` disc `sha256("global:swap_v2")[0..8]`
+/// (derived per Anchor rule; cross-checked vs pinned Raydium IDL 2026-10-22).
+const RAYDIUM_CLMM_SWAP_V2_DISC: [u8; 8] = [43, 4, 237, 11, 26, 201, 30, 98];
+
+/// Encode one exact-in swap instruction payload for `program_id`:
+/// - Meteora DLMM / DAMM v2 legacy `swap`: disc + amount_in u64 + min_out u64 (24B)
+/// - Raydium CPMM `swap_base_input`: disc + amount_in u64 + min_out u64 (24B)
+/// - Raydium CLMM `swap_v2`: disc + amount u64 + threshold u64 +
+///   sqrt_price_limit_x64 u128 (=0 unbounded) + is_base_input bool (=1) (41B)
+/// Unknown programs fall back to the Meteora legacy encoding (existing
+/// behavior; callers must only pass known venue programs for real routes).
+pub fn encode_swap_leg_data(program_id: &str, amount_in: u64, min_amount_out: u64) -> Vec<u8> {
+    if program_id == crate::raydium::RAYDIUM_CLMM_PROGRAM {
+        let mut data = Vec::with_capacity(41);
+        data.extend_from_slice(&RAYDIUM_CLMM_SWAP_V2_DISC);
+        data.extend_from_slice(&amount_in.to_le_bytes());
+        data.extend_from_slice(&min_amount_out.to_le_bytes());
+        data.extend_from_slice(&0u128.to_le_bytes());
+        data.push(1u8);
+        data
+    } else if program_id == crate::raydium::RAYDIUM_CPMM_PROGRAM {
+        let mut data = Vec::with_capacity(24);
+        data.extend_from_slice(&RAYDIUM_CPMM_SWAP_BASE_INPUT_DISC);
+        data.extend_from_slice(&amount_in.to_le_bytes());
+        data.extend_from_slice(&min_amount_out.to_le_bytes());
+        data
+    } else {
+        // Meteora DLMM / DAMM v2 legacy swap (and documented fallback).
+        let mut data = Vec::with_capacity(24);
+        data.extend_from_slice(&METEORA_SWAP_DISC);
+        data.extend_from_slice(&amount_in.to_le_bytes());
+        data.extend_from_slice(&min_amount_out.to_le_bytes());
+        data
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct AccountMetaSpec {
@@ -426,12 +467,9 @@ pub fn build_atomic_flash_arb_v1_multihop_instructions(
         data: borrow_data,
     });
 
-    // 1..=N. Arbitrary N swap legs
+    // 1..=N. Arbitrary N swap legs (per-venue discriminator/encoding).
     for leg in legs {
-        let mut data = Vec::with_capacity(24);
-        data.extend_from_slice(&METEORA_SWAP_DISC);
-        data.extend_from_slice(&leg.amount_in.to_le_bytes());
-        data.extend_from_slice(&leg.min_amount_out.to_le_bytes());
+        let data = encode_swap_leg_data(&leg.program_id, leg.amount_in, leg.min_amount_out);
         ixs.push(IxSpec {
             program_id: leg.program_id.clone(),
             accounts: leg.accounts.clone(),

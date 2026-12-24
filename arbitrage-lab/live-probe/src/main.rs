@@ -228,6 +228,13 @@ struct CliOptions {
     execution_mode: optimizer::ExecutionMode,
     tip_share_bps: u64,
     min_jito_tip_lamports: u64,
+    /// `--success-prob-bps N` (0..=10000): landing success probability for EV mode.
+    success_probability_bps: Option<u128>,
+    /// `--failure-cost-lamports N`: cost paid when landing fails (EV mode).
+    failure_cost_lamports: Option<u64>,
+    /// `--simulate-anyway`: also simulate the best-effort route when no
+    /// profitable route exists (diagnostics only; labeled unprofitable).
+    simulate_anyway: bool,
 }
 
 fn parse_cli_options(args: &[String]) -> CliOptions {
@@ -244,6 +251,9 @@ fn parse_cli_options(args: &[String]) -> CliOptions {
     let mut min_jito_tip_lamports = 10_000u64;
     let mut discovery_pairs: Vec<TokenPair> = Vec::new();
     let mut trending_limit: Option<usize> = None;
+    let mut success_probability_bps: Option<u128> = None;
+    let mut failure_cost_lamports: Option<u64> = None;
+    let mut simulate_anyway = false;
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
@@ -318,6 +328,21 @@ fn parse_cli_options(args: &[String]) -> CliOptions {
                     i += 1;
                 }
             }
+            "--success-prob-bps" => {
+                if let Some(v) = args.get(i + 1).and_then(|s| s.parse::<u128>().ok()) {
+                    success_probability_bps = Some(v);
+                    i += 1;
+                }
+            }
+            "--failure-cost-lamports" => {
+                if let Some(v) = args.get(i + 1).and_then(|s| s.parse::<u64>().ok()) {
+                    failure_cost_lamports = Some(v);
+                    i += 1;
+                }
+            }
+            "--simulate-anyway" => {
+                simulate_anyway = true;
+            }
             "--jsonl-out" => {
                 if let Some(v) = args.get(i + 1) {
                     jsonl_out = Some(v.clone());
@@ -342,6 +367,9 @@ fn parse_cli_options(args: &[String]) -> CliOptions {
         execution_mode,
         tip_share_bps,
         min_jito_tip_lamports,
+        success_probability_bps,
+        failure_cost_lamports,
+        simulate_anyway,
     }
 }
 
@@ -555,6 +583,165 @@ fn build_decay_candidate(
     }
 }
 
+/// Batch-fetch accounts from the first responsive candidate RPC.
+fn fetch_accounts_by_rpc(
+    candidate_rpcs: &[(String, String)],
+    keys: &[String],
+) -> Vec<Option<(String, Vec<u8>)>> {
+    if keys.is_empty() {
+        return Vec::new();
+    }
+    for (_lbl, url) in candidate_rpcs {
+        if let Ok((accs, _, _)) =
+            get_multiple_accounts_batched_single_rpc(url, keys, "confirmed", 100)
+        {
+            return accs;
+        }
+    }
+    vec![None; keys.len()]
+}
+
+/// Fetch + decode neighboring CLMM tick arrays (current array +/- 2) for each
+/// pool and convert initialized ticks into pure-crate boundaries (sqrt price
+/// via `dlmm_pro_sqrt_price_q64`). Missing arrays/ticks are skipped;
+/// `complete=false` is always reported by callers (conservative).
+fn fetch_clmm_tick_boundaries(
+    candidate_rpcs: &[(String, String)],
+    pools: &[raydium::DecodedRaydiumClmmPool],
+) -> BTreeMap<String, Vec<arbitrage_lab::venues::ClmmTickBoundary>> {
+    let mut out: BTreeMap<String, Vec<arbitrage_lab::venues::ClmmTickBoundary>> =
+        BTreeMap::new();
+    let mut keys: Vec<String> = Vec::new();
+    let mut spans: Vec<(usize, i32, u16)> = Vec::new(); // (pool idx, start, spacing)
+    for (i, pool) in pools.iter().enumerate() {
+        let span = 60i32.saturating_mul(i32::from(pool.tick_spacing.max(1)));
+        let start0 = raydium::tick_array_start_index(pool.tick_current, pool.tick_spacing);
+        for off in -2i32..=2 {
+            let start = start0.saturating_add(off.saturating_mul(span));
+            if let Ok(pda) = raydium::derive_tick_array_pda(&pool.address, start) {
+                keys.push(pda);
+                spans.push((i, start, pool.tick_spacing));
+            }
+        }
+    }
+    let accs = fetch_accounts_by_rpc(candidate_rpcs, &keys);
+    for (acc_opt, (pidx, _start, _spacing)) in accs.iter().zip(spans.iter()) {
+        let Some((_owner, data)) = acc_opt else {
+            continue;
+        };
+        let Ok(decoded) = raydium::decode_tick_array_boundaries(data) else {
+            continue;
+        };
+        let entry = out.entry(pools[*pidx].address.clone()).or_default();
+        for t in decoded {
+            if let Ok(sp) = arbitrage_lab::math::dlmm_pro_sqrt_price_q64(t.tick_index) {
+                if sp > 0 {
+                    entry.push(arbitrage_lab::venues::ClmmTickBoundary {
+                        tick_index: t.tick_index,
+                        sqrt_price_x64: sp,
+                        liquidity_net: t.liquidity_net,
+                    });
+                }
+            }
+        }
+    }
+    for v in out.values_mut() {
+        v.sort_by_key(|t| t.tick_index);
+        v.dedup_by_key(|t| t.tick_index);
+    }
+    out
+}
+
+/// Build live Raydium CLMM pools: AmmConfig trade fee + fetched tick arrays.
+fn build_clmm_live_pools(
+    candidate_rpcs: &[(String, String)],
+    decoded_clmm: Vec<raydium::DecodedRaydiumClmmPool>,
+) -> Vec<LivePool> {
+    if decoded_clmm.is_empty() {
+        return Vec::new();
+    }
+    let mut cfg_keys: Vec<String> = decoded_clmm.iter().map(|p| p.amm_config.clone()).collect();
+    cfg_keys.sort();
+    cfg_keys.dedup();
+    let cfg_accs = fetch_accounts_by_rpc(candidate_rpcs, &cfg_keys);
+    let mut cfg_fees: BTreeMap<String, u32> = BTreeMap::new();
+    for (k, acc_opt) in cfg_keys.iter().zip(cfg_accs.iter()) {
+        if let Some((_, cdata)) = acc_opt {
+            if let Ok(fr) = raydium::decode_raydium_clmm_trade_fee_rate(cdata) {
+                cfg_fees.insert(k.clone(), fr);
+            }
+        }
+    }
+    let ticks_by_pool = fetch_clmm_tick_boundaries(candidate_rpcs, &decoded_clmm);
+    let mut out = Vec::new();
+    for pool in decoded_clmm {
+        if let Some(&trade_fee_rate_1e6) = cfg_fees.get(&pool.amm_config) {
+            out.push(LivePool::RaydiumClmm {
+                ticks: ticks_by_pool.get(&pool.address).cloned().unwrap_or_default(),
+                ticks_complete: false,
+                pool,
+                trade_fee_rate_1e6,
+            });
+        }
+    }
+    out
+}
+
+/// Build live Raydium CPMM pools: AmmConfig rates + net vault balances.
+/// Pools missing config or either vault balance are skipped (fail-closed).
+fn build_cpmm_live_pools(
+    candidate_rpcs: &[(String, String)],
+    decoded_cpmm: Vec<raydium::DecodedRaydiumCpmmPool>,
+) -> Vec<LivePool> {
+    if decoded_cpmm.is_empty() {
+        return Vec::new();
+    }
+    let mut cfg_keys: Vec<String> = decoded_cpmm.iter().map(|p| p.amm_config.clone()).collect();
+    cfg_keys.sort();
+    cfg_keys.dedup();
+    let cfg_accs = fetch_accounts_by_rpc(candidate_rpcs, &cfg_keys);
+    let mut configs: BTreeMap<String, raydium::DecodedCpmmAmmConfig> = BTreeMap::new();
+    for (k, acc_opt) in cfg_keys.iter().zip(cfg_accs.iter()) {
+        if let Some((_, cdata)) = acc_opt {
+            if let Ok(cfg) = raydium::decode_cpmm_amm_config(cdata) {
+                configs.insert(k.clone(), cfg);
+            }
+        }
+    }
+    let mut vault_keys: Vec<String> = Vec::new();
+    for p in &decoded_cpmm {
+        vault_keys.push(p.token_0_vault.clone());
+        vault_keys.push(p.token_1_vault.clone());
+    }
+    vault_keys.sort();
+    vault_keys.dedup();
+    let vault_accs = fetch_accounts_by_rpc(candidate_rpcs, &vault_keys);
+    let mut amounts: BTreeMap<String, u128> = BTreeMap::new();
+    for (k, acc_opt) in vault_keys.iter().zip(vault_accs.iter()) {
+        if let Some((_, vdata)) = acc_opt {
+            if let Ok(amt) = raydium::decode_token_account_amount(vdata) {
+                amounts.insert(k.clone(), amt);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for pool in decoded_cpmm {
+        if let (Some(cfg), Some(v0), Some(v1)) = (
+            configs.get(&pool.amm_config),
+            amounts.get(&pool.token_0_vault),
+            amounts.get(&pool.token_1_vault),
+        ) {
+            out.push(LivePool::RaydiumCpmm {
+                vault_0_raw: *v0,
+                vault_1_raw: *v1,
+                config: cfg.clone(),
+                pool,
+            });
+        }
+    }
+    out
+}
+
 /// Fresh single-source batch fetch of live pools (+ directional BinArrays for
 /// DLMM, trade-fee config for Raydium CLMM), recording accounts into the
 /// snapshot tracker when the batch shares one slot. Used for DW-B trigger /
@@ -584,6 +771,7 @@ fn fetch_live_pools_fresh(
     };
     let mut decoded_dlmm: Vec<decode::DecodedLbPair> = Vec::new();
     let mut decoded_clmm: Vec<raydium::DecodedRaydiumClmmPool> = Vec::new();
+    let mut decoded_cpmm: Vec<raydium::DecodedRaydiumCpmmPool> = Vec::new();
     let mut batch_ba_keys: Vec<String> = Vec::new();
     let mut batch_ba_map: Vec<usize> = Vec::new();
     for (addr, acc_opt) in pool_addrs.iter().zip(pool_accs.iter()) {
@@ -660,6 +848,10 @@ fn fetch_live_pools_fresh(
                 if let Ok(pool) = raydium::decode_raydium_clmm_pool(addr, data) {
                     decoded_clmm.push(pool);
                 }
+            } else if owner == raydium::RAYDIUM_CPMM_PROGRAM {
+                if let Ok(pool) = raydium::decode_raydium_cpmm_pool(addr, data) {
+                    decoded_cpmm.push(pool);
+                }
             }
         }
     }
@@ -692,17 +884,23 @@ fn fetch_live_pools_fresh(
                 break;
             }
         }
+        let ticks_by_pool = fetch_clmm_tick_boundaries(candidate_rpcs, &decoded_clmm);
         for pool in decoded_clmm {
             if let Some(&trade_fee_rate_1e6) = cfg_fees.get(&pool.amm_config) {
                 out.insert(
                     pool.address.clone(),
                     LivePool::RaydiumClmm {
+                        ticks: ticks_by_pool.get(&pool.address).cloned().unwrap_or_default(),
+                        ticks_complete: false,
                         pool,
                         trade_fee_rate_1e6,
                     },
                 );
             }
         }
+    }
+    for lp in build_cpmm_live_pools(candidate_rpcs, decoded_cpmm) {
+        out.insert(lp.address().to_string(), lp);
     }
     let mut bins_vec = vec![BTreeMap::new(); decoded_dlmm.len()];
     let mut prices_vec = vec![BTreeMap::new(); decoded_dlmm.len()];
@@ -1191,6 +1389,8 @@ fn main() {
     let t_dec = Instant::now();
     let mut dlmm_pairs = Vec::new();
     let mut damm_pools = Vec::new();
+    let mut decoded_clmm_init: Vec<raydium::DecodedRaydiumClmmPool> = Vec::new();
+    let mut decoded_cpmm_init: Vec<raydium::DecodedRaydiumCpmmPool> = Vec::new();
     let n_pools = target_addrs.len();
 
     // Decode the initial Meteora pools fetched with the Kamino WSOL reserve.
@@ -1204,9 +1404,20 @@ fn main() {
                 if let Ok(pool) = decode_damm_v2_pool(&target_addrs[i], data) {
                     damm_pools.push(pool);
                 }
+            } else if owner == raydium::RAYDIUM_CLMM_PROGRAM {
+                if let Ok(pool) = raydium::decode_raydium_clmm_pool(&target_addrs[i], data) {
+                    decoded_clmm_init.push(pool);
+                }
+            } else if owner == raydium::RAYDIUM_CPMM_PROGRAM {
+                if let Ok(pool) = raydium::decode_raydium_cpmm_pool(&target_addrs[i], data) {
+                    decoded_cpmm_init.push(pool);
+                }
             }
         }
     }
+    let mut raydium_initial_pools: Vec<LivePool> =
+        build_clmm_live_pools(&candidate_rpcs, decoded_clmm_init);
+    raydium_initial_pools.extend(build_cpmm_live_pools(&candidate_rpcs, decoded_cpmm_init));
     let sol_reserve: Option<DecodedKaminoReserve> = snap1.accounts[n_pools]
         .as_ref()
         .and_then(|(_, data)| decode_kamino_reserve(KAMINO_SOL_RESERVE_MAIN, data).ok());
@@ -1406,6 +1617,7 @@ fn main() {
     for pool in damm_pools {
         live_pools.push(LivePool::DammV2 { pool });
     }
+    live_pools.extend(raydium_initial_pools);
     let decode_ms = decode_part1_ms + t_dec2.elapsed().as_secs_f64() * 1000.0;
 
     let ref_sol_price = birdeye_sol_price
@@ -1497,6 +1709,9 @@ fn main() {
                 min_jito_tip_lamports: cli.min_jito_tip_lamports,
                 ata_creation_lamports: 0,
                 extra_token_2022_fee_bps: 0,
+                success_probability_bps: cli.success_probability_bps,
+                failure_cost_lamports: cli.failure_cost_lamports,
+                required_net_profit_raw: arbitrage_lab::policy::policy_v1().required_net_profit_raw(),
             };
             for i in 0..live_pools.len() {
                 let (a0, a1) = live_pools[i].token_pair();
@@ -1572,6 +1787,7 @@ fn main() {
             }
             let mut decoded_dlmm: Vec<decode::DecodedLbPair> = Vec::new();
             let mut decoded_clmm: Vec<raydium::DecodedRaydiumClmmPool> = Vec::new();
+            let mut decoded_cpmm: Vec<raydium::DecodedRaydiumCpmmPool> = Vec::new();
             let mut batch_ba_keys: Vec<String> = Vec::new();
             let mut batch_ba_map: Vec<usize> = Vec::new();
             for (addr, acc_opt) in uncached_addrs.iter().zip(pool_accs) {
@@ -1646,6 +1862,10 @@ if pools_min_slot == pools_slot {
                         if let Ok(pool) = raydium::decode_raydium_clmm_pool(addr, &data) {
                             decoded_clmm.push(pool);
                         }
+                    } else if owner == raydium::RAYDIUM_CPMM_PROGRAM {
+                        if let Ok(pool) = raydium::decode_raydium_cpmm_pool(addr, &data) {
+                            decoded_cpmm.push(pool);
+                        }
                     }
                 }
             }
@@ -1671,18 +1891,24 @@ if pools_min_slot == pools_slot {
                         break;
                     }
                 }
+                let ticks_by_pool = fetch_clmm_tick_boundaries(&candidate_rpcs, &decoded_clmm);
                 for pool in decoded_clmm {
-                    if let Some(&trade_fee_rate_1e6) = cfg_fees.get(&pool.amm_config) {
-                        pool_cache.insert(
-                            pool.address.clone(),
-                            LivePool::RaydiumClmm {
-                                pool,
-                                trade_fee_rate_1e6,
-                            },
-                        );
+                            if let Some(&trade_fee_rate_1e6) = cfg_fees.get(&pool.amm_config) {
+                                pool_cache.insert(
+                                    pool.address.clone(),
+                                    LivePool::RaydiumClmm {
+                                        ticks: ticks_by_pool.get(&pool.address).cloned().unwrap_or_default(),
+                                        ticks_complete: false,
+                                        pool,
+                                        trade_fee_rate_1e6,
+                                    },
+                                );
+                            }
+                        }
                     }
-                }
-            }
+                    for lp in build_cpmm_live_pools(&candidate_rpcs, decoded_cpmm) {
+                        pool_cache.insert(lp.address().to_string(), lp);
+                    }
             let mut bins_vec = vec![BTreeMap::new(); decoded_dlmm.len()];
             let mut prices_vec = vec![BTreeMap::new(); decoded_dlmm.len()];
             if !batch_ba_keys.is_empty() {
@@ -1747,6 +1973,9 @@ if pools_min_slot == pools_slot {
             min_jito_tip_lamports: cli.min_jito_tip_lamports,
             ata_creation_lamports: 0,
             extra_token_2022_fee_bps: 0,
+            success_probability_bps: cli.success_probability_bps,
+            failure_cost_lamports: cli.failure_cost_lamports,
+            required_net_profit_raw: arbitrage_lab::policy::policy_v1().required_net_profit_raw(),
         });
     let mut rotated_cycles: Vec<RotatedCycle> = Vec::new();
     for cyc in &spfa_negative_cycles {
@@ -1796,6 +2025,9 @@ if pools_min_slot == pools_slot {
                 min_jito_tip_lamports: cli.min_jito_tip_lamports,
                 ata_creation_lamports: 0,
                 extra_token_2022_fee_bps: 0,
+                success_probability_bps: cli.success_probability_bps,
+                failure_cost_lamports: cli.failure_cost_lamports,
+                required_net_profit_raw: arbitrage_lab::policy::policy_v1().required_net_profit_raw(),
             };
             let snap_check = market_snapshot.check_route_consistency(&pools, 0, true);
             if cli.strict_atomic && !snap_check.complete {
@@ -1983,13 +2215,18 @@ if pools_min_slot == pools_slot {
                                 .map(|pool| LivePool::DammV2 { pool }),
                             Some(LivePool::RaydiumClmm {
                                 trade_fee_rate_1e6,
+                                ticks,
+                                ticks_complete,
                                 ..
                             }) => raydium::decode_raydium_clmm_pool(addr, &upd.data)
                                 .ok()
                                 .map(|pool| LivePool::RaydiumClmm {
                                     pool,
                                     trade_fee_rate_1e6,
+                                    ticks,
+                                    ticks_complete,
                                 }),
+                            Some(LivePool::RaydiumCpmm { .. }) => None,
                             None => None,
                         };
                         if let Some(new_pool) = replaced {
@@ -2280,7 +2517,22 @@ if pools_min_slot == pools_slot {
         .clone()
         .unwrap_or_else(|| DEFAULT_JITO_BLOCK_ENGINE.to_string());
 
-    let tx_v1_build_benchmark = best_route.as_ref().and_then(|br| {
+    // Retained unsigned wire for `--simulate-positive` (built below only
+    // when the best route is profitable); never signed or broadcast.
+    let mut simulation_wire_b64: Option<String> = None;
+    // Best-effort fallback for `--simulate-anyway` diagnostics: the least-bad
+    // evaluated route (still labeled unprofitable everywhere it is reported).
+    let benchmark_route: Option<RouteEvaluation> = best_route.clone().or_else(|| {
+        if cli.simulate_anyway {
+            routes_evaluated
+                .iter()
+                .max_by_key(|r| r.net_profit_raw)
+                .cloned()
+        } else {
+            None
+        }
+    });
+    let tx_v1_build_benchmark = benchmark_route.as_ref().and_then(|br| {
         let res = sol_reserve.as_ref()?;
         let mid_mint = {
             let pool = live_pools.iter().find(|p| p.address() == br.leg1_pool)?;
@@ -2288,62 +2540,266 @@ if pools_min_slot == pools_slot {
             if a == WSOL_MINT { b } else if b == WSOL_MINT { a } else { return None; }
         };
         let user_borrow_ata = derive_ata(&payer, &res.token_program, &res.mint_pubkey).ok()?;
-        let user_mid_ata = derive_ata(&payer, SPL_TOKEN_PROGRAM, mid_mint).ok()?;
+        // Per-mint token-program owners (SPL vs Token-2022) fetched once so
+        // ATA derivation and swap metas use the correct program per mint.
+        let mut mint_program: BTreeMap<String, String> = BTreeMap::new();
+        {
+            let mut mints = vec![WSOL_MINT.to_string(), mid_mint.to_string()];
+            for p in live_pools
+                .iter()
+                .filter(|p| p.address() == br.leg1_pool || p.address() == br.leg2_pool)
+            {
+                let (a, b) = p.token_pair();
+                mints.push(a.to_string());
+                mints.push(b.to_string());
+            }
+            mints.sort();
+            mints.dedup();
+            let accs = fetch_accounts_by_rpc(&candidate_rpcs, &mints);
+            for (m, acc) in mints.iter().zip(accs.iter()) {
+                if let Some((owner, _)) = acc {
+                    mint_program.insert(m.clone(), owner.clone());
+                }
+            }
+        }
+        let token_program_for = |mint: &str| -> String {
+            mint_program
+                .get(mint)
+                .cloned()
+                .unwrap_or_else(|| SPL_TOKEN_PROGRAM.to_string())
+        };
+        let user_mid_ata = derive_ata(&payer, &token_program_for(mid_mint), mid_mint).ok()?;
 
-        let make_pool_metas = |pool_addr: &str| -> (String, Vec<AccountMetaSpec>) {
+        // ANCHOR_SPL_MEMO_PROGRAM: anchor_spl::memo::Memo checker program id
+        // (SOURCE_CODE_VERIFIED gh-anchor ts/packages/spl-memo program.ts).
+        const ANCHOR_SPL_MEMO_PROGRAM: &str = "Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo";
+        const DAMM_V2_POOL_AUTHORITY: &str = "HLnpSz9h2S4hiLQ43rnSD9XkcUThA7B8hQMKmDaiTLcC";
+
+        let event_authority_pda = |program: &str| -> String {
+            let prog_bytes = bs58::decode(program).into_vec().unwrap_or_default();
+            if prog_bytes.len() != 32 {
+                return program.to_string();
+            }
+            let mut prog = [0u8; 32];
+            prog.copy_from_slice(&prog_bytes);
+            match crate::decode::find_program_address(
+                &[b"__event_authority", &prog_bytes],
+                &prog,
+            ) {
+                Ok((pda, _)) => bs58::encode(pda).into_string(),
+                Err(_) => program.to_string(),
+            }
+        };
+        let pda_under = |program: &str, seeds: &[&[u8]]| -> Option<String> {
+            let prog_bytes = bs58::decode(program).into_vec().ok()?;
+            if prog_bytes.len() != 32 {
+                return None;
+            }
+            let mut prog = [0u8; 32];
+            prog.copy_from_slice(&prog_bytes);
+            let (pda, _) = crate::decode::find_program_address(seeds, &prog).ok()?;
+            Some(bs58::encode(pda).into_string())
+        };
+
+        // Direction-aware per-venue metas. Account orders verified against
+        // local IDLs (Solana-DeFi-Knowledge/04-REFERENCES/*-idl.json):
+        // DLMM legacy `swap`, DAMM v2 legacy `swap` (same account order as
+        // swap2 minus nothing; swap2 args differ only), Raydium CLMM
+        // `SwapV2`, Raydium CPMM `SwapBaseInput`.
+        let make_pool_metas = |pool_addr: &str,
+                               input_mint: &str,
+                               _output_mint: &str,
+                               input_ata: &str,
+                               output_ata: &str|
+         -> (String, Vec<AccountMetaSpec>) {
+            let meta = |pk: &str, w: bool| AccountMetaSpec {
+                pubkey: pk.to_string(),
+                is_signer: false,
+                is_writable: w,
+            };
+            let signer = |pk: &str| AccountMetaSpec {
+                pubkey: pk.to_string(),
+                is_signer: true,
+                is_writable: false,
+            };
             if let Some(lp) = live_pools.iter().find(|p| p.address() == pool_addr) {
                 match lp {
-                    LivePool::Dlmm { pair, .. } => {
+                    LivePool::Dlmm {
+                        pair,
+                        bin_array_addresses,
+                        ..
+                    } => {
                         let center = bin_array_index(pair.params.active_id);
+                        let bitmap_ext = if arbitrage_lab::dlmm::requires_bitmap_extension(
+                            center,
+                        ) {
+                            decode::derive_bitmap_extension_pda(&pair.address)
+                                .unwrap_or_else(|_| METEORA_DLMM_PROGRAM.to_string())
+                        } else {
+                            METEORA_DLMM_PROGRAM.to_string()
+                        };
                         let mut metas = vec![
-                            AccountMetaSpec { pubkey: pair.address.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: METEORA_DLMM_PROGRAM.to_string(), is_signer: false, is_writable: false },
-                            AccountMetaSpec { pubkey: pair.reserve_x.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: pair.reserve_y.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: user_borrow_ata.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: user_mid_ata.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: pair.token_x_mint.clone(), is_signer: false, is_writable: false },
-                            AccountMetaSpec { pubkey: pair.token_y_mint.clone(), is_signer: false, is_writable: false },
-                            AccountMetaSpec { pubkey: pair.oracle.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: METEORA_DLMM_PROGRAM.to_string(), is_signer: false, is_writable: false },
-                            AccountMetaSpec { pubkey: payer.clone(), is_signer: true, is_writable: false },
-                            AccountMetaSpec { pubkey: SPL_TOKEN_PROGRAM.to_string(), is_signer: false, is_writable: false },
-                            AccountMetaSpec { pubkey: SPL_TOKEN_PROGRAM.to_string(), is_signer: false, is_writable: false },
+                            meta(&pair.address, true),
+                            meta(&bitmap_ext, true),
+                            meta(&pair.reserve_x, true),
+                            meta(&pair.reserve_y, true),
+                            meta(input_ata, true),
+                            meta(output_ata, true),
+                            meta(&pair.token_x_mint, false),
+                            meta(&pair.token_y_mint, false),
+                            meta(&pair.oracle, true),
+                            meta(METEORA_DLMM_PROGRAM, false),
+                            signer(&payer),
+                            meta(&token_program_for(&pair.token_x_mint), false),
+                            meta(&token_program_for(&pair.token_y_mint), false),
+                            meta(&event_authority_pda(METEORA_DLMM_PROGRAM), false),
+                            meta(METEORA_DLMM_PROGRAM, false),
                         ];
-                        for off in -2i64..=2i64 {
-                            if let Ok(pda) = derive_bin_array_pda(&pair.address, center + off) {
-                                metas.push(AccountMetaSpec { pubkey: pda, is_signer: false, is_writable: true });
+                        if bin_array_addresses.is_empty() {
+                            for off in -2i64..=2i64 {
+                                if let Ok(pda) =
+                                    derive_bin_array_pda(&pair.address, center + off)
+                                {
+                                    metas.push(meta(&pda, true));
+                                }
+                            }
+                        } else {
+                            for ba in bin_array_addresses {
+                                metas.push(meta(ba, true));
                             }
                         }
                         (METEORA_DLMM_PROGRAM.to_string(), metas)
                     }
                     LivePool::DammV2 { pool } => {
                         let metas = vec![
-                            AccountMetaSpec { pubkey: pool.address.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: user_borrow_ata.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: user_mid_ata.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: pool.token_a_vault.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: pool.token_b_vault.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: pool.token_a_mint.clone(), is_signer: false, is_writable: false },
-                            AccountMetaSpec { pubkey: pool.token_b_mint.clone(), is_signer: false, is_writable: false },
-                            AccountMetaSpec { pubkey: payer.clone(), is_signer: true, is_writable: false },
-                            AccountMetaSpec { pubkey: SPL_TOKEN_PROGRAM.to_string(), is_signer: false, is_writable: false },
+                            meta(DAMM_V2_POOL_AUTHORITY, false),
+                            meta(&pool.address, true),
+                            meta(input_ata, true),
+                            meta(output_ata, true),
+                            meta(&pool.token_a_vault, true),
+                            meta(&pool.token_b_vault, true),
+                            meta(&pool.token_a_mint, false),
+                            meta(&pool.token_b_mint, false),
+                            signer(&payer),
+                            meta(&token_program_for(&pool.token_a_mint), false),
+                            meta(&token_program_for(&pool.token_b_mint), false),
+                            meta(METEORA_DAMM_V2_PROGRAM, false),
+                            meta(&event_authority_pda(METEORA_DAMM_V2_PROGRAM), false),
+                            meta(METEORA_DAMM_V2_PROGRAM, false),
                         ];
                         (METEORA_DAMM_V2_PROGRAM.to_string(), metas)
                     }
                     LivePool::RaydiumClmm { pool, .. } => {
-                        let metas = vec![
-                            AccountMetaSpec { pubkey: payer.clone(), is_signer: true, is_writable: false },
-                            AccountMetaSpec { pubkey: pool.amm_config.clone(), is_signer: false, is_writable: false },
-                            AccountMetaSpec { pubkey: pool.address.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: user_borrow_ata.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: user_mid_ata.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: pool.token_vault_0.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: pool.token_vault_1.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: pool.observation_key.clone(), is_signer: false, is_writable: true },
-                            AccountMetaSpec { pubkey: SPL_TOKEN_PROGRAM.to_string(), is_signer: false, is_writable: false },
+                        let zero_for_one = input_mint == pool.token_mint_0;
+                        let (in_vault, out_vault, in_mint, out_mint) = if zero_for_one {
+                            (
+                                pool.token_vault_0.clone(),
+                                pool.token_vault_1.clone(),
+                                pool.token_mint_0.clone(),
+                                pool.token_mint_1.clone(),
+                            )
+                        } else {
+                            (
+                                pool.token_vault_1.clone(),
+                                pool.token_vault_0.clone(),
+                                pool.token_mint_1.clone(),
+                                pool.token_mint_0.clone(),
+                            )
+                        };
+                        let mut metas = vec![
+                            signer(&payer),
+                            meta(&pool.amm_config, false),
+                            meta(&pool.address, true),
+                            meta(input_ata, true),
+                            meta(output_ata, true),
+                            meta(&in_vault, true),
+                            meta(&out_vault, true),
+                            meta(&pool.observation_key, true),
+                            meta(SPL_TOKEN_PROGRAM, false),
+                            meta(decode::TOKEN_2022_PROGRAM, false),
+                            meta(ANCHOR_SPL_MEMO_PROGRAM, false),
+                            meta(&in_mint, false),
+                            meta(&out_mint, false),
                         ];
+                        // Tick arrays in walk direction (+ bitmap extension
+                        // first when an array index leaves the inline bitmap).
+                        let span = 60i32.saturating_mul(i32::from(pool.tick_spacing.max(1)));
+                        let start0 = raydium::tick_array_start_index(
+                            pool.tick_current,
+                            pool.tick_spacing,
+                        );
+                        let dir: i32 = if zero_for_one { -1 } else { 1 };
+                        let starts = [
+                            start0,
+                            start0.saturating_add(dir.saturating_mul(span)),
+                        ];
+                        let needs_ext = starts.iter().any(|s| {
+                            let idx = s.div_euclid(span.max(1));
+                            !(-512..=511).contains(&idx)
+                        });
+                        let pool_bytes = bs58::decode(&pool.address)
+                            .into_vec()
+                            .unwrap_or_default();
+                        if needs_ext && pool_bytes.len() == 32 {
+                            if let Some(ext) = pda_under(
+                                raydium::RAYDIUM_CLMM_PROGRAM,
+                                &[b"pool_tick_array_bitmap_extension", &pool_bytes],
+                            ) {
+                                metas.push(meta(&ext, true));
+                            }
+                        }
+                        for s in starts {
+                            if let Ok(pda) =
+                                raydium::derive_tick_array_pda(&pool.address, s)
+                            {
+                                metas.push(meta(&pda, true));
+                            }
+                        }
                         (raydium::RAYDIUM_CLMM_PROGRAM.to_string(), metas)
+                    }
+                    LivePool::RaydiumCpmm { pool, .. } => {
+                        let input_is_0 = input_mint == pool.token_0_mint;
+                        let (in_vault, out_vault, in_prog, out_prog, in_mint, out_mint) =
+                            if input_is_0 {
+                                (
+                                    pool.token_0_vault.clone(),
+                                    pool.token_1_vault.clone(),
+                                    pool.token_0_program.clone(),
+                                    pool.token_1_program.clone(),
+                                    pool.token_0_mint.clone(),
+                                    pool.token_1_mint.clone(),
+                                )
+                            } else {
+                                (
+                                    pool.token_1_vault.clone(),
+                                    pool.token_0_vault.clone(),
+                                    pool.token_1_program.clone(),
+                                    pool.token_0_program.clone(),
+                                    pool.token_1_mint.clone(),
+                                    pool.token_0_mint.clone(),
+                                )
+                            };
+                        let authority = pda_under(
+                            raydium::RAYDIUM_CPMM_PROGRAM,
+                            &[b"vault_and_lp_mint_auth_seed"],
+                        )
+                        .unwrap_or_else(|| raydium::RAYDIUM_CPMM_PROGRAM.to_string());
+                        let metas = vec![
+                            signer(&payer),
+                            meta(&authority, false),
+                            meta(&pool.amm_config, false),
+                            meta(&pool.address, true),
+                            meta(input_ata, true),
+                            meta(output_ata, true),
+                            meta(&in_vault, true),
+                            meta(&out_vault, true),
+                            meta(&in_prog, false),
+                            meta(&out_prog, false),
+                            meta(&in_mint, false),
+                            meta(&out_mint, false),
+                            meta(&pool.observation_key, true),
+                        ];
+                        (raydium::RAYDIUM_CPMM_PROGRAM.to_string(), metas)
                     }
                 }
             } else {
@@ -2351,8 +2807,20 @@ if pools_min_slot == pools_slot {
             }
         };
 
-        let (leg1_program, leg1_accounts) = make_pool_metas(&br.leg1_pool);
-        let (leg2_program, leg2_accounts) = make_pool_metas(&br.leg2_pool);
+        let (leg1_program, leg1_accounts) = make_pool_metas(
+            &br.leg1_pool,
+            WSOL_MINT,
+            mid_mint,
+            &user_borrow_ata,
+            &user_mid_ata,
+        );
+        let (leg2_program, leg2_accounts) = make_pool_metas(
+            &br.leg2_pool,
+            mid_mint,
+            WSOL_MINT,
+            &user_mid_ata,
+            &user_borrow_ata,
+        );
         let params = FlashArbTxParams {
             payer: payer.clone(),
             blockhash: blockhash.clone(),
@@ -2379,7 +2847,31 @@ if pools_min_slot == pools_slot {
             leg2_accounts,
         };
         match benchmark_tx_v1_build(&params) {
-            Ok(b) => Some(b),
+            Ok(b) => {
+                if (cli.simulate_positive && br.profitable) || cli.simulate_anyway {
+                    let sim_cfg = crate::tx_builder::TxV1Config {
+                        compute_unit_limit: params.cu_limit,
+                        loaded_accounts_data_size_limit:
+                            crate::tx_builder::DEFAULT_LOADED_ACCOUNTS_DATA_SIZE,
+                        priority_fee_total_lamports: params.priority_fee_total_lamports,
+                        heap_size_bytes: 65_536,
+                    };
+                    let sim_ixs =
+                        crate::tx_builder::build_atomic_flash_arb_v1_instructions(&params);
+                    if let Ok((wire, _, _)) = crate::tx_builder::compile_v1_transaction_unsigned(
+                        &params.payer,
+                        &params.blockhash,
+                        &sim_cfg,
+                        &sim_ixs,
+                    ) {
+                        use base64::Engine as _;
+                        simulation_wire_b64 = Some(
+                            base64::engine::general_purpose::STANDARD.encode(&wire),
+                        );
+                    }
+                }
+                Some(b)
+            }
             Err(e) => {
                 eprintln!("tx_v1_build_benchmark error: {e}");
                 None
@@ -2471,13 +2963,36 @@ if pools_min_slot == pools_slot {
         }
     }
     if cli.simulate_positive {
-        if let Some(ref br) = report.best_route {
-            if br.profitable {
+        // Real read-only simulateTransaction on the selected RPC cluster
+        // (sigVerify=false, replaceRecentBlockhash=true inside rpc.rs).
+        // NEVER signs or broadcasts; any failure is reported verbatim and
+        // fail-closed (the route is NOT verified profitable).
+        match (&benchmark_route, &simulation_wire_b64) {
+            (Some(br), Some(wire)) if br.profitable || cli.simulate_anyway => {
                 eprintln!(
-                    "simulate-positive: positive route detected ({} {}), simulation gate active (no broadcast)",
-                    br.net_profit_human, br.borrow_symbol
+                    "simulate-positive: simulating unsigned V1 tx for {} {} profitable={} (read-only, no broadcast) ...",
+                    br.net_profit_human, br.borrow_symbol, br.profitable
                 );
+                match crate::rpc::simulate_v1_transaction(&selected_rpc_url, wire) {
+                    Ok(res) if res.ok => eprintln!(
+                        "simulate-positive: SIMULATION_OK units_consumed={:?} latency_ms={} (still unsigned/unbroadcast)",
+                        res.units_consumed, res.latency_ms
+                    ),
+                    Ok(res) => eprintln!(
+                        "simulate-positive: SIMULATION_FAILED fail-closed err={:?} units_consumed={:?} logs_tail={:?}",
+                        res.err, res.units_consumed, res.logs_tail
+                    ),
+                    Err(e) => eprintln!(
+                        "simulate-positive: SIMULATION_FAILED fail-closed rpc_error={e}"
+                    ),
+                }
             }
+            (Some(br), None) if br.profitable || cli.simulate_anyway => eprintln!(
+                "simulate-positive: SIMULATION_NOT_ATTEMPTED (no unsigned wire could be built; fail-closed)"
+            ),
+            _ => eprintln!(
+                "simulate-positive: no profitable route with a built wire; simulation gate inactive"
+            ),
         }
     }
     match serde_json::to_string_pretty(&report) {
@@ -2788,5 +3303,29 @@ mod tests {
         // accounts may be absent on-chain — quote reports incomplete liquidity.
         let dead = directional_bin_array_indices(-13, &[], &[-1, 1], 5, 12);
         assert_eq!(dead, (-18..=-8).collect::<Vec<i64>>());
+    }
+
+    #[test]
+    fn swap_leg_encoding_is_per_venue() {
+        use crate::tx_builder::encode_swap_leg_data;
+        // DLMM/DAMM legacy swap: 24B, disc = sha256("global:swap")
+        let dlmm = encode_swap_leg_data(arbitrage_lab::policy::METEORA_DLMM_PROGRAM, 7, 9);
+        assert_eq!(dlmm.len(), 24);
+        assert_eq!(&dlmm[..8], &[248, 198, 158, 145, 225, 117, 135, 200]);
+        assert_eq!(u64::from_le_bytes(dlmm[8..16].try_into().unwrap()), 7);
+        let damm = encode_swap_leg_data(arbitrage_lab::policy::METEORA_DAMM_V2_PROGRAM, 7, 9);
+        assert_eq!(damm, dlmm);
+        // CPMM swap_base_input: 24B distinct disc
+        let cpmm = encode_swap_leg_data(crate::raydium::RAYDIUM_CPMM_PROGRAM, 7, 9);
+        assert_eq!(cpmm.len(), 24);
+        assert_eq!(&cpmm[..8], &[143, 190, 90, 218, 196, 30, 51, 222]);
+        // CLMM swap_v2: 41B disc + amount + threshold + sqrt_limit(0) + is_base_input(1)
+        let clmm = encode_swap_leg_data(crate::raydium::RAYDIUM_CLMM_PROGRAM, 7, 9);
+        assert_eq!(clmm.len(), 41);
+        assert_eq!(&clmm[..8], &[43, 4, 237, 11, 26, 201, 30, 98]);
+        assert_eq!(u64::from_le_bytes(clmm[8..16].try_into().unwrap()), 7);
+        assert_eq!(u64::from_le_bytes(clmm[16..24].try_into().unwrap()), 9);
+        assert_eq!(clmm[24..40], [0u8; 16]);
+        assert_eq!(clmm[40], 1);
     }
 }

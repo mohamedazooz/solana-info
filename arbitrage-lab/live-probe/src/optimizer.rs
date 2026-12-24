@@ -27,6 +27,18 @@ pub enum LivePool {
     RaydiumClmm {
         pool: crate::raydium::DecodedRaydiumClmmPool,
         trade_fee_rate_1e6: u32,
+        /// Fetched tick boundaries (decoded TickArrayState entries) for
+        /// multi-tick walking; empty = active-range-only quote.
+        ticks: Vec<arbitrage_lab::venues::ClmmTickBoundary>,
+        /// True only when the caller fetched bitmap + neighboring arrays and
+        /// asserts no further initialized ticks exist in either direction.
+        ticks_complete: bool,
+    },
+    RaydiumCpmm {
+        pool: crate::raydium::DecodedRaydiumCpmmPool,
+        config: crate::raydium::DecodedCpmmAmmConfig,
+        vault_0_raw: u128,
+        vault_1_raw: u128,
     },
 }
 
@@ -166,6 +178,7 @@ impl LivePool {
             LivePool::Dlmm { pair, .. } => &pair.address,
             LivePool::DammV2 { pool } => &pool.address,
             LivePool::RaydiumClmm { pool, .. } => &pool.address,
+            LivePool::RaydiumCpmm { pool, .. } => &pool.address,
         }
     }
 
@@ -174,6 +187,7 @@ impl LivePool {
             LivePool::Dlmm { .. } => "DLMM",
             LivePool::DammV2 { .. } => "DAMM_V2",
             LivePool::RaydiumClmm { .. } => "RAYDIUM_CLMM",
+            LivePool::RaydiumCpmm { .. } => "RAYDIUM_CPMM",
         }
     }
 
@@ -217,6 +231,8 @@ impl LivePool {
             LivePool::RaydiumClmm {
                 pool,
                 trade_fee_rate_1e6,
+                ticks,
+                ticks_complete,
             } => {
                 let zero_for_one = if input_mint == pool.token_mint_0 {
                     true
@@ -225,13 +241,81 @@ impl LivePool {
                 } else {
                     return Err("input mint not in Raydium CLMM pool".to_string());
                 };
-                let (out, fee, rate) = crate::raydium::quote_clmm_active_range_exact_in(
-                    pool,
-                    *trade_fee_rate_1e6,
-                    amount_in,
+                if ticks.is_empty() {
+                    // No fetched tick arrays: active-range-only fallback.
+                    let (out, fee, rate) = crate::raydium::quote_clmm_active_range_exact_in(
+                        pool,
+                        *trade_fee_rate_1e6,
+                        amount_in,
+                        zero_for_one,
+                    )?;
+                    return Ok((out, fee, rate, 1));
+                }
+                // Multi-tick walk via the pure-crate route (single source of
+                // truth for crossing math + boundaries).
+                let route = arbitrage_lab::venues::RaydiumClmmMultiTickRoute {
+                    liquidity: pool.liquidity,
+                    sqrt_price_x64: pool.sqrt_price_x64,
+                    trade_fee_rate_1e6: *trade_fee_rate_1e6,
+                    tick_spacing: pool.tick_spacing,
                     zero_for_one,
-                )?;
-                Ok((out, fee, rate, 1))
+                    ticks: ticks.clone(),
+                    dynamic_fee: None,
+                    complete: *ticks_complete,
+                };
+                let out = arbitrage_lab::ExactRoute::final_out(&route, amount_in)
+                    .ok_or_else(|| "CLMM multi-tick quote infeasible beyond fetched ticks".to_string())?;
+                let fee_rate_1e6 = u128::from(*trade_fee_rate_1e6);
+                let fee = amount_in
+                    .saturating_mul(fee_rate_1e6)
+                    .div_ceil(arbitrage_lab::venues::CLMM_FEE_DENOMINATOR);
+                let crossed = arbitrage_lab::ExactRoute::boundary_inputs(&route)
+                    .iter()
+                    .filter(|&&b| b < amount_in)
+                    .count();
+                Ok((out, fee, fee_rate_1e6.saturating_mul(1_000), 1 + crossed))
+            }
+            LivePool::RaydiumCpmm {
+                pool,
+                config,
+                vault_0_raw,
+                vault_1_raw,
+            } => {
+                let input_is_0 = if input_mint == pool.token_0_mint {
+                    true
+                } else if input_mint == pool.token_1_mint {
+                    false
+                } else {
+                    return Err("input mint not in Raydium CPMM pool".to_string());
+                };
+                // Creator fee adds to the effective rate on its configured side.
+                let creator_applies = pool.enable_creator_fee
+                    && (pool.creator_fee_on == 0
+                        || (pool.creator_fee_on == 1 && input_is_0)
+                        || (pool.creator_fee_on == 2 && !input_is_0));
+                let eff_trade = config.trade_fee_rate.saturating_add(if creator_applies {
+                    config.creator_fee_rate
+                } else {
+                    0
+                });
+                let state = arbitrage_lab::venues::CpmmNetState {
+                    raw_vault_in: if input_is_0 { *vault_0_raw } else { *vault_1_raw },
+                    raw_vault_out: if input_is_0 { *vault_1_raw } else { *vault_0_raw },
+                    pending_protocol_fee_in: u128::from(if input_is_0 { pool.protocol_fees_token_0 } else { pool.protocol_fees_token_1 }),
+                    pending_fund_fee_in: u128::from(if input_is_0 { pool.fund_fees_token_0 } else { pool.fund_fees_token_1 }),
+                    pending_creator_fee_in: u128::from(if input_is_0 { pool.creator_fees_token_0 } else { pool.creator_fees_token_1 }),
+                    pending_protocol_fee_out: u128::from(if input_is_0 { pool.protocol_fees_token_1 } else { pool.protocol_fees_token_0 }),
+                    pending_fund_fee_out: u128::from(if input_is_0 { pool.fund_fees_token_1 } else { pool.fund_fees_token_0 }),
+                    pending_creator_fee_out: u128::from(if input_is_0 { pool.creator_fees_token_1 } else { pool.creator_fees_token_0 }),
+                    trade_fee_rate: u128::from(eff_trade),
+                    protocol_fee_rate: u128::from(config.protocol_fee_rate),
+                    fund_fee_rate: u128::from(config.fund_fee_rate),
+                    token_in_t22_fee_bps: 0,
+                    token_out_t22_fee_bps: 0,
+                };
+                let q = arbitrage_lab::venues::quote_cpmm_base_input(&state, amount_in)
+                    .ok_or_else(|| "CPMM quote infeasible (net reserves/overflow)".to_string())?;
+                Ok((q.net_amount_out, q.trade_fee, u128::from(eff_trade).saturating_mul(1_000), 1))
             }
         }
     }
@@ -242,6 +326,7 @@ impl LivePool {
             LivePool::Dlmm { pair, .. } => (&pair.token_x_mint, &pair.token_y_mint),
             LivePool::DammV2 { pool } => (&pool.token_a_mint, &pool.token_b_mint),
             LivePool::RaydiumClmm { pool, .. } => (&pool.token_mint_0, &pool.token_mint_1),
+            LivePool::RaydiumCpmm { pool, .. } => (&pool.token_0_mint, &pool.token_1_mint),
         }
     }
 
@@ -254,6 +339,13 @@ impl LivePool {
             },
             LivePool::DammV2 { pool } => vec![pool.address.clone()],
             LivePool::RaydiumClmm { pool, .. } => vec![pool.address.clone(), pool.amm_config.clone()],
+            LivePool::RaydiumCpmm { pool, .. } => vec![
+                pool.address.clone(),
+                pool.amm_config.clone(),
+                pool.token_0_vault.clone(),
+                pool.token_1_vault.clone(),
+                pool.observation_key.clone(),
+            ],
         }
     }
 }
@@ -305,6 +397,10 @@ pub struct RouteEvaluation {
     pub gross_profit_raw: i128,
     pub net_profit_raw: i128,
     pub net_profit_human: f64,
+    /// Executable Expected Value at the chosen size; `None` in quoted mode.
+    pub expected_net_raw: Option<i128>,
+    pub success_probability_bps: Option<u128>,
+    pub failure_cost_borrow_raw: Option<u128>,
     pub profitable: bool,
     pub search_evaluations: usize,
     pub max_reachable_loan_raw: u128,
@@ -1434,6 +1530,14 @@ pub struct FeeInputs {
     pub ata_creation_lamports: u64,
     /// Optional external Token-2022 transfer fee in bps (ONLY if NOT already deducted by quote).
     pub extra_token_2022_fee_bps: u64,
+    /// Executable Expected Value inputs. Both must be `Some` to enable EV
+    /// mode; if exactly one is set the pure optimizer fails closed
+    /// (`UnknownCost`). `None`/`None` = quoted-net mode (legacy).
+    pub success_probability_bps: Option<u128>,
+    pub failure_cost_lamports: Option<u64>,
+    /// Policy required-profit gate in borrow raw units
+    /// (`Policy::required_net_profit_raw` for WSOL = lamports).
+    pub required_net_profit_raw: u128,
 }
 
 impl FeeInputs {
@@ -1543,7 +1647,10 @@ fn evaluate_once(
 }
 
 /// Optimize flash-loan size over the entire reachable liquidity range (NO arbitrary USD cap).
-/// Uses a log-spaced coarse grid + integer ternary search refinement around the best bracket.
+/// Sizing is delegated to the pure-crate `optimize_borrow` (integer geometric
+/// coarse -> liquidity boundaries -> multi-peak refinement -> +/-4, hard
+/// 256-evaluation budget, EV-aware when FeeInputs execution terms are set).
+/// f64 remains only in human-readable reporting fields.
 pub fn optimize_route(
     leg1: &LivePool,
     leg2: &LivePool,
@@ -1560,16 +1667,185 @@ pub fn optimize_route(
     let min_loan = fees.min_loan_lamports.max(1_000);
     let hard_max = fees.kamino_available_raw;
 
-    // 1. Probe the quote-valid interval (shared logic with the multi-hop path).
-    let probe = probe_reachable(
-        |loan| evaluate_once(leg1, leg2, borrow_mint, mid_mint, loan, fees, now_ts).map(|_| ()),
-        min_loan,
-        hard_max,
-        1_000u128,
+    // 1. Pure-crate adaptive sizing (geometric coarse -> boundaries ->
+    // multi-peak refinement -> +/-4; budget-counted; EV-aware when FeeInputs
+    // execution terms are present). Replaces the former f64 log-grid +
+    // ternary search in this function.
+    struct TwoLegRoute<'x> {
+        leg1: &'x LivePool,
+        leg2: &'x LivePool,
+        borrow: &'x str,
+        mid: &'x str,
+        now: i64,
+    }
+    impl arbitrage_lab::ExactRoute for TwoLegRoute<'_> {
+        fn final_out(&self, amount_in: u128) -> Option<u128> {
+            let (o1, _, _, _) = self.leg1.quote(self.borrow, amount_in, self.now).ok()?;
+            if o1 == 0 {
+                return None;
+            }
+            let (o2, _, _, _) = self.leg2.quote(self.mid, o1, self.now).ok()?;
+            if o2 == 0 {
+                None
+            } else {
+                Some(o2)
+            }
+        }
+        fn boundary_inputs(&self) -> Vec<u128> {
+            // DLMM leg-1 bin-exhaustion candidates in borrow units (pure
+            // helper recomputes bin prices; candidates only, exact live
+            // quotes remain authoritative for profit).
+            match self.leg1 {
+                LivePool::Dlmm { pair, bins, .. } => {
+                    let swap_for_y = self.borrow == pair.token_x_mint;
+                    arbitrage_lab::venues::dlmm_forward_boundaries(
+                        &pair.params,
+                        bins,
+                        swap_for_y,
+                        self.now,
+                    )
+                }
+                _ => Vec::new(),
+            }
+        }
+    }
+
+    let mandatory_lamports = fees
+        .base_network_fee_lamports
+        .saturating_add(match fees.execution_mode {
+            ExecutionMode::Jito => fees.min_cu_fee_lamports,
+            ExecutionMode::Rpc => fees.priority_fee_lamports,
+        });
+    let pure_costs = arbitrage_lab::NetCostTerms {
+        flash_fee_sf: Some(fees.kamino_flash_fee_sf),
+        fixed_external_borrow_raw: fees.lamports_to_borrow_raw(
+            mandatory_lamports,
+            borrow_mint,
+            borrow_decimals,
+        ),
+        ata_borrow_raw: Some(u128::from(fees.ata_creation_lamports)),
+        jito: arbitrage_lab::JitoTerms {
+            enabled: matches!(fees.execution_mode, ExecutionMode::Jito),
+            min_tip_borrow_raw: u128::from(fees.min_jito_tip_lamports),
+            tip_share_bps: u128::from(fees.tip_share_bps),
+        },
+        execution: if fees.success_probability_bps.is_some()
+            || fees.failure_cost_lamports.is_some()
+        {
+            Some(arbitrage_lab::ExecutionExpectation {
+                success_probability_bps: fees.success_probability_bps,
+                failure_cost_borrow_raw: fees.failure_cost_lamports.and_then(|l| {
+                    fees.lamports_to_borrow_raw(l, borrow_mint, borrow_decimals)
+                }),
+            })
+        } else {
+            None
+        },
+    };
+    let pure_bounds = arbitrage_lab::BorrowBounds {
+        lo_raw: min_loan,
+        policy_cap_raw: u128::MAX,
+        reserve_available_raw: Some(hard_max),
+        required_net_profit_raw: fees.required_net_profit_raw,
+    };
+    let two_leg = TwoLegRoute {
+        leg1,
+        leg2,
+        borrow: borrow_mint,
+        mid: mid_mint,
+        now: now_ts,
+    };
+    let pure_outcome = arbitrage_lab::optimize_borrow(
+        &two_leg,
+        &pure_bounds,
+        &pure_costs,
+        &arbitrage_lab::OptimizerConfig::default(),
     );
-    let mut evals = probe.evals;
-    let reachable_max = probe.reachable_max;
-    let eff_floor = probe.first_ok.unwrap_or(min_loan);
+    let (
+        evals,
+        reachable_max,
+        best,
+        expected_net_raw,
+        success_probability_bps,
+        failure_cost_borrow_raw,
+        sizing_profitable,
+        probe_error,
+    ): (
+        usize,
+        u128,
+        Option<EvalPoint>,
+        Option<i128>,
+        Option<u128>,
+        Option<u128>,
+        bool,
+        Option<String>,
+    ) = match &pure_outcome {
+        arbitrage_lab::SizingOutcome::Optimal(opt) => {
+            let pt = evaluate_once(leg1, leg2, borrow_mint, mid_mint, opt.best_loan_raw, fees, now_ts).ok();
+            let err = if pt.is_none() {
+                Some(
+                    "pure optimizer best size failed live re-evaluation (snapshot drift)"
+                        .to_string(),
+                )
+            } else {
+                None
+            };
+            (
+                opt.evaluations_used,
+                opt.effective_hi_raw,
+                pt,
+                opt.expected_net_raw,
+                opt.success_probability_bps,
+                opt.failure_cost_borrow_raw,
+                opt.profitable,
+                err,
+            )
+        }
+        arbitrage_lab::SizingOutcome::NoFeasibleQuote {
+            evaluations_used,
+            effective_hi_raw,
+        } => (
+            *evaluations_used,
+            effective_hi_raw.unwrap_or(hard_max),
+            None,
+            None,
+            None,
+            None,
+            false,
+            Some("no feasible quote within evaluation budget at any probed size".to_string()),
+        ),
+        arbitrage_lab::SizingOutcome::UnknownCost { component } => (
+            0,
+            hard_max,
+            None,
+            None,
+            None,
+            None,
+            false,
+            Some(format!("unknown cost component: {component} (fail-closed)")),
+        ),
+        arbitrage_lab::SizingOutcome::InvalidBounds { reason } => (
+            0,
+            hard_max,
+            None,
+            None,
+            None,
+            None,
+            false,
+            Some(format!("invalid sizing bounds: {reason}")),
+        ),
+        arbitrage_lab::SizingOutcome::MissingReserve => (
+            0,
+            hard_max,
+            None,
+            None,
+            None,
+            None,
+            false,
+            Some("missing Kamino reserve availability (fail-closed)".to_string()),
+        ),
+    };
+    let _ = &pure_outcome;
 
     // Build human-readable full-liquidity curve samples (up to 100% of reachable liquidity)
     let denom = scale as f64;
@@ -1621,90 +1897,7 @@ pub fn optimize_route(
         }
     }
 
-    // 2. Coarse log-spaced scan across [first quote-valid size, reachable_max]
-    let grid_steps = 80usize;
-    let mut grid_points = Vec::with_capacity(grid_steps + 1);
-    let log_min = (eff_floor as f64).ln();
-    let log_max = (reachable_max.max(eff_floor) as f64).ln();
-    for i in 0..=grid_steps {
-        if probe.first_ok.is_none() {
-            break;
-        }
-        let frac = i as f64 / grid_steps as f64;
-        let loan = (log_min + frac * (log_max - log_min)).exp().round() as u128;
-        let loan = loan.clamp(eff_floor, reachable_max);
-        if grid_points.last().copied() != Some(loan) {
-            grid_points.push(loan);
-        }
-    }
-
-    let mut best: Option<EvalPoint> = None;
-    let mut valid_samples: Vec<(u128, i128)> = Vec::new();
-    for loan in grid_points {
-        evals += 1;
-        if let Ok(pt) = evaluate_once(leg1, leg2, borrow_mint, mid_mint, loan, fees, now_ts) {
-            valid_samples.push((loan, pt.net_profit));
-            if best.as_ref().map(|b| pt.net_profit > b.net_profit).unwrap_or(true) {
-                best = Some(pt);
-            }
-        }
-    }
-
-    // 3. Multi-peak integer ternary search refinement (handles non-unimodal bin curves!)
-    if let Some(mut cur_best) = best {
-        let peak_indices = find_promising_peak_indices(&valid_samples, 4);
-        for pk in peak_indices {
-            let mut lo = if pk > 0 {
-                valid_samples[pk - 1].0
-            } else {
-                eff_floor
-            };
-            let mut hi = if pk + 1 < valid_samples.len() {
-                valid_samples[pk + 1].0
-            } else {
-                reachable_max
-            };
-            for _ in 0..32 {
-                if hi <= lo + 10 {
-                    break;
-                }
-                let third = (hi - lo) / 3;
-                let m1 = lo + third;
-                let m2 = hi - third;
-                evals += 2;
-                let p1 = evaluate_once(leg1, leg2, borrow_mint, mid_mint, m1, fees, now_ts).ok();
-                let p2 = evaluate_once(leg1, leg2, borrow_mint, mid_mint, m2, fees, now_ts).ok();
-                match (p1, p2) {
-                    (Some(a), Some(b)) => {
-                        if a.net_profit >= b.net_profit {
-                            hi = m2;
-                            if a.net_profit > cur_best.net_profit {
-                                cur_best = a;
-                            }
-                        } else {
-                            lo = m1;
-                            if b.net_profit > cur_best.net_profit {
-                                cur_best = b;
-                            }
-                        }
-                    }
-                    (Some(a), None) => {
-                        hi = m2;
-                        if a.net_profit > cur_best.net_profit {
-                            cur_best = a;
-                        }
-                    }
-                    (None, Some(b)) => {
-                        lo = m1;
-                        if b.net_profit > cur_best.net_profit {
-                            cur_best = b;
-                        }
-                    }
-                    (None, None) => break,
-                }
-            }
-        }
-
+    if let Some(cur_best) = best {
         let denom = scale as f64;
         RouteEvaluation {
             borrow_mint: borrow_mint.to_string(),
@@ -1734,14 +1927,17 @@ pub fn optimize_route(
             gross_profit_raw: cur_best.gross_profit,
             net_profit_raw: cur_best.net_profit,
             net_profit_human: cur_best.net_profit as f64 / denom,
-            profitable: cur_best.net_profit > 0 && cur_best.loan >= min_loan,
+            expected_net_raw,
+            success_probability_bps,
+            failure_cost_borrow_raw,
+            profitable: sizing_profitable && cur_best.loan >= min_loan,
             search_evaluations: evals,
             max_reachable_loan_raw: reachable_max,
             max_reachable_loan_human: reachable_max as f64 / denom,
             liquidity_curve,
             quote_error: None,
-            note: if cur_best.net_profit > 0 && cur_best.loan >= min_loan {
-                "positive net profit on live snapshot (unsimulated, read-only)".to_string()
+            note: if sizing_profitable && cur_best.loan >= min_loan {
+                "positive objective (quoted net or executable EV) on live snapshot (unsimulated, read-only)".to_string()
             } else if cur_best.loan < min_loan {
                 format!(
                     "on-chain quote reachable only below viable-loan floor (best loan {} < floor {min_loan}); reachable ceiling {reachable_max} reported",
@@ -1788,15 +1984,18 @@ pub fn optimize_route(
             gross_profit_raw: 0,
             net_profit_raw: 0,
             net_profit_human: 0.0,
+            expected_net_raw,
+            success_probability_bps,
+            failure_cost_borrow_raw,
             profitable: false,
             search_evaluations: evals,
             max_reachable_loan_raw: reachable_max,
             max_reachable_loan_human: reachable_max as f64 / denom,
             liquidity_curve: vec![],
-            quote_error: probe.primary_error.clone(),
+            quote_error: probe_error.clone(),
             note: format!(
-                "quote failed at every probed size (down to dust floor): {}",
-                probe.primary_error.as_deref().unwrap_or("unknown quote error")
+                "pure optimizer found no feasible/profitable size: {}",
+                probe_error.as_deref().unwrap_or("unknown sizing failure")
             ),
         }
     }
@@ -1893,6 +2092,9 @@ mod tests {
             min_jito_tip_lamports: 10_000,
             ata_creation_lamports: 0,
             extra_token_2022_fee_bps: 0,
+        success_probability_bps: None,
+        failure_cost_lamports: None,
+        required_net_profit_raw: 1,
         }
     }
 

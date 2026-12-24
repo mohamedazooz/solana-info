@@ -8,6 +8,7 @@
 //! `shadow` or `dry_run`; `evaluate_route(..., allow_live_signing=true)` returns
 //! `LIVE_SIGNING_FORBIDDEN`.
 
+pub mod borrow_optimizer;
 pub mod decode;
 pub mod demo;
 pub mod dlmm;
@@ -16,7 +17,12 @@ pub mod ledger;
 pub mod math;
 pub mod optimize;
 pub mod policy;
+pub mod venues;
 
+pub use borrow_optimizer::{
+    optimize_borrow, BorrowBounds, BorrowOptimization, ExactRoute, ExecutionExpectation, JitoTerms,
+    NetCostTerms, OptimizerConfig, SizingOutcome,
+};
 pub use decode::{
     base64_decode, decode_bin_array, decode_bitmap_extension, decode_lb_pair, parse_snapshot_text,
     DecodeError, DecodedBinArray, DecodedBitmapExtension, DecodedLbPair, SnapshotBundle,

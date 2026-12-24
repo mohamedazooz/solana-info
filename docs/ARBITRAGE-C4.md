@@ -151,3 +151,34 @@ Snapshot(slot=531681263, accounts={...})
 | Transaction V1 هو المسار المعتمد في `SOLANA-HFT` (تصميمات v0+ALT أقدم) | `TxVersion::V1` افتراضي + حدود ٤٠٩٦/٦٤ | `policy.rs` |
 | معرّفات إنتاج Rust: `dlmm-sdk@1532e540…` و`klend@686913ee…` | مثبّتة في `SDK_PINS.md` و`sdk-pins.json` | `arbitrage-lab/` |
 
+---
+
+## ٨) محرّك حجم الاقتراض التكيّفي — `BorrowOptimizer` (2026-12-24)
+
+قرار معماري: تحجيم القرض مستقل عن اكتشاف الفرص. محرّك الاكتشاف يختار المسار، و`borrow_optimizer::optimize_borrow` يختار حجم القرض `L* = argmax P_net(L)` لهذا المسار.
+
+| البند | القرار | المكان |
+|---|---|---|
+| دالة الهدف | **Quoted Net Profit فقط**: `Q(L)−L−flash(L)−fixed−ATA−jito(L)` بوحدة عملة الاقتراض؛ رسوم الـ pool/Transfer مضمّنة في `Q` ولا تُخصم مرتين. الـ Executable Expected (`p_s`، تكلفة الفشل) مؤجلة عمدًا | `borrow_optimizer.rs` |
+| حدود `L` | `hi = min(policy_cap, Kamino reserve, liquidity)`؛ غياب الـ reserve = `MissingReserve` (fail-closed)؛ غياب سقف السيولة = probe (exponential+binary، محسوب في الميزانية) | `BorrowBounds` |
+| البحث | geometric coarse (integer، بدون `f64`) ← مرشّحات حدود السيولة (استنفاد bin / عبور tick / clamp سعر DAMM) ← تقسيم تكيّفي حول **كل** قمم محلية (المنحنى piece-wise وغير محدّب) ← مسح ±4 حول الأفضل | `optimize_borrow` |
+| الميزانية | `max_evaluations` افتراضي **256**، سقف صلب وعدّاد دقيق (cache misses) | `OptimizerConfig` |
+| التكاليف المجهولة | `flash_fee_sf` / external / ATA كلها `Option` صريحة؛ أي `None` = `UnknownCost` — لا تتحول أبدًا لـ صفر | `NetCostTerms` |
+| المنصات (quote level) | DLMM ثنائي الرجلين (`DlmmCycleRoute`)، DAMM v2 raw-S (`DammV2Route`)، Raydium CLMM active-range فقط (`RaydiumClmmRoute` يرفض ما بعد tick التالية)، Raydium CPMM net-vault (`RaydiumCpmmRoute`)، تركيب multi-hop (`MultiHopRoute`) | `venues.rs` |
+| التحقق الحي | `live-probe --simulate-positive` يبني Tx V1 غير موقّعة ويستدعي `simulateTransaction` فعليًا (قراءة فقط، بلا توقيع/بث) ويطبع النتيجة الحقيقية | `live-probe/src/main.rs`, `rpc.rs` |
+
+فجوات صريحة متبقية: مشي ticks متعددة في CLMM، اكتشاف/فك حسابات CPMM في live-probe (AmmConfig)، discriminators تعليمات الـ swap لكل منصة في `tx_builder` (حاليًا DLMM disc للجميع)، وهدف الـ Expected Value. الـ skill الحاكم: `adaptive-borrow-optimizer`.
+
+### تحديث المرحلة الثانية (2026-12-24 لاحقًا) — إغلاق الفجوات
+
+| الفجوة | الإغلاق | المكان |
+|---|---|---|
+| Executable Expected Value | `ExecutionExpectation{p_s_bps, C_f}` صريحان؛ الهدف النشط `E[P]=p_s·P_net−(1−p_s)·C_f`؛ مجهول = `UnknownCost` fail-closed؛ بوابة `required_net_profit_raw` من Policy (min + safety margin) | `borrow_optimizer.rs` |
+| CLMM multi-tick | `RaydiumClmmMultiTickRoute`: عبور ticks بـ `liquidity_net` بإشارة الاتجاه، dynamic fee مكافئي بحد 10%، فشل مغلق خارج الـ ticks المجلبة ما لم `complete=true` | `venues.rs` |
+| CPMM حي في live-probe | `LivePool::RaydiumCpmm` + فك `AmmConfig` (236B) + أرصدة vaults صافية؛ `venue_quote_supported` يشمل CPMM | `live-probe/src/{raydium,optimizer,main,discovery}.rs` |
+| CLMM ticks حية | جلب tick arrays المجاورة (±2) وفك boundaries (`TickArrayState` 10240B) في مسارات اللقطة | `live-probe/src/{raydium,main}.rs` |
+| ربط optimize_route | التحجيم كاملًا عبر `optimize_borrow` النقي (حذف f64 log-grid/ternary من مسار التحجيم؛ f64 للعرض فقط) + حقول EV في `RouteEvaluation` وخيارات CLI | `live-probe/src/{optimizer,main}.rs` |
+| discriminators لكل منصة | DLMM/DAMM legacy `swap`، CPMM `swap_base_input`، CLMM `swap_v2` (41B)؛ metas اتجاهية كاملة لكل منصة (IDL-verified orders) | `live-probe/src/{tx_builder,main}.rs` |
+
+فجوات متبقية بصراحة: مطابقة limit orders داخل CLMM غير مُنمذجة في الـ quote (LP curve فقط)، DLMM/DAMM يستخدمان legacy `swap` لا `swap2` (قيود Token-2022 hooks)، `p_s` مدخل صريح لا صيغة هبوط مُخترعة، ونتيجة التشغيل الحي تُبلَّغ حرفيًا في تقرير التسليم.
+
