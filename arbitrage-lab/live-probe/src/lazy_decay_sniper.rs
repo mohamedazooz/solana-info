@@ -1,4 +1,4 @@
-﻿//! `LazyDecayClockSniper` — Exploits Meteora DLMM's lazy volatility fee decay.
+//! `LazyDecayClockSniper` — Exploits Meteora DLMM's lazy volatility fee decay.
 //!
 //! When a large swap spikes `volatility_accumulator`, reactive MEV bots reject the
 //! cycle because `spread < base_fee + variable_fee`. Because DLMM decays volatility
@@ -230,8 +230,12 @@ pub fn find_earliest_fee_decay_window(
         return None;
     }
     let (_, fee_now) = dlmm_fee_rate_at_timestamp(params, now_ts).ok()?;
-    let t_filter = params.last_update_timestamp.saturating_add(i64::from(params.filter_period));
-    let t_decay = params.last_update_timestamp.saturating_add(i64::from(params.decay_period));
+    let t_filter = params
+        .last_update_timestamp
+        .saturating_add(i64::from(params.filter_period));
+    let t_decay = params
+        .last_update_timestamp
+        .saturating_add(i64::from(params.decay_period));
     let min_drop_1e9 = 100_000u128; // >= 1.0 bps fee drop
 
     if t_filter > now_ts {
@@ -273,7 +277,7 @@ mod tests {
             protocol_share_bps: 1_000,
             has_referral: false,
             limit_order_mode: false,
-            fee_on_input: true,
+            collect_fee_mode: 0,
         }
     }
 

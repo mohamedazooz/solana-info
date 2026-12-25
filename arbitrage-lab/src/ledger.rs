@@ -101,7 +101,7 @@ impl FeeLedger {
             .iter()
             .filter(|c| !c.embedded_in_quote && !c.is_unknown() && c.token == token)
             .map(|c| c.amount_raw.unwrap_or(0))
-            .sum()
+            .fold(0u128, |acc, v| acc.saturating_add(v))
     }
 
     pub fn has_multiple_tokens(&self) -> bool {
@@ -178,7 +178,9 @@ pub fn lamports_to_quote(lamports: u64, costs: &ExecutionCosts) -> Result<Option
     if price == 0 {
         return Err(MathError::DenominatorZero);
     }
-    Ok(Some((u128::from(lamports) * price) >> 64))
+    // Checked: an overflowing conversion is "unknown" (None), never a
+    // panic and never a wrapped fabricated amount.
+    Ok(u128::from(lamports).checked_mul(price).map(|v| v >> 64))
 }
 
 pub const SOURCE_ENGINE: &str =

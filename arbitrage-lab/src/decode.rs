@@ -168,15 +168,13 @@ pub fn decode_lb_pair(data: &[u8]) -> Result<DecodedLbPair, DecodeError> {
             })
         }
     };
-    let fee_on_input = match collect_fee_mode {
-        0 => true,  // InputOnly (classic lb_clmm)
-        1 => false, // OnlyY
-        _ => {
-            return Err(DecodeError::InvalidField {
-                field: "collect_fee_mode",
-            })
-        }
-    };
+    // Store the raw mode byte; the fee side is direction-dependent for
+    // OnlyY (see `LbPairParams::fee_on_input_for`).
+    if collect_fee_mode > 1 {
+        return Err(DecodeError::InvalidField {
+            field: "collect_fee_mode",
+        });
+    }
     if protocol_share_bps > 2_500 {
         return Err(DecodeError::InvalidField {
             field: "protocol_share",
@@ -217,7 +215,7 @@ pub fn decode_lb_pair(data: &[u8]) -> Result<DecodedLbPair, DecodeError> {
             protocol_share_bps,
             has_referral: false,
             limit_order_mode,
-            fee_on_input,
+            collect_fee_mode,
         },
         token_x_mint: pubkey_at(b, 80),
         token_y_mint: pubkey_at(b, 112),
@@ -239,6 +237,10 @@ pub struct DecodedBin {
     pub price_q64: u128,
     pub liquidity_supply: u128,
     pub open_order_amount: u128,
+    /// Bin offset 128 (widened u64), mirrors `BinState`.
+    pub processed_order_remaining_amount: u128,
+    /// Bin offset 140 flag, mirrors `BinState`.
+    pub limit_order_ask_side: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -272,6 +274,8 @@ pub fn decode_bin_array(data: &[u8]) -> Result<DecodedBinArray, DecodeError> {
             price_q64: u128_at(b, o + 16),
             liquidity_supply: u128_at(b, o + 32),
             open_order_amount: u128::from(u64_at(b, o + 112)),
+            processed_order_remaining_amount: u128::from(u64_at(b, o + 128)),
+            limit_order_ask_side: u8_at(b, o + 140) != 0,
         });
     }
     Ok(DecodedBinArray {
@@ -347,6 +351,8 @@ impl SnapshotBundle {
                         amount_y: bin.amount_y,
                         liquidity_supply: bin.liquidity_supply,
                         open_order_amount: bin.open_order_amount,
+                        processed_order_remaining_amount: bin.processed_order_remaining_amount,
+                        limit_order_ask_side: bin.limit_order_ask_side,
                     },
                 );
             }
@@ -376,8 +382,8 @@ impl SnapshotBundle {
             swap_for_y,
             now,
             max_bins,
-            0,
-            0,
+            (0, None),
+            (0, None),
         )
     }
 }

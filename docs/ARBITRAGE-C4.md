@@ -182,3 +182,98 @@ Snapshot(slot=531681263, accounts={...})
 
 فجوات متبقية بصراحة: مطابقة limit orders داخل CLMM غير مُنمذجة في الـ quote (LP curve فقط)، DLMM/DAMM يستخدمان legacy `swap` لا `swap2` (قيود Token-2022 hooks)، `p_s` مدخل صريح لا صيغة هبوط مُخترعة، ونتيجة التشغيل الحي تُبلَّغ حرفيًا في تقرير التسليم.
 
+---
+
+## ٩) إغلاق المراحل 0←2 (2026-12-24، قرار مستخدم: بلا سقف اصطناعي)
+
+| المرحلة | الإغلاق | المكان |
+|---|---|---|
+| 0 — سلامة البناء | الترجمة كانت سليمة أصلًا (75 اختبارًا حيًا)؛ أخطاء «الـ11» كانت Clippy لا ترجمة، وادعاء تكرار `read_i32` داخل `raydium.rs` غير دقيق (تعريف واحد في كل من `decode.rs` و`raydium.rs`). أُصلحت 5 مخالفات Clippy نقية + 11 حية؛ الآن `cargo test` (55 نقي + 77 حي) و`clippy -D warnings` نظيفة في الكرايتين. حُفظ الـ WIP السابق في commit `e4202d9` قبل أي إصلاح | `borrow_optimizer.rs`, `live-probe/src/{decode,tx_builder,ws_stream,main,optimizer}.rs` |
+| 1 — توحيد المحسّن | `verify_multi_hop_cycle` لم يعد يستخدم log-grid/ternary؛ التحجيم الآن عبر `optimize_borrow` نفسه (مسار 2-leg وmulti-hop بمحرك واحد)، مع إعادة تقييم الحجم الفائز عبر `eval_cycle` للدفتر. `MultiHopRoute` يحوّل حدود وسقف كل leg لاحق إلى وحدات اقتراض بعكسٍ‏ (inverse quotes) عبر البادئة، مع مرشّحات `x−1/x/x+1`؛ السقف متحقق منه بالبناء (أكبر مدخل مُقاس فعليًا داخل حد الـ leg). لا سقف سياسة اصطناعي: `policy_cap=u128::MAX` في المسارين، والسقف الفعلي = min(الاحتياطي، سيولة المسار) | `venues.rs` (`invert_prefix_*`), `live-probe/src/optimizer.rs` (`LiveCycleRoute`) |
+| 1 — قبول مزدوج | اختبار exhaustive مرجعي مستقل: مطابقة تامة مع الحل الشامل على المجال المختبر (قمة عند حدّ leg لاحق لا يصلها المحسّن إلا عبر العكس)، إضافة إلى هامش الربح المطلوب | `tests/arbitrage_borrow_optimizer.rs` |
+| 2 — DLMM differential | `DlmmCycleRoute` النقي يطابق `LivePool::Dlmm` الحي **تطابقًا تامًا** (0 raw) عند تساوي الأسعار/الحالات، عبر أحجام أحادية ومتعددة bins وحالة اللا-سيولة | `live-probe/src/optimizer.rs` (اختبار) |
+| 2 — DAMM v2 differential | `DammV2Route` يطابق `quote_damm_v2_exact_in` الحي تطابقًا تامًا في الاتجاهين، مع/بدون رسوم ديناميكية، شاملًا تشبّع حدود السعر `sqrt_min/max` ورتابة الخرج | `live-probe/src/optimizer.rs` (اختبار) |
+| 2 — CLMM حدود دقيقة | عند حدّ tick الأول: تطابق تام مع مسار active-range تحت العبور، استمرار segment ثانٍ فوقه، رتابة عبر النطاق، و`final_out(b1+1)=None` عند نقص البيانات (fail-closed) | `tests/arbitrage_borrow_optimizer.rs` |
+| 2 — CPMM Token-2022 | أُضيف سقف `maximum_fee` (`token_*_t22_max_fee_raw`) واختيار فترة الـ epoch (`transfer_fee_terms_for_epoch`، الأحدث عند بلوغ epochها) في النقي والحي؛ رسوم التحويل تُحسب وتُقصم عند الدخول والخروج. التقريب الحالي ceil (متحفظ، انحراف ≤1 raw عن صيغة floor في الكتالوج — بانتظار مصدر SPL). الجلب الحي لشروط المينت (فك `TransferFeeConfig`) مؤجل للمرحلة 3؛ حتى حينها يمرّر المسار الحي `(0, MAX)` صراحة بدل صفر مضمن | `venues.rs`, `live-probe/src/{raydium,optimizer,main}.rs` |
+
+فجوات متبقية بصراحة بعد هذه الدفعة: (1) جلب وفك شروط Token-2022 من حسابات المينت في اللقطة الحية (مرحلة 3)؛ (2) مطابقة limit orders في CLMM؛ (3) ‏`cargo fmt --check` متسخ مسبقًا في live-probe كاملًا (مئات الفروقات قبل هذه الدفعة) — لم يُعاد تنسيق شامل عمدًا لتجنّب ضجيج غير مرتبط؛ (4) لم تُبنَ معاملات حقيقية ولم تُوقَّع/تُبثّ — القراءة فقط كما هو مقيّد.
+
+---
+
+## ١٠) إغلاق فجوات ما بعد المراحل 0←2 (2026-12-24، دفعة «سدّ كل الفجوات»)
+
+| الفجوة | الإغلاق | الدليل |
+|---|---|---|
+| جلب شروط Token-2022 حيًا | `decode_mint_transfer_fee_terms`/`mint_transfer_fee_terms` في `decode.rs` (TLV من offset 166، نوع 1، قيم 108B؛ layout **SOURCE_CODE_VERIFIED** من `spl-token-2022-interface 3.1.1` المحلي: authorities 32+32 بلا tag ‏(MaybeNull transparent)، withheld@64، older@72، newer@90)؛ الربط في `build_cpmm_live_pools`: مينتات Token-2022 تُجلب وتُفكّ بشروط epoch من `getEpoch` (`rpc::get_current_epoch`)، وأي فشل (حساب مفقود/epoch مجهول/TLV مشوّه) **يتخطّى الـ pool** — لا تسعير CPMM برسوم مجهولة أبدًا. مينتات الـ legacy (`token_*_program` من PoolState) لا تحتاج جلبًا | `live-probe/src/{decode,rpc,main}.rs`؛ 3 اختبارات decode جديدة |
+| تقريب رسوم T22 ‏(ceil مقابل floor) | **حُسمت لصالح ceil**: `TransferFee::calculate_fee` في المصدر الرسمي نفسه = `min(ceil(amount×bps/10⁴) maximum_fee)` — صيغة الكتالوج (floor) مُبطَلة بهذا المصدر. أُضيف اختبار مبلغ فردي (150.01←151) | `venues.rs` (`capped_t22_fee`) + اختبار نقي |
+| مطابقة limit orders في Raydium CLMM | نُمذجت في `RaydiumClmmMultiTickRoute` بترتيب محاكي الـ SDK الرسمي (`swapSimulator.ts`: خطوة LP إلى الـ tick ← `matchLimitOrder` عند سعر الـ tick الدقيق ← تطبيق `liquidity_net` عند استنفاد الكوهورت): قدرة الصانع بوحدات مخرج التاجر (`orders_amount+part_filled`)، تحويلان بسعري floor/ceil كما في `getLimitOrderOutput/Input`، وحدود/سقف يشملان استهلاك الصانع. فكّ حي: `orders_amount@124` + `part_filled@132` في `TickState` (SDK `TickLayout`)، وtick بلا سيولة LP لكن بأوامر يُحتسب initialized. اختبار يدوي نظيف عند سعر 1.0 (استنفاد دقيق عند +500_000، وفشل مغلق عند +500_001) | `venues.rs`, `live-probe/src/raydium.rs` (+ربط main.rs المتزامن) |
+| إثبات ربح حي | **مُحاوَل فعليًا وقُرئ حرفيًا**: تشغيل قراءة-فقط واحد محدود (`--watch-secs 5 --simulate-positive`، pipeline ~196s، discovery ~175s، exit 0): النتيجة `"best_route": null` و`no positive arbitrage spread after all live fees`، وبوابة المحاكاة لم تُفعّل لغياب أي مسار مربح صافيًا. صفر فرص مثبتة في هذه النافذة — وهو الحكم الصحيح، لا إشارة وهمية | خرج التشغيل في جلسة التنفيذ (غير مُلزَم في المستودع) |
+
+حالة التحقق وقت الإغلاق: نقية **57 اختبارًا** (23 محسّن) + حية **80 اختبارًا**، وClippy `-D warnings` نظيف في الكرايتين. **تنبيه تشغيلي:** لوحظت جلسة متزامنة أخرى تعدّل `main.rs`/`tx_builder.rs` وتشغّل الثنائي أثناء هذه الدفعة؛ دُمجت تعديلاتها (فكّ حقول الأوامر + ربطها في `main.rs`) دون فقدان أي عمل، وبقيت الحالة المشتركة خضراء كاملة — لكن يُنصح بعدم تشغيل جلستين كاتبتين على نفس الشجرة، ومراجعة أي عمل متزامن غير مُلزَم قبل الـ commit الختامي.
+
+---
+
+## ١١) مراجعة اتجاهات الأربتراج/السواب/السيولة (2026-12-24)
+
+تتبّع كامل لقرارات الاتجاه: توجيه الـ route ← اتجاه السواب لكل منصة ← اتجاه مشي السيولة (bins/ticks) ← جانب اقتطاع الرسوم.
+
+**سليم كما هو (مُتحقق بالقراءة + اختبارات differential):**
+
+| الاتجاه | الحكم |
+|---|---|
+| DLMM bins | `swap_for_y` ‏(X→Y) يمشي تنازليًا مستهلكًا `amount_y`؛ العكس تصاعديًا مستهلكًا `amount_x` — نقي وحي متطابقان، وسعر الـ bin ‏`P=(1+step)^id` ‏(Y لكل X). الجلب الاتجاهي في `main.rs` يعكس نفس التوجيه (input=X ← اتجاه −1) |
+| DLMM cycle | `cycle_quote` يعكس الاتجاه في الرجل الثانية (`!forward_is_x_to_y`)؛ شرط التوجيه الموحّد للبركيتين موثّق الآن على `DlmmCycleRoute` (المسار الحي محصّن لأنه يوزّع حسب الـ input mint الفعلي ويرفض عدم التطابق) |
+| DAMM v2 | ‏A→B ينزّل ‏√P ويخرج B ‏(`L(S−S')/2¹²⁸`)؛ B→A يرفعه — differential تام في الاتجاهين شاملًا التشبع |
+| CLMM ticks | ‏`zero_for_one` ‏(token0→token1) ينزّل السعر؛ عبور الـ tick صعودًا `L+=liquidity_net` وهبوطًا `L−=`؛ ترتيب الـ ticks المجلبة الأقرب أولًا في الاتجاهين؛ ‏`fee_on` ‏(عمل متزامن): ‏FromInput/Token0Only/Token1Only باتجاه رسوم صحيح حسب `isFeeOnInput` |
+| CPMM vaults | ‏`input_is_0` يبدّل (in,out) والرسوم المعلّقة بالجانب الصحيح؛ رسوم التداول دائمًا على الإدخال |
+| توجيه الـ route | تسلسل التوكنات في `verify_multi_hop_cycle` + فحص الـ mint في كل hop ‏(fail-closed)؛ ‏`TwoLegRoute` يمرّر mint الوسط للرجل الثانية فتفشل التسعيرة عند أي عدم تطابق |
+
+**أخطاء اتجاه وُجدت وأُصلحت في هذه المراجعة:**
+
+| # | الخطأ | الأثر | الإصلاح |
+|---|---|---|---|
+| 1 | **رسوم creator في CPMM على المخرجات**: ‏`creator_fee_on=OnlyToken0` مع سواب 1→0 (أو العكس) كانت تُتخطى تمامًا (تُطوى في معدل الإدخال بشرط خاطئ) | مخرجات مُبالغ فيها (ربح وهمي) على تلك البرك | نموذج كامل باتجاهين في `venues.rs` (مدمجة على الإدخال بسقف واحد وتقسيم نسبي، أو مقتطعة من مخرج المنحنى بـ ceil ثم رسوم T22 على المحوَّل فعليًا) + تمرير حي من `creator_fee_on`/`enable_creator_fee` + اختبارات يدوية للاتجاهين. حُذفت نسخة CPMM المكررة في `raydium.rs` (حساب saturating متباين، غير مستخدمة إنتاجيًا) لتبقى مصدر واحد |
+| 2 | **تقلب DLMM عبر الـ bins**: النقي كان يجمع ‎+10_000‎ لكل عبور (يزيد حتى عند الاقتراب من bin المرجع)، والحي كان يعيد الحساب من المرجع الخام بلا decay | رسوم خاطئة بعد أول عبور في أنظمة الـ decay/الاتجاه نحو المرجع (انحراف محافظ غالبًا لكن غير مطابق للبرنامج) | الصيغة الموثقة `min(decayed_ref + \|index_ref−bin\|×10⁴, max)` تُعاد عند كل bin في الكرايتين (`decayed_volatility_reference`/`volatility_at`) + حدود أمامية بمعدل كل bin؛ اختبارا نقي وحي بمسار نحو المرجع عبر نافذة الـ decay |
+| 3 | **احتياطي CLMM بلا ticks مجلبة**: كان يستخرج منحنى النطاق النشط بلا سقف (تجاوز أي tick مُهيّأ تالٍ بسيولة قديمة) | مخرجات مُبالغ فيها عند عبور منتصف الـ range بلا جلب | المقيّد الآن بسعر الـ tick الأقرب بدرجة spacing في اتجاه السواب عبر المسار النقي المقيّد أصلًا (`next_tick_sqrt_price_x64`) ويفشل مغلقًا خارجه؛ اختبار اتجاهين |
+
+**متبقٍّ بصراحة:** (أ) الرسوم الديناميكية في CLMM تُمرَّر كلقطة تقلب ثابتة عند بداية السواب (عمل الجلسة المتزامنة) — محاكي الـ SDK يحدّث المتراكم عند كل حدّ spacing أثناء المشي، فالسوابات الكبيرة العابرة لعُقد كثيرة قد تُسعَّر برسوم أقل من البرنامج (اتجاه غير آمن محدود بمعدل الزيادة)؛ النمذجة الكاملة للخطوات المقيّدة بالـ spacing عمل لاحق. (ب) حدود الـ decay عند التساوي (‏`>` مقابل `>=`) في `clmm_effective_volatility` مقابل SDK — انحراف خطوة واحدة عند حدود الفترة. (ج) منصة AMM v4 أضافتها الجلسة المتزامنة أثناء هذه المراجعة (تسعيرها الأساسي بلا انعكاس اتجاه ظاهر: coin→pc يبدّل الاحتياطيين) — لم تُراجَع بعمق بعد، وتبقى metas بنائها في main من عملهم.
+
+حالة التحقق: نقية **62 اختبارًا** + حية **83 اختبارًا**، Clippy `-D warnings` نظيف في الكرايتين. الجلسة المتزامنة ما زالت تكتب في `main.rs`/`venues.rs`/`tx_builder.rs` أثناء المراجعة (أُصلح خطأ ترجمة عابر واحد في كودها بـ venues) — الحالة المشتركة خضراء عند كل فحص، لكن يُمنع الـ commit الختامي قبل علم مصير أعمالها.
+
+---
+
+## ١٢) بلان مطابقة SDK الكاملة — مراجعة مدخلات/مخرجات كل دالة (2026-12-24)
+
+المصادر المعتمدة: قاعدة المعرفة المحلية كاملة للمواضع ذات الصلة (`03-ARBITRAGE-HFT` كاملة، `02-METEORA` الأساسية، `raydium/products/{clmm,cpmm,amm-v4,algorithms}`) + مصادر SDK الرسمية الحية (MeteoraAg/dlmm-sdk commons، MeteoraAg/cp-amm، raydium-sdk-V2 swapSimulator/swapMath/pool/layout، spl-token-2022-interface 3.1.1). قاعدة العمل: أي تعارض بين المعرفة الملتقطة ومصدر SDK يُحسم لصالح SDK ويُوثَّق.
+
+| # | البند | الخلل الحالي مقابل SDK | الإصلاح |
+|---|---|---|---|
+| P1 | DAMM v2: جانب رسوم `CollectFeeMode` | كودنا يقتطع الرسوم من الإدخال دائمًا؛ البرنامج: BothToken=على المخرجات دائمًا، OnlyB/Compounding=على الإدخال فقط في B→A ‏(`FeeMode::get_fee_mode`) | مصفوفة الاتجاه في النقي والحي + سقف رسوم حسب `fee_version` (‏50%/99% من 1e9 بدل سقف DLMM ‏10%) + رفض عند تجاوز الـ clamp ‏(`amount_left>0` ⇒ `None`/Err لا تشبع) + أنماط الرسوم الأساسية (Time/MarketCap schedulers مقابل cliff ثابت) + تحديث تقلب ديناميكي عند بدء السواب (`update_references`) |
+| P2 | DLMM: ‏`fee_on_input` ومرجع التقلب وطبقات الملء | ‏(أ) القيمة المخزنة لا تعكس `CollectFeeMode::OnlyY` الاتجاهي؛ (ب) `volatility_at` لا يصفّر `index_reference=active_id` بعد `filter_period` كما في `update_references`؛ (ج) الملء النسبي بدل الطبقات MM←processed←open بعكس ‏Rounding::Up وتقسيم رسوم SDK | (أ) حقل `collect_fee_mode` + دالة لكل اتجاه؛ (ب) مرجع فعّال بعد التصفير؛ (ج) طبقات وحقول Bin كاملة (`processed@128`، ‏`ask_side@140` من Codama types) |
+| P3 | CLMM: رسوم ديناميكية داخل السواب | لقطة ثابتة عند البداية؛ المحاكي يحدّث المتراكم عند كل حدّ spacing بخطوات مقيّدة (`getSpacingBoundedPrice` + `updateDynamicFeeIndex` + `updateReference` عند البداية) | نقل كامل في المسار متعدد الـ ticks النقي (تقسيم عند حدود spacing، رسم لكل خطوة من المتراكم الحالي) وتمرير حي كامل الحقول |
+| P4 | AMM v4 | الصيغة مطابقة للوثائق؛ ينقص بوابة `status` | فكّ status@0 وبوابة القيم المسموحة للسواب |
+| P5 | مسح مدخلات/مخرجات بقية الدوال | — | فحص منهجي (rounding/overflow/fail-closed/float) على `math.rs`/`borrow_optimizer.rs`/`policy.rs`/`ledger.rs`/`engine.rs` ومسارات الاقتباس الحية، وإصلاح ما يثبت |
+
+**حالة التنفيذ (نفس اليوم):** P1 مغلق (مصفوفة جانب رسوم DAMM ‏BothToken=على المخرجات دائمًا، سقف `fee_version`، جداول Time/MarketCap، تقلب ديناميكي بـ `update_references`، رفض `amount_left>0` عند الـ clamp، وT22 بمسارين؛ فكّ حي كامل الحقول + بوابة `t22_fetched` من الجلسة المتزامنة). P2 مغلق (‏`collect_fee_mode` الاتجاهي بدل الثابت، تصفير مرجع التقلب بعد الـ filter، ملء طبقات MM←processed←open بعكس Rounding::Up وتقسيم رسوم SDK — باختبارات يدوية الطرفين ودifferential حي). P3 مغلق في النقي (مشي ديناميكي مقيّد بالـ spacing يحاكي حلقة SDK: ‏`updateReference` عند البداية، متراكم لكل خطوة فرعية، صانعون بمعدل الخطوة — مطابق لمحاكاة Python حرفية 56_842_043) والتمرير الحي الكامل من الجلسة المتزامنة؛ ملاحظة: مسار `fee_on` على المخرجات يطبق الرسوم على إجمالي المخرج (تقريب موثّق ‏DERIVED). P4 مغلق (بوابة `status` لـ AMM v4 بالقيم الموثقة 1/6/7+open_time). P5 مغلق كمسح: لا unwrap/float في مسارات التسعير النقية؛ التشبّعات المتبقية على مرشّحات حدود أو سقوف موثّقة. التحقق: نقية **67** + حية **87** اختبارًا، Clippy `-D warnings` نظيف في الكرايتين. تبقّى مفتوحًا بصراحة: جلب شروط T22 لمينتات DLMM/CLMM الحية (نفس نمط DAMM: fetched flags + fail-closed — يحتاج تمريرًا في مسارات الجلب بملفات الجلسة المتزامنة)، ومراجعة AMM v4 العميقة خارج الصيغة والبوابة، وShadow soak حسب خطة التسجيل §5.
+
+**تحديث إغلاق (نفس اليوم، دفعة «أكمل»):** جلب T22 لـ DLMM/CLMM حيًا اكتمل بالتكامل مع الجلسة المتزامنة: حقول `token_x/token_y_t22` ‏(DLMM) و`token_0/token_1_t22` ‏(CLMM) على `LivePool`، والبناءات الثلاثة لكل منصة تتخطى البركة عند غياب الشروط (fail-closed، لا تسعير صفري)، و`resolve_dlmm_t22_terms`/`resolve_clmm_t22_terms` بمالك صارم (SPL ⇒ ‏(0,MAX)، ‏T22 ⇒ فكّ epoch، غيره ⇒ غائب)؛ التطبيق: T22-إدخال مستثنى قبل رسوم البركة في كل المنصات الأربع، وT22-إخراج على المحوَّل فعليًا بعد رسوم البركة، بسقوف `maximum_fee` ‏(نقي: معاملات أزواج `(bps,Option<max>)` في DLMM ومساري CLMM، وحدود أمامية عبر `t22_gross_up_amount`). رسوم CLMM على المخرجات الآن **لكل خطوة** (LP وMaker منفصلًا) في المسار غير الديناميكي أيضًا، مطابقًا `computeSwapStep`/`matchLimitOrder`، بدل الخصم الإجمالي الختامي. التحقق: نقية **68** + حية **98** اختبارًا، Clippy نظيف في الكرايتين؛ الجلسة المتزامنة أعادت هيكلة `quote_dlmm_live` إلى `DlmmQuoteState` (بما فيه T22) أثناء الدفعة ودمجت عمل الطرفين دون فقدان — ما زال يُنصح بعدم الـ commit الختامي المختلط قبل حسم ملكية الشجرة.
+
+حالة كل بند تُحدَّث هنا عند إغلاقه. الإصلاحات السابقة (§11) تُعاد التحقق ولا تُكسر.
+
+---
+
+## ١٣) Transfer Hooks في DLMM swap2 (2026-12-24، دفعة «أكمل»)
+
+| البند | الإغلاق | الدليل |
+|---|---|---|
+| فك برنامج الـ hook | `decode_mint_transfer_hook_program`: امتداد TLV نوع 14 (64B: authority@+0، program_id@+32، enum من spl-token-2022 12.0.0)؛ برنامج صفري = hook معطّل (`None`)؛ TLV مشوّه = fail-closed | `live-probe/src/decode.rs` + اختبار offsets |
+| ترميز slices | `RemainingAccountsSlice{accounts_type u8, length u8}` بالترتيب X ثم Y (parse order من `dlmm-rust-cpi.md`)؛ الأنواع الصالحة للسواب فقط X=0/Y=1؛ غير DLMM مع slices = خطأ fail-closed | `live-probe/src/tx_builder.rs` (`encode_swap_leg_data`) + اختبار ترميز |
+| حسابات الـ hook في الـ metas | حساب برنامج الـ hook نفسه كحساب slice وحيد (نمط DLMM TS SDK عند رجوع resolve فارغًا: `getExtraAccountMetasForTransferHook`)، قبل الـ bin arrays؛ الـ slices تصل للـ builder عبر `SwapLegSpec.hook_slices` و`FlashArbTxParams.leg{1,2}_hook_slices` | `live-probe/src/main.rs` (DLMM metas + composer) |
+| قبول الـ composer | مينت intermediate مُهيّأ يُقبل فقط بين رجلَي DLMM؛ غير ذلك رفض fail-closed. DLMM مع مينتات T22 تُقبل فقط برسوم تحويل صفرية حالية (فك epoch-selected) | `live-probe/src/main.rs` |
+
+**حدود صريحة:** الـ hooks التي تحتاج `ExtraAccountMetaList` PDAs محلولة (اكتشاف بمحاكاة متكررة كما في `resolveExtraAccountMetasForExecute`) غير مُنمذجة — محاكاتها تفشل مغلقًا عند التنفيذ بدل بناء ناقص صامت. التحقق الحي لمسار hook فعلي لم يُجرَّب بعد (لا بركة DLMM مُهيأة في المسار الثابت الحالي).
+
+## Addendum — 2026-12-24 end-to-end audit
+
+Full audit (knowledge ingestion, CodeRabbit rounds 1-2, optimizer/accounting parity fixes, Kamino/TxV1 verification, bounded live read-only runs) is recorded in: `KNOWLEDGE-BASE-INDEX.md`, `ONLINE-RESEARCH-SOURCES.md`, `ARCHITECTURE-AUDIT.md`, `KAMINO-FLASH-LOAN-VERIFICATION.md`, `DYNAMIC-BORROW-OPTIMIZER.md`, `PROFIT-ACCOUNTING-SPEC.md`, `DLMM-FEE-DECAY-RESEARCH.md`, `TRANSACTION-V1-VERIFICATION.md`, `TEST-RESULTS.md`, `IMPLEMENTATION-CHANGELOG.md`, `FINAL-READINESS-REPORT.md` (all in `docs/`). Headline: DAMM B->A bound, CLMM limit-order inverse, ledger/objective parity, snapshot required-accounts expansion, getEpochInfo repair, WS reload/invalidation, and ATA PnL treatment corrected (recoverable rent excluded; payer funding separate) with regression tests (pure 71 + live 109 passing, clippy/fmt clean); Orca/Phoenix/PumpSwap remain absent; no live simulation achieved (zero profitable routes in both bounded runs, fail-closed NOT_ATTEMPTED).
+

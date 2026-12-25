@@ -119,7 +119,9 @@ fn lb_pair_offsets_and_live_protocol_share() {
     assert_eq!(d.params.protocol_share_bps, 750);
     assert_eq!(d.params.active_id, 0);
     assert_eq!(d.params.bin_step_bps, 25);
-    assert!(d.params.fee_on_input);
+    assert_eq!(d.params.collect_fee_mode, 0);
+    assert!(d.params.fee_on_input_for(true));
+    assert!(d.params.fee_on_input_for(false));
     assert!(!d.params.limit_order_mode);
     assert_eq!(d.pair_type, 3);
 }
@@ -150,6 +152,18 @@ fn lb_pair_rejects_truncated_bad_disc_disabled_and_bad_modes() {
             field: "collect_fee_mode"
         })
     );
+}
+
+#[test]
+fn bin_array_decodes_processed_order_amount_and_ask_side() {
+    let mut raw = make_bin_array(0, POOL, &[]);
+    let bin_offset = 8 + 48;
+    raw[bin_offset + 128..bin_offset + 136].copy_from_slice(&777u64.to_le_bytes());
+    raw[bin_offset + 140] = 1;
+
+    let decoded = decode_bin_array(&raw).unwrap();
+    assert_eq!(decoded.bins[0].processed_order_remaining_amount, 777);
+    assert!(decoded.bins[0].limit_order_ask_side);
 }
 
 #[test]

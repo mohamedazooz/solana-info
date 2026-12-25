@@ -23,7 +23,7 @@ fn quote(leg_id: &str, output: Option<u128>, slot: Option<u64>) -> NormalizedQuo
         consumed_input_raw: 1_000,
         amount_left_raw: 0,
         fee_token: "Y".to_string(),
-        fee_on_input: true,
+        fee_on_input: false,
         fee_rate_precision: FEE_DENOMINATOR,
         required_accounts: vec!["pool_a".to_string()],
         context_slot: slot,
@@ -181,6 +181,22 @@ fn embedded_fee_is_not_subtracted_twice() {
     assert!(d1.admitted() && d2.admitted());
     // d1 does not subtract the 10 raw pool fee again -> net is 10 higher
     assert_eq!(d1.net_profit_raw.unwrap() - d2.net_profit_raw.unwrap(), 10);
+}
+
+#[test]
+fn flash_fee_is_subtracted_exactly_once_in_engine_net() {
+    // Fixture arithmetic: final=2000, principal=1000, flash fee=10,
+    // pool fee=10, all other explicit components=0 (lamport costs convert
+    // to 0 raw at price_q64=1). Correct net = 2000-1000-10-10 = 980.
+    // Regression: gross was computed against repay (principal+fee) and the
+    // flash fee was then subtracted again from the explicit total (970).
+    let leg = RouteLeg {
+        quote: quote("A", Some(2_000), Some(42)),
+        instruction_index: 1,
+    };
+    let decision = eval_with(vec![leg], snapshot(Some(42)), &policy_v1());
+    assert_eq!(decision.gross_profit_raw, Some(1_000));
+    assert_eq!(decision.net_profit_raw, Some(980));
 }
 
 #[test]

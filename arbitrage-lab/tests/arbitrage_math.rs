@@ -61,7 +61,7 @@ fn dlmm_fee_included_vs_added_on_top() {
 
 #[test]
 fn dlmm_fee_split_conserves_trading_fee() {
-    let split = dlmm_fee_split(10_000, 1_000, true, 0).unwrap();
+    let split = dlmm_fee_split(10_000, 1_000, true, 10_000, 10_000, false).unwrap();
     assert_eq!(split.mm_lp_fee, 9_000);
     assert_eq!(split.protocol_treasury_fee, 800);
     assert_eq!(split.host_fee, 200);
@@ -74,15 +74,15 @@ fn dlmm_fee_split_conserves_trading_fee() {
         10_000
     );
 
-    let no_ref = dlmm_fee_split(10_000, 1_000, false, 0).unwrap();
+    let no_ref = dlmm_fee_split(10_000, 1_000, false, 10_000, 10_000, false).unwrap();
     assert_eq!(no_ref.host_fee, 0);
     assert_eq!(no_ref.protocol_treasury_fee, 1_000);
 
-    let launch = dlmm_fee_split(10_000, 2_000, false, 0).unwrap();
+    let launch = dlmm_fee_split(10_000, 2_000, false, 10_000, 10_000, false).unwrap();
     assert_eq!(launch.mm_lp_fee, 8_000);
     assert_eq!(launch.protocol_treasury_fee, 2_000);
 
-    let mixed = dlmm_fee_split(10_000, 1_000, false, 4_000).unwrap();
+    let mixed = dlmm_fee_split(10_000, 1_000, false, 6_000, 10_000, true).unwrap();
     assert_eq!(mixed.limit_order_maker_fee, 2_000);
     assert_eq!(mixed.mm_lp_fee, 5_400);
     assert_eq!(
@@ -116,4 +116,24 @@ fn kamino_flash_fee_matches_u68f60_half_away_from_zero() {
         kamino_flash_loan_fee(1_000_000, KAMINO_FLASH_FEE_SCALE as u64),
         Err(MathError::BorrowTooSmall)
     );
+}
+
+#[test]
+fn lamports_to_quote_overflow_is_unknown_not_panic_or_wrap() {
+    use arbitrage_lab::ledger::{lamports_to_quote, ExecutionCosts};
+    let costs = ExecutionCosts {
+        base_network_fee_lamports: 0,
+        priority_fee_lamports: 0,
+        jito_tip_lamports: 0,
+        resource_fee_lamports: 0,
+        // Absurd same-snapshot price: u64::MAX lamports * price overflows u128.
+        sol_quote_price_q64: Some(u128::MAX),
+        quote_token: "WSOL".to_string(),
+    };
+    assert_eq!(lamports_to_quote(u64::MAX, &costs).unwrap(), None);
+    let sane = ExecutionCosts {
+        sol_quote_price_q64: Some(Q64), // 1 quote raw per lamport
+        ..costs
+    };
+    assert_eq!(lamports_to_quote(12_345, &sane).unwrap(), Some(12_345));
 }

@@ -233,9 +233,12 @@ pub fn evaluate_route(
                 reasons.insert(RejectionCode::FlashLoanRepayInsufficient);
             }
         }
-        let base_cost = repay.unwrap_or(initial);
+        // Gross is measured against principal only (`initial`); the flash
+        // fee is subtracted exactly once via the explicit ledger total
+        // below (`embedded_in_quote: false`). Using `repay`
+        // (principal + fee) here would double-count the flash fee.
         let to_i128 = |v: u128| i128::try_from(v).unwrap_or(i128::MAX);
-        let gross = to_i128(final_out) - to_i128(base_cost);
+        let gross = to_i128(final_out) - to_i128(initial);
         gross_profit_raw = Some(gross);
         if ledger.unknown_components().is_empty() {
             let explicit = ledger.explicit_total_raw(&quote_token);

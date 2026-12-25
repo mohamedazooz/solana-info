@@ -51,7 +51,29 @@ impl MarketSnapshot {
         }
     }
 
-    pub fn record_account(&mut self, pubkey: &str, slot: u64, owner: &str, data_len: usize, source: &str) {
+    /// Discard non-authoritative warm-up observations before a route's final
+    /// atomic response is recorded. This snapshot is route-local; after reset,
+    /// only accounts from the final one-request response may qualify the route.
+    pub fn clear_accounts(&mut self) {
+        self.accounts.clear();
+        self.recompute_summary();
+    }
+
+    /// Record a confirmed null account response. A missing optional
+    /// BitmapExtension is still an observed on-chain state; keeping it distinct
+    /// from an unrequested/missing observation lets route checks remain complete.
+    pub fn record_absent_account(&mut self, pubkey: &str, slot: u64, source: &str) {
+        self.record_account(pubkey, slot, "ABSENT", 0, source);
+    }
+
+    pub fn record_account(
+        &mut self,
+        pubkey: &str,
+        slot: u64,
+        owner: &str,
+        data_len: usize,
+        source: &str,
+    ) {
         let now_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
@@ -151,7 +173,10 @@ impl MarketSnapshot {
         let (complete, reason) = if require_single_source && !single_source {
             (
                 false,
-                Some(format!("route accounts span {} distinct sources", srcs.len())),
+                Some(format!(
+                    "route accounts span {} distinct sources",
+                    srcs.len()
+                )),
             )
         } else if spread > max_allowed_slot_spread {
             (
@@ -206,6 +231,16 @@ mod tests {
         snap.record_account("pool_a", 100, "owner", 884, "http:SHYFT");
         snap.record_account("pool_b", 100, "owner", 884, "http:SHYFT");
         snap.record_account("pool_c", 107, "owner", 884, "http:SHYFT");
+        snap.record_account("pool_d", 104, "owner", 884, "http:SHYFT");
+
+        let within_four =
+            snap.check_route_consistency(&["pool_a".into(), "pool_d".into()], 4, true);
+        assert!(within_four.complete);
+        assert_eq!(within_four.slot_spread, 4);
+
+        let over_four = snap.check_route_consistency(&["pool_a".into(), "pool_d".into()], 3, true);
+        assert!(!over_four.complete);
+        assert_eq!(over_four.slot_spread, 4);
 
         let ok = snap.check_route_consistency(&["pool_a".into(), "pool_b".into()], 0, true);
         assert!(ok.complete);
@@ -215,7 +250,8 @@ mod tests {
         assert!(!skewed.complete);
         assert_eq!(skewed.slot_spread, 7);
 
-        let missing = snap.check_route_consistency(&["pool_a".into(), "pool_missing".into()], 0, true);
+        let missing =
+            snap.check_route_consistency(&["pool_a".into(), "pool_missing".into()], 0, true);
         assert!(!missing.complete);
         assert_eq!(missing.missing_accounts, vec!["pool_missing"]);
 
@@ -223,6 +259,43 @@ mod tests {
         let mixed_src = snap.check_route_consistency(&["pool_a".into(), "pool_b".into()], 0, true);
         assert!(!mixed_src.complete);
         assert!(!mixed_src.single_source);
+    }
+
+    #[test]
+    fn confirmed_absent_optional_account_counts_as_observed_snapshot_state() {
+        let mut snap = MarketSnapshot::new(3);
+        snap.record_account("lb_pair", 500, "Meteora", 900, "http:RPC_A");
+        snap.record_absent_account("bitmap_extension", 500, "http:RPC_A");
+
+        let check =
+            snap.check_route_consistency(&["lb_pair".into(), "bitmap_extension".into()], 0, true);
+        assert!(check.complete);
+        assert_eq!(check.min_slot, 500);
+        assert_eq!(check.max_slot, 500);
+        assert_eq!(
+            snap.accounts
+                .get("bitmap_extension")
+                .map(|account| account.owner.as_str()),
+            Some("ABSENT")
+        );
+    }
+
+    #[test]
+    fn clear_accounts_discards_warmup_versions_before_atomic_route_snapshot() {
+        let mut snap = MarketSnapshot::new(4);
+        snap.record_account("pool", 510, "owner", 900, "http:RPC_A");
+        snap.record_account("bin", 514, "owner", 900, "http:RPC_A");
+        snap.clear_accounts();
+
+        // A final atomic response may come from a slightly lagging RPC backend.
+        // After clearing warm-up observations, every final-response slot is used.
+        snap.record_account("pool", 508, "owner", 900, "http:RPC_A");
+        snap.record_account("bin", 508, "owner", 900, "http:RPC_A");
+        let check = snap.check_route_consistency(&["pool".into(), "bin".into()], 4, true);
+        assert!(check.complete);
+        assert_eq!(check.min_slot, 508);
+        assert_eq!(check.max_slot, 508);
+        assert_eq!(snap.accounts_count, 2);
     }
 
     #[test]

@@ -139,8 +139,8 @@ pub fn cycle_quote(
         forward_is_x_to_y,
         now,
         max_bins,
-        0,
-        0,
+        (0, None),
+        (0, None),
     )
     .ok()?;
     if forward.amount_left_raw != 0 || forward.output_after_transfer_fee_raw == 0 {
@@ -153,8 +153,8 @@ pub fn cycle_quote(
         !forward_is_x_to_y,
         now,
         max_bins,
-        0,
-        0,
+        (0, None),
+        (0, None),
     )
     .ok()?;
     if backward.amount_left_raw != 0 {

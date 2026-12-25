@@ -19,7 +19,7 @@ use crate::math::{
     bin_price_q64, dlmm_fee_amount, dlmm_fee_split, dlmm_swap_in_bin, dlmm_total_fee_rate,
     FeeSplit, DLMM_MAX_FEE_RATE,
 };
-use crate::policy::{ceil_div_u128, EvidenceLabel};
+use crate::policy::EvidenceLabel;
 
 pub const MAX_BIN_PER_ARRAY: i64 = 70; // 04-REFERENCES/dlmm.md:9136-9139, 02-METEORA/dlmm-accounts.md:136
 pub const BIN_ARRAY_BITMAP_SIZE: i64 = 512; // inline bitmap covers -512..=511 (dlmm.md:9081-9084)
@@ -100,9 +100,25 @@ pub struct LbPairParams {
     pub has_referral: bool,
     /// `function_type == 2` (limit order) vs `1` (liquidity mining).
     pub limit_order_mode: bool,
-    /// `collect_fee_mode`: classic 0 = InputOnly (fee on input), 1 = OnlyY.
-    /// Runtime direction is confirmed by `Swap2Evt.fees_on_input` / `fees_on_token_x`.
-    pub fee_on_input: bool,
+    /// `collect_fee_mode`: classic 0 = InputOnly, 1 = OnlyY.
+    /// The fee side is DIRECTION-dependent for OnlyY (fee taken in token
+    /// Y: on input when Y is input, on output when Y is output) — see
+    /// `fee_on_input_for`. Stored raw byte (0/1 validated at decode).
+    pub collect_fee_mode: u8,
+}
+
+impl LbPairParams {
+    /// Whether the trading fee is charged on the swap input for this
+    /// direction (cp-amm/dlmm-sdk `LbPair::fee_on_input(swap_for_y)`):
+    /// InputOnly(0) => always input; OnlyY(1) => input iff Y is the
+    /// input token (`!swap_for_y`); unknown mode => input (SDK default
+    /// on failed enum conversion).
+    pub fn fee_on_input_for(&self, swap_for_y: bool) -> bool {
+        match self.collect_fee_mode {
+            1 => !swap_for_y,
+            _ => true,
+        }
+    }
 }
 
 impl LbPairParams {
@@ -120,19 +136,46 @@ impl LbPairParams {
             .ok_or(DlmmError::Overflow)
     }
 
-    /// Update volatility reference/accumulator using elapsed time
-    /// (`dlmm-formulas.md:97-111`). Returns the new accumulator.
-    pub fn updated_volatility(&self, now: i64) -> u128 {
+    /// Decay the volatility reference by elapsed time
+    /// (`dlmm-formulas.md:103-111`): fresh inside `filter_period`,
+    /// reduced by `reduction_factor` inside `decay_period`, else 0.
+    pub fn decayed_volatility_reference(&self, now: i64) -> u128 {
         let elapsed = now.saturating_sub(self.last_update_timestamp).max(0) as u64;
-        let reference = if elapsed < u64::from(self.filter_period) {
+        if elapsed < u64::from(self.filter_period) {
             self.volatility_reference
         } else if elapsed < u64::from(self.decay_period) {
             self.volatility_accumulator * self.reduction_factor / BASIS_POINTS
         } else {
             0
+        }
+    }
+
+    /// Volatility accumulator at `bin_id`:
+    /// `min(decayed_reference + |effective_reference − bin_id| × 10_000, max)`
+    /// — the program recomputes this per bin during a swap walk (moving
+    /// TOWARD the reference bin decreases the accumulator; it is not a
+    /// monotonic +10_000-per-crossing counter). Per SDK
+    /// `LbPair::update_references`, once `filter_period` has elapsed the
+    /// effective reference bin RESETS to the snapshot `active_id`
+    /// (distance 0 at walk start); inside the filter window the stored
+    /// `index_reference` stands.
+    pub fn volatility_at(&self, now: i64, bin_id: i32) -> u128 {
+        let elapsed = now.saturating_sub(self.last_update_timestamp).max(0) as u64;
+        let ref_bin = if elapsed >= u64::from(self.filter_period) {
+            self.active_id
+        } else {
+            self.index_reference
         };
-        let distance = i64::from(self.index_reference).abs_diff(i64::from(self.active_id)) as u128;
-        (reference + distance * BASIS_POINTS).min(self.max_volatility_accumulator)
+        let distance = i64::from(ref_bin).abs_diff(i64::from(bin_id)) as u128;
+        (self.decayed_volatility_reference(now) + distance * BASIS_POINTS)
+            .min(self.max_volatility_accumulator)
+    }
+
+    /// Update volatility reference/accumulator using elapsed time
+    /// (`dlmm-formulas.md:97-111`). Returns the new accumulator at the
+    /// snapshot's active bin.
+    pub fn updated_volatility(&self, now: i64) -> u128 {
+        self.volatility_at(now, self.active_id)
     }
 }
 
@@ -145,6 +188,12 @@ pub struct BinState {
     pub liquidity_supply: u128,
     /// Resting limit-order amount in this bin (0 for liquidity-mining pools).
     pub open_order_amount: u128,
+    /// Remaining amount of the currently-processing limit-order cohort
+    /// (Bin offset 128). Filled AFTER MM, BEFORE open orders.
+    pub processed_order_remaining_amount: u128,
+    /// `limit_order_ask_side` flag (Bin offset 140): ask-side orders fill
+    /// on Y->X swaps, bid-side on X->Y swaps.
+    pub limit_order_ask_side: bool,
 }
 
 /// Result of a multi-bin exact-in quote.
@@ -166,14 +215,56 @@ pub struct DlmmQuote {
     pub evidence_label: EvidenceLabel,
 }
 
-fn bps_fee(amount: u128, bps: u16) -> Result<u128, DlmmError> {
-    if bps == 0 {
-        return Ok(0);
+fn mul_u128_to_u256(a: u128, b: u128) -> (u128, u128) {
+    let a_lo = a & 0xffff_ffff_ffff_ffff;
+    let a_hi = a >> 64;
+    let b_lo = b & 0xffff_ffff_ffff_ffff;
+    let b_hi = b >> 64;
+    let p0 = a_lo * b_lo;
+    let p1 = a_lo * b_hi;
+    let p2 = a_hi * b_lo;
+    let p3 = a_hi * b_hi;
+    let mid = (p0 >> 64) + (p1 & 0xffff_ffff_ffff_ffff) + (p2 & 0xffff_ffff_ffff_ffff);
+    let lo = (p0 & 0xffff_ffff_ffff_ffff) + ((mid & 0xffff_ffff_ffff_ffff) << 64);
+    let hi = p3 + (p1 >> 64) + (p2 >> 64) + (mid >> 64);
+    (hi, lo)
+}
+
+fn div_u256_by_u128(hi: u128, lo: u128, d: u128) -> Option<u128> {
+    if d == 0 || hi >= d {
+        return None;
     }
-    let numerator = amount
-        .checked_mul(u128::from(bps))
-        .ok_or(DlmmError::Overflow)?;
-    Ok(ceil_div_u128(numerator, BASIS_POINTS))
+    let mut rem = hi;
+    let mut q = 0u128;
+    for i in (0..128).rev() {
+        let bit = (lo >> i) & 1;
+        let carry = rem >> 127;
+        rem = (rem << 1) | bit;
+        if carry != 0 || rem >= d {
+            rem = rem.wrapping_sub(d);
+            q |= 1u128 << i;
+        }
+    }
+    Some(q)
+}
+
+/// `ceil(a * b / d)` overflow-safe in U256 (SDK `Rounding::Up` inverse
+/// pricing for full-layer consumption).
+fn mul_div_ceil_u128(a: u128, b: u128, d: u128) -> Option<u128> {
+    if d == 0 {
+        return None;
+    }
+    let (hi, lo) = mul_u128_to_u256(a, b);
+    let (lo2, carry) = lo.overflowing_add(d - 1);
+    let hi2 = hi.saturating_add(u128::from(carry));
+    if carry && hi2 == hi {
+        return None;
+    }
+    div_u256_by_u128(hi2, lo2, d)
+}
+
+fn bps_fee(amount: u128, terms: (u128, Option<u128>)) -> Result<u128, DlmmError> {
+    crate::math::capped_t22_fee(amount, terms.0, terms.1).ok_or(DlmmError::Overflow)
 }
 
 /// Quote an exact-in swap walking consecutive bins from `active_id`.
@@ -189,14 +280,15 @@ pub fn quote_exact_in(
     swap_for_y: bool,
     now: i64,
     max_bins: usize,
-    transfer_fee_in_bps: u16,
-    transfer_fee_out_bps: u16,
+    transfer_fee_in: (u128, Option<u128>),
+    transfer_fee_out: (u128, Option<u128>),
 ) -> Result<DlmmQuote, DlmmError> {
+    let fee_on_input = params.fee_on_input_for(swap_for_y);
     if !(1..=400).contains(&params.bin_step_bps) || params.protocol_share_bps > 2_500 {
         return Err(DlmmError::InvalidBinStep);
     }
     let max_bins = max_bins.min(MAX_QUOTE_BINS);
-    let input_fee = bps_fee(amount_in_raw, transfer_fee_in_bps)?;
+    let input_fee = bps_fee(amount_in_raw, transfer_fee_in)?;
     let mut remaining = amount_in_raw.saturating_sub(input_fee);
     let mut volatility = params.updated_volatility(now);
     let base_fee = params.base_fee_rate()?;
@@ -229,17 +321,24 @@ pub fn quote_exact_in(
             // Missing bin array = IncompleteState, NEVER zero liquidity.
             return Err(DlmmError::IncompleteState);
         };
-        let available_out = if swap_for_y {
+        let mm_avail = if swap_for_y {
             bin.amount_y
         } else {
             bin.amount_x
         };
-        let order_available = if params.limit_order_mode {
-            bin.open_order_amount.min(available_out)
+        let (open_amt, proc_amt) = if params.limit_order_mode
+            && ((swap_for_y && !bin.limit_order_ask_side)
+                || (!swap_for_y && bin.limit_order_ask_side))
+        {
+            (bin.open_order_amount, bin.processed_order_remaining_amount)
         } else {
-            0
+            (0, 0)
         };
-        if available_out == 0 {
+        let total_avail = mm_avail
+            .checked_add(proc_amt)
+            .and_then(|v| v.checked_add(open_amt))
+            .ok_or(DlmmError::Overflow)?;
+        if total_avail == 0 {
             active_id = active_id.saturating_add(direction);
             continue;
         }
@@ -254,60 +353,96 @@ pub fn quote_exact_in(
         .map_err(|_| DlmmError::Overflow)?;
         total_rate = rate;
 
-        let step_out = |input: u128| -> Result<u128, DlmmError> {
-            if params.fee_on_input {
-                let fee = dlmm_fee_amount(input, rate, true).map_err(|_| DlmmError::Overflow)?;
-                dlmm_swap_in_bin(input.saturating_sub(fee), price, swap_for_y)
-                    .map_err(|_| DlmmError::Overflow)
-            } else {
-                let gross =
-                    dlmm_swap_in_bin(input, price, swap_for_y).map_err(|_| DlmmError::Overflow)?;
-                let fee = dlmm_fee_amount(gross, rate, false).map_err(|_| DlmmError::Overflow)?;
-                Ok(gross.saturating_sub(fee))
-            }
-        };
-
-        // Bounded integer search for the input that exactly fills this bin's
-        // available output (monotonic per-bin formula, no float math).
-        let (step_in, step_out_amount) = if step_out(remaining)? <= available_out {
-            (remaining, step_out(remaining)?)
-        } else {
-            let mut lo = 0u128;
-            let mut hi = remaining;
-            while lo < hi {
-                let mid = lo + (hi - lo).div_ceil(2);
-                if step_out(mid)? <= available_out {
-                    lo = mid;
-                } else {
-                    hi = mid - 1;
-                }
-            }
-            if lo == 0 {
-                active_id = active_id.saturating_add(direction);
-                continue;
-            }
-            (lo, step_out(lo)?)
-        };
-
-        // Split step output between MM liquidity and resting limit orders.
-        let lo_share = if params.limit_order_mode && order_available > 0 {
-            (step_out_amount * order_available) / available_out
+        // SDK per-bin fee flow (commons swap_exact_in_quote_at_bin):
+        // fee-on-input is first taken on the gross remaining at this bin;
+        // fills consume the EXCLUDED amount layer by layer
+        // (MM -> processed -> open); on exhaustion the fee is recomputed
+        // on consumed excluded (gross-up). Fee-on-output is computed on
+        // the bin's raw output (ceil, included style).
+        let fee_full = if fee_on_input {
+            dlmm_fee_amount(remaining, rate, true).map_err(|_| DlmmError::Overflow)?
         } else {
             0
         };
-        let mm_share = step_out_amount - lo_share;
-        let step_fee = if params.fee_on_input {
-            dlmm_fee_amount(step_in, rate, true).map_err(|_| DlmmError::Overflow)?
+        let excl_start = remaining.checked_sub(fee_full).ok_or(DlmmError::Overflow)?;
+        let mut layer_left = excl_start;
+        let mut consumed_excl: u128 = 0;
+        let mut out_raw: u128 = 0;
+        let mut mm_consumed_excl: u128 = 0;
+        let mut mm_out: u128 = 0;
+        let mut proc_out: u128 = 0;
+        let mut open_out: u128 = 0;
+        for (layer_idx, cap) in [mm_avail, proc_amt, open_amt].into_iter().enumerate() {
+            if layer_left == 0 || cap == 0 {
+                continue;
+            }
+            let max_in = if swap_for_y {
+                mul_div_ceil_u128(cap, 1u128 << 64, price)
+            } else {
+                mul_div_ceil_u128(cap, price, 1u128 << 64)
+            }
+            .ok_or(DlmmError::Overflow)?;
+            let (used, out) = if layer_left >= max_in {
+                (max_in, cap)
+            } else {
+                (
+                    layer_left,
+                    dlmm_swap_in_bin(layer_left, price, swap_for_y)
+                        .map_err(|_| DlmmError::Overflow)?,
+                )
+            };
+            consumed_excl = consumed_excl.checked_add(used).ok_or(DlmmError::Overflow)?;
+            out_raw = out_raw.checked_add(out).ok_or(DlmmError::Overflow)?;
+            layer_left -= used;
+            match layer_idx {
+                0 => {
+                    mm_consumed_excl = used;
+                    mm_out = out;
+                }
+                1 => proc_out = out,
+                _ => open_out = out,
+            }
+        }
+        if consumed_excl == 0 {
+            active_id = active_id.saturating_add(direction);
+            continue;
+        }
+        let exhausted = layer_left > 0;
+        let trading_fee = if fee_on_input {
+            if exhausted {
+                dlmm_fee_amount(consumed_excl, rate, false).map_err(|_| DlmmError::Overflow)?
+            } else {
+                fee_full
+            }
         } else {
-            dlmm_fee_amount(step_out_amount, rate, false).map_err(|_| DlmmError::Overflow)?
+            dlmm_fee_amount(out_raw, rate, true).map_err(|_| DlmmError::Overflow)?
         };
-        let fee_mm = step_fee * mm_share / step_out_amount.max(1);
-        let fee_lo = step_fee - fee_mm;
+        let gross_consumed = if fee_on_input {
+            if exhausted {
+                consumed_excl
+                    .checked_add(trading_fee)
+                    .ok_or(DlmmError::Overflow)?
+            } else {
+                remaining
+            }
+        } else {
+            consumed_excl
+        };
+        let out_net = if fee_on_input {
+            out_raw
+        } else {
+            out_raw
+                .checked_sub(trading_fee)
+                .ok_or(DlmmError::Overflow)?
+        };
+        let has_lo_out = out_raw > mm_out;
         let step_split = dlmm_fee_split(
-            step_fee,
+            trading_fee,
             u128::from(params.protocol_share_bps),
             params.has_referral,
-            fee_lo,
+            mm_consumed_excl,
+            consumed_excl,
+            has_lo_out,
         )
         .map_err(|_| DlmmError::InvalidFeeParameters)?;
         split.mm_lp_fee += step_split.mm_lp_fee;
@@ -315,32 +450,38 @@ pub fn quote_exact_in(
         split.protocol_treasury_fee += step_split.protocol_treasury_fee;
         split.host_fee += step_split.host_fee;
 
-        // Update local bin balances.
+        // Update local bin balances (quote-scoped clone).
         if swap_for_y {
-            bin.amount_x = bin.amount_x.saturating_add(step_in);
-            bin.amount_y = bin.amount_y.saturating_sub(step_out_amount);
+            bin.amount_x = bin.amount_x.saturating_add(gross_consumed);
+            bin.amount_y = bin.amount_y.saturating_sub(out_raw);
         } else {
-            bin.amount_y = bin.amount_y.saturating_add(step_in);
-            bin.amount_x = bin.amount_x.saturating_sub(step_out_amount);
+            bin.amount_y = bin.amount_y.saturating_add(gross_consumed);
+            bin.amount_x = bin.amount_x.saturating_sub(out_raw);
         }
-        bin.open_order_amount = bin.open_order_amount.saturating_sub(lo_share);
+        bin.open_order_amount = bin.open_order_amount.saturating_sub(open_out);
+        bin.processed_order_remaining_amount = bin
+            .processed_order_remaining_amount
+            .saturating_sub(proc_out);
 
-        consumed = consumed.saturating_add(step_in);
-        out_before = out_before.saturating_add(step_out_amount);
-        total_pool_fee = total_pool_fee.saturating_add(step_fee);
-        remaining = remaining.saturating_sub(step_in);
+        consumed = consumed.saturating_add(gross_consumed);
+        out_before = out_before.saturating_add(out_net);
+        total_pool_fee = total_pool_fee.saturating_add(trading_fee);
+        remaining = remaining
+            .checked_sub(gross_consumed)
+            .ok_or(DlmmError::Overflow)?;
         visited.push(bin_id);
 
         if remaining > 0 {
-            // Crossing the active bin moves volatility accumulator per
-            // `dlmm-formulas.md:97-102` (distance factor 10,000 bps per bin).
-            volatility =
-                (volatility.saturating_add(BASIS_POINTS)).min(params.max_volatility_accumulator);
             active_id = active_id.saturating_add(direction);
+            // Program recomputes the accumulator from the DECAYED
+            // reference and the new bin's distance to `index_reference`
+            // on every crossing (`dlmm-formulas.md:97-102`) — walking
+            // toward the reference decreases it.
+            volatility = params.volatility_at(now, active_id);
         }
     }
 
-    let out_fee = bps_fee(out_before, transfer_fee_out_bps)?;
+    let out_fee = bps_fee(out_before, transfer_fee_out)?;
     Ok(DlmmQuote {
         consumed_input_raw: consumed,
         amount_left_raw: remaining,

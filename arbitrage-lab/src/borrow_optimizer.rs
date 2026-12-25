@@ -17,15 +17,19 @@
 //!   exponential + binary search on quote feasibility (budget-counted).
 //! - Search: integer-geometric coarse grid (geometric-midpoint subdivision,
 //!   no floats) -> caller-supplied liquidity-boundary candidates -> adaptive
-//!   subdivision refinement around *every* local peak (the profit curve is
-//!   piecewise at DLMM bins / CLMM ticks and is NOT assumed concave, so a
-//!   ternary-only search can miss a second profitable peak) -> exhaustive
-//!   +/-4 integer neighborhood of the incumbent.
+//!   subdivision refinement around *every* local peak for piecewise venues
+//!   (DLMM bins / CLMM ticks / DAMM clamps; never assume global concavity).
+//!   A narrowly gated two-leg proportional-CPMM path may use exact-quote
+//!   discrete ternary refinement, followed by a +/-64 integer neighborhood;
+//!   generic adaptive paths retain the +/-4 incumbent neighborhood. The
+//!   CPMM fast path is a performance heuristic, not a proof of global
+//!   optimality under integer rounding; validate against exhaustive search.
 //! - Every distinct quote evaluation is cached and counted; the budget
 //!   (`OptimizerConfig::max_evaluations`, default 256) is a hard cap.
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::closed_form::ConstantProductLeg;
 use crate::math::kamino_flash_loan_fee;
 
 /// A route whose exact-quote output is expressed back in borrow-token units.
@@ -40,6 +44,18 @@ pub trait ExactRoute {
     /// DAMM sqrt-price clamp, etc. Evaluated as priority candidates.
     fn boundary_inputs(&self) -> Vec<u128> {
         Vec::new()
+    }
+    /// Optional analytical seeds for smooth route families (currently a
+    /// two-leg constant-product cycle). These are hints only: each seed is
+    /// evaluated by `final_out` and competes under the exact integer objective.
+    /// The flash fee is supplied from the same live cost terms used by sizing.
+    fn analytical_candidates(&self, _flash_fee_sf: u64, _lo_raw: u128, _hi_raw: u128) -> Vec<u128> {
+        Vec::new()
+    }
+    /// Exposes a smooth constant-product leg to a two-hop parent route.
+    /// Non-CPMM venues and non-proportional fee schedules return None.
+    fn constant_product_leg(&self) -> Option<ConstantProductLeg> {
+        None
     }
     /// Largest input the quoted liquidity can fully consume, if known
     /// analytically. `None` => the optimizer probes the ceiling.
@@ -120,8 +136,8 @@ pub struct NetCostTerms {
     /// borrow-token raw units from the same snapshot
     /// (`ExecutionCosts::in_quote_raw`). `Some(0)` = explicitly zero.
     pub fixed_external_borrow_raw: Option<u128>,
-    /// ATA/account-creation cost in borrow raw units. `Some(0)` = no new
-    /// accounts required.
+    /// Non-recoverable ATA expense in borrow raw units (PnL only). `Some(0)` = explicit zero expense;
+    /// refundable ATA rent is tracked as funding/capital, never deducted as a trading cost.
     pub ata_borrow_raw: Option<u128>,
     pub jito: JitoTerms,
     /// `None` = quoted-net objective only (legacy). `Some` = maximize
@@ -140,9 +156,9 @@ impl NetCostTerms {
         } else if self.jito.enabled && self.jito.tip_share_bps > 10_000 {
             Some("jito_tip_share_bps")
         } else if let Some(exec) = &self.execution {
-            if exec.success_probability_bps.is_none() {
-                Some("success_probability_bps")
-            } else if exec.success_probability_bps.is_some_and(|p| p > 10_000) {
+            if exec.success_probability_bps.is_none()
+                || exec.success_probability_bps.is_some_and(|p| p > 10_000)
+            {
                 Some("success_probability_bps")
             } else if exec.failure_cost_borrow_raw.is_none() {
                 Some("failure_cost_borrow_raw")
@@ -190,6 +206,7 @@ pub struct BorrowOptimization {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum SizingOutcome {
     Optimal(BorrowOptimization),
     NoFeasibleQuote {
@@ -333,7 +350,10 @@ impl<'a> Searcher<'a> {
                 a.1.objective_raw
                     .cmp(&b.1.objective_raw)
                     .then(a.1.net_raw.cmp(&b.1.net_raw))
-                    .then(a.0.cmp(b.0))
+                    // Equal objective AND equal net: prefer the SMALLER loan
+                    // (identical profit, less capital at risk / flash fee
+                    // exposure). `max_by` therefore orders loan descending.
+                    .then(b.0.cmp(a.0))
             })
             .map(|(k, v)| (*k, *v))
     }
@@ -515,11 +535,11 @@ pub fn optimize_borrow(
         fixed_external: costs.fixed_external_borrow_raw.unwrap_or(0),
         ata: costs.ata_borrow_raw.unwrap_or(0),
         jito: costs.jito.clone(),
-        execution: costs.execution.as_ref().and_then(|e| {
-            Some((
+        execution: costs.execution.as_ref().map(|e| {
+            (
                 e.success_probability_bps.unwrap_or(0),
                 e.failure_cost_borrow_raw.unwrap_or(0),
-            ))
+            )
         }),
         budget: config.max_evaluations,
         evaluations: 0,
@@ -551,12 +571,23 @@ pub fn optimize_borrow(
 
     let budget = config.max_evaluations;
     let after_probe = searcher.evaluations;
+    let analytical_candidates =
+        route.analytical_candidates(searcher.flash_fee_sf, bounds.lo_raw, hi);
+    // A two-leg proportional CPMM cycle has a smooth unimodal continuous
+    // objective. Keep a separate, exact-quote ternary refinement for this
+    // narrow family; all piecewise venues retain the multi-peak search.
+    let analytical_fast_path =
+        !analytical_candidates.is_empty() && !costs.jito.enabled && costs.execution.is_none();
 
     // Phase 1: endpoints + integer-geometric coarse subdivision.
     searcher.evaluate(bounds.lo_raw);
     searcher.evaluate(hi);
     let remaining = budget.saturating_sub(searcher.evaluations);
-    let coarse_allowance = remaining / 2;
+    let coarse_allowance = if analytical_fast_path {
+        remaining.min(24)
+    } else {
+        remaining / 2
+    };
     let coarse_end = searcher.evaluations + coarse_allowance;
     // Breadth subdivision over the coarsest gaps first.
     while searcher.evaluations < coarse_end && !searcher.budget_exhausted() {
@@ -596,7 +627,53 @@ pub fn optimize_borrow(
         searcher.evaluate(m);
     }
 
-    // Phase 2: liquidity-boundary candidates (priority order, budget-aware).
+    // Phase 2: analytical seeds for smooth route families. The continuous
+    // stationary point can differ from the integer optimum because each
+    // protocol leg rounds fees/output. Probe a logarithmic exact-quote stencil
+    // around the seed, then let the normal peak refiner close the bracket.
+    // These are candidate quotes only; no floating-point value enters PnL.
+    let analytical_seeds: Vec<u128> = analytical_candidates
+        .into_iter()
+        .filter(|seed| *seed >= bounds.lo_raw && *seed <= hi)
+        .collect();
+    let mut analytical_points = Vec::new();
+    let mut analytical_seen = BTreeSet::new();
+    // Always evaluate each analytical seed before any stencil point. Keeping
+    // a sorted set here silently prioritized the smallest loan sizes and
+    // could exhaust the 24-quote allowance before reaching a large seed.
+    for &seed in &analytical_seeds {
+        if analytical_seen.insert(seed) {
+            analytical_points.push(seed);
+        }
+    }
+    for seed in analytical_seeds {
+        for delta in [1u128, 2, 4, 8, 16, 32, 64, 128, 256, 512] {
+            if let Some(left) = seed.checked_sub(delta) {
+                if left >= bounds.lo_raw && analytical_seen.insert(left) {
+                    analytical_points.push(left);
+                }
+            }
+            if let Some(right) = seed.checked_add(delta) {
+                if right <= hi && analytical_seen.insert(right) {
+                    analytical_points.push(right);
+                }
+            }
+        }
+    }
+    let analytical_allowance = searcher.budget.saturating_sub(searcher.evaluations).min(24);
+    let mut analytical_evaluated = 0usize;
+    for candidate in analytical_points {
+        if searcher.feasible.contains_key(&candidate) || searcher.infeasible.contains(&candidate) {
+            continue;
+        }
+        if analytical_evaluated >= analytical_allowance || searcher.budget_exhausted() {
+            break;
+        }
+        searcher.evaluate(candidate);
+        analytical_evaluated += 1;
+    }
+
+    // Phase 3: liquidity-boundary candidates (priority order, budget-aware).
     let boundary_budget = (budget.saturating_sub(searcher.evaluations)) / 4;
     let mut boundary_evaluated = 0usize;
     let mut seen: BTreeSet<u128> = BTreeSet::new();
@@ -618,41 +695,76 @@ pub fn optimize_borrow(
     }
     let _ = after_probe;
 
-    // Phase 3: adaptive subdivision around every local peak. Reserve a few
-    // evaluations for the final +/-4 incumbent scan when budget allows.
+    // Phase 3: refine. Smooth two-leg CPMM routes use a discrete ternary
+    // bracket (exact integer quotes, bounded by the same evaluation budget).
+    // DLMM/CLMM/DAMM and any EV/Jito objective keep multi-peak subdivision.
     let neighborhood_reserve = if budget > 24 { 9 } else { 0 };
-    while searcher.evaluations + neighborhood_reserve < budget {
-        let samples = searcher.samples();
-        let brackets = peak_brackets(&samples, bounds.lo_raw, hi);
-        // Widest bracket needing refinement.
-        let target = brackets
-            .iter()
-            .filter(|(l, r)| r.saturating_sub(*l) > 4)
-            .max_by_key(|(l, r)| r - l)
-            .copied();
-        let Some((l, r)) = target else { break };
-        let mid = l + (r - l) / 2;
-        if mid <= l || mid >= r {
-            break;
+    if analytical_fast_path {
+        let (mut left, mut right) = (bounds.lo_raw, hi);
+        while right.saturating_sub(left) > 24
+            && searcher.evaluations + neighborhood_reserve + 2 <= budget
+        {
+            let third = (right - left) / 3;
+            let m1 = left + third;
+            let m2 = right - third;
+            if m1 >= m2 {
+                break;
+            }
+            let a = searcher.evaluate(m1).map(|c| c.objective_raw);
+            let b = searcher.evaluate(m2).map(|c| c.objective_raw);
+            if a.unwrap_or(i128::MIN) < b.unwrap_or(i128::MIN) {
+                left = m1.saturating_add(1);
+            } else {
+                right = m2.saturating_sub(1);
+            }
         }
-        let before = searcher.evaluations;
-        searcher.evaluate(mid);
-        let gm = geo_mid(l, r);
-        if gm != mid && gm > l && gm < r && searcher.evaluations + neighborhood_reserve < budget {
-            searcher.evaluate(gm);
+        let mut x = left;
+        while x <= right && searcher.evaluations + neighborhood_reserve < budget {
+            searcher.evaluate(x);
+            if x == u128::MAX {
+                break;
+            }
+            x += 1;
         }
-        if searcher.evaluations == before {
-            break; // both midpoints already cached; avoid spinning
+    } else {
+        while searcher.evaluations + neighborhood_reserve < budget {
+            let samples = searcher.samples();
+            let brackets = peak_brackets(&samples, bounds.lo_raw, hi);
+            let target = brackets
+                .iter()
+                .filter(|(l, r)| r.saturating_sub(*l) > 4)
+                .max_by_key(|(l, r)| r - l)
+                .copied();
+            let Some((l, r)) = target else { break };
+            let mid = l + (r - l) / 2;
+            if mid <= l || mid >= r {
+                break;
+            }
+            let before = searcher.evaluations;
+            searcher.evaluate(mid);
+            let gm = geo_mid(l, r);
+            if gm != mid && gm > l && gm < r && searcher.evaluations + neighborhood_reserve < budget
+            {
+                searcher.evaluate(gm);
+            }
+            if searcher.evaluations == before {
+                break;
+            }
         }
     }
 
-    // Phase 4: exhaustive +/-4 integer neighborhood of the incumbent.
+    // Phase 4: exact integer neighborhood. CPMM's continuous seed plus
+    // ternary bracket can still be displaced by ceil/floor fee discontinuities;
+    // scan a wider local window while staying inside the hard quote budget.
+    let final_radius = if analytical_fast_path { 64i128 } else { 4i128 };
     if let Some((best_x, _)) = searcher.best() {
-        for d in -4i128..=4 {
+        for d in -final_radius..=final_radius {
             if searcher.budget_exhausted() {
                 break;
             }
-            let cand = best_x as i128 + d;
+            let Some(cand) = i128::try_from(best_x).ok().and_then(|x| x.checked_add(d)) else {
+                continue;
+            };
             if cand >= 1 && (cand as u128) >= bounds.lo_raw && (cand as u128) <= hi {
                 searcher.evaluate(cand as u128);
             }
@@ -702,10 +814,10 @@ pub fn optimize_borrow(
         failure_cost_borrow_raw: searcher.execution.map(|(_, cf)| cf),
         required_net_profit_raw: bounds.required_net_profit_raw,
         quoted_net_profitable: best.net_raw > 0
-            && u128::try_from(best.net_raw).map_or(false, |n| n >= bounds.required_net_profit_raw),
+            && u128::try_from(best.net_raw).is_ok_and(|n| n >= bounds.required_net_profit_raw),
         profitable: best.objective_raw > 0
             && u128::try_from(best.objective_raw)
-                .map_or(false, |n| n >= bounds.required_net_profit_raw),
+                .is_ok_and(|n| n >= bounds.required_net_profit_raw),
         lo_raw: bounds.lo_raw,
         effective_hi_raw: hi,
         evaluations_used: searcher.evaluations,
