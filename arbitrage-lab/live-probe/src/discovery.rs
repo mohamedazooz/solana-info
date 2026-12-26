@@ -1,4 +1,4 @@
-﻿use std::time::{Duration, Instant};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::Value;
@@ -41,12 +41,15 @@ pub fn normalize_venue(pool_type: &str) -> &str {
         "DLMM" => "DLMM",
         "DAMM_V2" => "DAMM_V2",
         "RAYDIUM_CLMM" => "RAYDIUM_CLMM",
+        "RAYDIUM_CPMM" => "RAYDIUM_CPMM",
+        "RAYDIUM_AMM_V4" => "RAYDIUM_AMM_V4",
         _ => "RAYDIUM_STD",
     }
 }
 
 /// Only venues with exact-quote support in the optimizer can execute;
-/// Raydium Standard/CPMM is discovery-only today.
+/// Raydium AMM v4 (RAYDIUM_STD) has no LivePool quote adapter yet, while
+/// CPMM is quote-supported via `LivePool::RaydiumCpmm`.
 pub fn venue_quote_supported(venue: &str) -> bool {
     venue != "RAYDIUM_STD"
 }
@@ -81,13 +84,167 @@ fn parse_ts_ms(item: &Value, keys: &[&str]) -> Option<i64> {
 
 /// Present pools grouped by pair key, then venue, as address sets. Used to
 /// query only the venues where a trending pair is not yet discovered.
-pub type PresentPairPools =
-    std::collections::BTreeMap<String, std::collections::BTreeMap<String, std::collections::BTreeSet<String>>>;
+pub type PresentPairPools = std::collections::BTreeMap<
+    String,
+    std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+>;
+
+/// Bounded on-chain PumpSwap pool scan: `getProgramAccounts` on the PumpSwap
+/// program filtered by the Pool Anchor discriminator, returning pubkeys only
+/// (dataSlice length 0 — full states are fetched/decoded downstream in the
+/// synchronized snapshot like every other venue). Capped and sorted for
+/// determinism; first responsive RPC wins. Empty on any failure (fail-closed:
+/// no PumpSwap pools enter the pipeline from a failed scan).
+pub fn fetch_pump_swap_pool_addresses(candidate_rpcs: &[(String, String)]) -> Vec<String> {
+    // Cap kept small: Part 2 soak measured snapshot_fetch ballooning to
+    // ~406s with 300 merged into the synchronized snapshot batch (RPC
+    // failover retries on the oversized request). 60 bounds that cost
+    // while still surfacing WSOL-touching PumpSwap pools.
+    const MAX_POOLS: usize = 60;
+    let disc_b58 = bs58::encode(crate::raydium::PUMP_POOL_DISC).into_string();
+    let body = serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "getProgramAccounts",
+        "params": [
+            crate::raydium::PUMP_SWAP_PROGRAM,
+            {
+                "encoding": "base58",
+                "commitment": "confirmed",
+                "dataSlice": { "offset": 0, "length": 0 },
+                "filters": [{ "memcmp": { "offset": 0, "bytes": disc_b58 } }]
+            }
+        ]
+    });
+    for (_lbl, url) in candidate_rpcs {
+        let Ok(resp) = agent()
+            .post(url)
+            .send_json(body.clone())
+            .map(|r| r.into_json::<Value>())
+        else {
+            continue;
+        };
+        let Ok(v) = resp else { continue };
+        let Some(arr) = v["result"].as_array() else {
+            continue;
+        };
+        let mut out: Vec<String> = arr
+            .iter()
+            .filter_map(|a| a["pubkey"].as_str().map(str::to_string))
+            .collect();
+        out.sort();
+        out.dedup();
+        out.truncate(MAX_POOLS);
+        return out;
+    }
+    Vec::new()
+}
+
+/// Discover WSOL-anchored Meteora DLMM LbPair accounts directly from the
+/// program account index. The API inventory is advisory and may time out; this
+/// RPC fallback returns pubkeys only, then the caller hydrates and decodes the
+/// full account state and BinArrays before treating a pool as live.
+pub fn fetch_wsol_dlmm_pool_addresses_onchain(
+    candidate_rpcs: &[(String, String)],
+    limit: usize,
+) -> Vec<String> {
+    let discriminator = bs58::encode(crate::decode::DLMM_LB_PAIR_DISC).into_string();
+    let mut discovered = std::collections::BTreeSet::<String>::new();
+
+    let rpc_agent = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(3))
+        .timeout_write(Duration::from_secs(3))
+        .timeout(Duration::from_secs(4))
+        .build();
+    for (label, url) in candidate_rpcs.iter().take(2) {
+        let mut provider_complete = true;
+        for mint_offset in [88u64, 120u64] {
+            let body = serde_json::json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "getProgramAccounts",
+                "params": [
+                    arbitrage_lab::policy::METEORA_DLMM_PROGRAM,
+                    {
+                        "encoding": "base58",
+                        "commitment": "confirmed",
+                        "dataSlice": { "offset": 0, "length": 0 },
+                        "filters": [
+                            { "memcmp": { "offset": 0, "bytes": discriminator.clone() } },
+                            { "memcmp": { "offset": mint_offset, "bytes": SOL_MINT } }
+                        ]
+                    }
+                ]
+            });
+            let response = match rpc_agent.post(url).send_json(body) {
+                Ok(response) => response,
+                Err(error) => {
+                    eprintln!(
+                        "on-chain WSOL DLMM discovery RPC failed: provider={} offset={} error={error}",
+                        label, mint_offset
+                    );
+                    provider_complete = false;
+                    continue;
+                }
+            };
+            let value = match response.into_json::<Value>() {
+                Ok(value) => value,
+                Err(error) => {
+                    eprintln!(
+                        "on-chain WSOL DLMM discovery invalid JSON: provider={} offset={} error={error}",
+                        label, mint_offset
+                    );
+                    provider_complete = false;
+                    continue;
+                }
+            };
+            let Some(accounts) = value.get("result").and_then(Value::as_array) else {
+                eprintln!(
+                    "on-chain WSOL DLMM discovery missing result: provider={} offset={} rpc_error={}",
+                    label,
+                    mint_offset,
+                    value.get("error").unwrap_or(&Value::Null)
+                );
+                provider_complete = false;
+                continue;
+            };
+            for account in accounts {
+                if let Some(address) = account.get("pubkey").and_then(Value::as_str) {
+                    discovered.insert(address.to_string());
+                }
+            }
+        }
+        if provider_complete {
+            eprintln!(
+                "on-chain WSOL DLMM discovery: provider={} unique_pairs={} limit={}",
+                label,
+                discovered.len(),
+                limit
+            );
+            break;
+        }
+    }
+    if discovered.is_empty() {
+        eprintln!(
+            "on-chain WSOL DLMM discovery returned no addresses after {} provider(s)",
+            candidate_rpcs.len().min(2)
+        );
+    }
+
+    let mut addresses = discovered.into_iter().collect::<Vec<_>>();
+    addresses.truncate(limit.clamp(1, 1_000));
+    addresses
+}
 
 fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(5))
-        .timeout_read(Duration::from_secs(12))
+        // Discovery calls are advisory inputs, never a reason to let a
+        // read-only measurement outlive its requested watch window. `timeout`
+        // bounds the complete request after connection, while the explicit
+        // connect timeout still limits DNS/TCP/TLS setup.
+        .timeout_connect(Duration::from_secs(4))
+        .timeout_write(Duration::from_secs(4))
+        .timeout(Duration::from_secs(8))
         .build()
 }
 
@@ -234,7 +391,10 @@ fn fetch_pool_items(url: &str) -> Vec<Value> {
 }
 
 fn parse_dlmm_pool_item(item: &Value, pair: &TokenPair) -> Option<DiscoveredPool> {
-    let addr = item.get("address").and_then(|x| x.as_str()).unwrap_or_default();
+    let addr = item
+        .get("address")
+        .and_then(|x| x.as_str())
+        .unwrap_or_default();
     let mx = item
         .get("mint_x")
         .or_else(|| item.get("token_x").and_then(|t| t.get("address")))
@@ -257,9 +417,10 @@ fn parse_dlmm_pool_item(item: &Value, pair: &TokenPair) -> Option<DiscoveredPool
             .and_then(|v| v.get("24h"))
             .or_else(|| item.get("trade_volume_24h")),
     );
-    let price = item
-        .get("current_price")
-        .and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok())));
+    let price = item.get("current_price").and_then(|x| {
+        x.as_f64()
+            .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+    });
     let bin_step = item
         .get("bin_step")
         .or_else(|| item.get("pool_config").and_then(|c| c.get("bin_step")))
@@ -269,7 +430,10 @@ fn parse_dlmm_pool_item(item: &Value, pair: &TokenPair) -> Option<DiscoveredPool
         .get("pool_config")
         .and_then(|c| c.get("base_fee_pct"))
         .or_else(|| item.get("base_fee_percentage"))
-        .and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok())));
+        .and_then(|x| {
+            x.as_f64()
+                .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+        });
     let name = item
         .get("name")
         .and_then(|x| x.as_str())
@@ -337,14 +501,20 @@ fn parse_damm_pool_item(item: &Value, pair: &TokenPair) -> Option<DiscoveredPool
         name,
         liquidity_usd: liq,
         volume_24h_usd: vol,
-        current_price: item.get("current_price").and_then(|x| x.as_f64()).or_else(|| item.get("pool_price").and_then(|x| x.as_f64())),
+        current_price: item
+            .get("current_price")
+            .and_then(|x| x.as_f64())
+            .or_else(|| item.get("pool_price").and_then(|x| x.as_f64())),
         bin_step: None,
         fee_bps: item
             .get("pool_config")
             .and_then(|c| c.get("base_fee_pct"))
             .or_else(|| item.get("base_fee"))
             .or_else(|| item.get("fee_pct"))
-            .and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok())))
+            .and_then(|x| {
+                x.as_f64()
+                    .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+            })
             .map(|p| p * 100.0),
         token_x: Some(ma.to_string()),
         token_y: Some(mb.to_string()),
@@ -389,12 +559,17 @@ fn sol_usdc_dlmm_fallbacks() -> Vec<DiscoveredPool> {
 /// Discover top active DLMM pools for an arbitrary token pair from Meteora
 /// Data APIs. Both mint orientations are queried and merged (deduped by
 /// pool address); symbol-search fallbacks apply only to SOL/USDC.
-pub fn discover_dlmm_pools_for_pair(pair: &TokenPair, limit: usize) -> (Vec<DiscoveredPool>, u64, String) {
+pub fn discover_dlmm_pools_for_pair(
+    pair: &TokenPair,
+    limit: usize,
+) -> (Vec<DiscoveredPool>, u64, String) {
     let start = Instant::now();
     let urls = dlmm_pair_urls(pair);
     let mut out: Vec<DiscoveredPool> = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
-    let collect = |url: &str, out: &mut Vec<DiscoveredPool>, seen: &mut std::collections::BTreeSet<String>| {
+    let collect = |url: &str,
+                   out: &mut Vec<DiscoveredPool>,
+                   seen: &mut std::collections::BTreeSet<String>| {
         for item in fetch_pool_items(url) {
             if let Some(pool) = parse_dlmm_pool_item(&item, pair) {
                 if seen.insert(pool.address.clone()) {
@@ -440,12 +615,17 @@ pub fn discover_dlmm_pools_for_pair(pair: &TokenPair, limit: usize) -> (Vec<Disc
 /// Discover top active DAMM v2 pools for an arbitrary token pair from
 /// Meteora APIs. Both mint orientations are queried and merged (deduped by
 /// pool address); the symbol-search fallback applies only to SOL/USDC.
-pub fn discover_damm_v2_pools_for_pair(pair: &TokenPair, limit: usize) -> (Vec<DiscoveredPool>, u64, String) {
+pub fn discover_damm_v2_pools_for_pair(
+    pair: &TokenPair,
+    limit: usize,
+) -> (Vec<DiscoveredPool>, u64, String) {
     let start = Instant::now();
     let urls = damm_pair_urls(pair);
     let mut out: Vec<DiscoveredPool> = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
-    let collect = |url: &str, out: &mut Vec<DiscoveredPool>, seen: &mut std::collections::BTreeSet<String>| {
+    let collect = |url: &str,
+                   out: &mut Vec<DiscoveredPool>,
+                   seen: &mut std::collections::BTreeSet<String>| {
         for item in fetch_pool_items(url) {
             if let Some(pool) = parse_damm_pool_item(&item, pair) {
                 if seen.insert(pool.address.clone()) {
@@ -492,32 +672,76 @@ pub fn discover_all_meteora_damm_v2_pools(limit: usize) -> (Vec<DiscoveredPool>,
         let url = format!(
             "https://damm-v2.datapi.meteora.ag/pools?page={page}&page_size={page_size}&sort_by=tvl:desc"
         );
-        let Ok(response) = agent().get(&url).call() else { break };
-        let Ok(value) = response.into_json::<Value>() else { break };
-        let Some(items) = value.get("data").and_then(Value::as_array) else { break };
+        let Ok(response) = agent().get(&url).call() else {
+            break;
+        };
+        let Ok(value) = response.into_json::<Value>() else {
+            break;
+        };
+        let Some(items) = value.get("data").and_then(Value::as_array) else {
+            break;
+        };
 
         for item in items {
-            let address = item.get("pool_address")
+            let address = item
+                .get("pool_address")
                 .or_else(|| item.get("address"))
-                .and_then(Value::as_str).unwrap_or_default();
-            let mint_a = item.get("token_x_mint").or_else(|| item.get("token_x").and_then(|v| v.get("address"))).or_else(|| item.get("token_a_mint")).or_else(|| item.get("token_a").and_then(|v| v.get("address")))
-                .and_then(Value::as_str).unwrap_or_default();
-            let mint_b = item.get("token_y_mint").or_else(|| item.get("token_y").and_then(|v| v.get("address"))).or_else(|| item.get("token_b_mint")).or_else(|| item.get("token_b").and_then(|v| v.get("address")))
-                .and_then(Value::as_str).unwrap_or_default();
-            if address.is_empty() || mint_a.is_empty() || mint_b.is_empty()
-                || mint_a == mint_b || !seen.insert(address.to_string()) {
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let mint_a = item
+                .get("token_x_mint")
+                .or_else(|| item.get("token_x").and_then(|v| v.get("address")))
+                .or_else(|| item.get("token_a_mint"))
+                .or_else(|| item.get("token_a").and_then(|v| v.get("address")))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let mint_b = item
+                .get("token_y_mint")
+                .or_else(|| item.get("token_y").and_then(|v| v.get("address")))
+                .or_else(|| item.get("token_b_mint"))
+                .or_else(|| item.get("token_b").and_then(|v| v.get("address")))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            if address.is_empty()
+                || mint_a.is_empty()
+                || mint_b.is_empty()
+                || mint_a == mint_b
+                || !seen.insert(address.to_string())
+            {
                 continue;
             }
             let liquidity = parse_f64(item.get("tvl"));
-            if liquidity <= 0.0 || item.get("is_blacklisted").and_then(Value::as_bool) == Some(true) { continue; }
-            let volume = parse_f64(item.get("volume24h")
-                .or_else(|| item.get("volume").and_then(|v| v.get("24h"))));
-            let name = item.get("pool_name").or_else(|| item.get("name"))
-                .and_then(Value::as_str).unwrap_or("DAMM-V2").to_string();
-            let price = item.get("current_price").or_else(|| item.get("pool_price")).or_else(|| item.get("price"))
-                .and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|x| x.parse().ok())));
-            let fee_bps = item.get("pool_config").and_then(|c| c.get("base_fee_pct")).or_else(|| item.get("base_fee")).or_else(|| item.get("fee_pct"))
-                .and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|x| x.parse().ok())))
+            if liquidity <= 0.0 || item.get("is_blacklisted").and_then(Value::as_bool) == Some(true)
+            {
+                continue;
+            }
+            let volume = parse_f64(
+                item.get("volume24h")
+                    .or_else(|| item.get("volume").and_then(|v| v.get("24h"))),
+            );
+            let name = item
+                .get("pool_name")
+                .or_else(|| item.get("name"))
+                .and_then(Value::as_str)
+                .unwrap_or("DAMM-V2")
+                .to_string();
+            let price = item
+                .get("current_price")
+                .or_else(|| item.get("pool_price"))
+                .or_else(|| item.get("price"))
+                .and_then(|v| {
+                    v.as_f64()
+                        .or_else(|| v.as_str().and_then(|x| x.parse().ok()))
+                });
+            let fee_bps = item
+                .get("pool_config")
+                .and_then(|c| c.get("base_fee_pct"))
+                .or_else(|| item.get("base_fee"))
+                .or_else(|| item.get("fee_pct"))
+                .and_then(|v| {
+                    v.as_f64()
+                        .or_else(|| v.as_str().and_then(|x| x.parse().ok()))
+                })
                 .map(|fee| fee * 100.0);
             out.push(DiscoveredPool {
                 address: address.to_string(),
@@ -532,12 +756,19 @@ pub fn discover_all_meteora_damm_v2_pools(limit: usize) -> (Vec<DiscoveredPool>,
                 token_y: Some(mint_b.to_string()),
                 created_at_ms: parse_ts_ms(item, &["created_at", "createdAt"]),
             });
-            if out.len() >= limit { break; }
+            if out.len() >= limit {
+                break;
+            }
         }
-        if out.len() >= limit || items.len() < page_size { break; }
+        if out.len() >= limit || items.len() < page_size {
+            break;
+        }
     }
-    out.sort_by(|a, b| b.volume_24h_usd.partial_cmp(&a.volume_24h_usd)
-        .unwrap_or(std::cmp::Ordering::Equal));
+    out.sort_by(|a, b| {
+        b.volume_24h_usd
+            .partial_cmp(&a.volume_24h_usd)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     out.truncate(limit);
     (out, start.elapsed().as_millis() as u64)
 }
@@ -566,54 +797,98 @@ pub fn discover_volatile_multi_pool_pairs(
         let url = format!(
             "https://dlmm.datapi.meteora.ag/pools?page={page}&page_size={page_size}&sort_by=volume_24h:desc"
         );
-        let Ok(response) = agent().get(&url).call() else { break };
-        let Ok(value) = response.into_json::<Value>() else { break };
-        let Some(items) = value.get("data").and_then(Value::as_array) else { break };
+        let Ok(response) = agent().get(&url).call() else {
+            break;
+        };
+        let Ok(value) = response.into_json::<Value>() else {
+            break;
+        };
+        let Some(items) = value.get("data").and_then(Value::as_array) else {
+            break;
+        };
 
         for item in items {
-            let address = item.get("address").and_then(Value::as_str).unwrap_or_default();
-            let mint_x = item.get("mint_x")
+            let address = item
+                .get("address")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let mint_x = item
+                .get("mint_x")
                 .or_else(|| item.get("token_x").and_then(|t| t.get("address")))
-                .and_then(Value::as_str).unwrap_or_default();
-            let mint_y = item.get("mint_y")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let mint_y = item
+                .get("mint_y")
                 .or_else(|| item.get("token_y").and_then(|t| t.get("address")))
-                .and_then(Value::as_str).unwrap_or_default();
-            if address.is_empty() || mint_x.is_empty() || mint_y.is_empty()
-                || mint_x == mint_y || !seen.insert(address.to_string()) {
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            if address.is_empty()
+                || mint_x.is_empty()
+                || mint_y.is_empty()
+                || mint_x == mint_y
+                || !seen.insert(address.to_string())
+            {
                 continue;
             }
             let liquidity = parse_f64(item.get("tvl").or_else(|| item.get("liquidity")));
-            if liquidity <= 0.0 || item.get("is_blacklisted").and_then(Value::as_bool) == Some(true) { continue; }
-            let volume = parse_f64(item.get("volume")
-                .and_then(|v| v.get("24h"))
-                .or_else(|| item.get("trade_volume_24h")));
-            let price = item.get("current_price")
-                .and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|x| x.parse().ok())));
-            let bin_step = item.get("bin_step")
+            if liquidity <= 0.0 || item.get("is_blacklisted").and_then(Value::as_bool) == Some(true)
+            {
+                continue;
+            }
+            let volume = parse_f64(
+                item.get("volume")
+                    .and_then(|v| v.get("24h"))
+                    .or_else(|| item.get("trade_volume_24h")),
+            );
+            let price = item.get("current_price").and_then(|v| {
+                v.as_f64()
+                    .or_else(|| v.as_str().and_then(|x| x.parse().ok()))
+            });
+            let bin_step = item
+                .get("bin_step")
                 .or_else(|| item.get("pool_config").and_then(|c| c.get("bin_step")))
-                .and_then(Value::as_u64).map(|v| v as u32);
-            let fee_pct = item.get("pool_config").and_then(|c| c.get("base_fee_pct"))
+                .and_then(Value::as_u64)
+                .map(|v| v as u32);
+            let fee_pct = item
+                .get("pool_config")
+                .and_then(|c| c.get("base_fee_pct"))
                 .or_else(|| item.get("base_fee_percentage"))
-                .and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|x| x.parse().ok())));
-            let name = item.get("name").and_then(Value::as_str).unwrap_or("DLMM-PAIR").to_string();
-            let (a, b) = if mint_x < mint_y { (mint_x, mint_y) } else { (mint_y, mint_x) };
+                .and_then(|v| {
+                    v.as_f64()
+                        .or_else(|| v.as_str().and_then(|x| x.parse().ok()))
+                });
+            let name = item
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("DLMM-PAIR")
+                .to_string();
+            let (a, b) = if mint_x < mint_y {
+                (mint_x, mint_y)
+            } else {
+                (mint_y, mint_x)
+            };
             // No pair is excluded here: pools for explicitly configured pairs
             // are deduped by address when the targeted and broad lists merge.
-            grouped.entry(format!("{a}/{b}")).or_default().push(DiscoveredPool {
-                address: address.to_string(),
-                pool_type: "DLMM".to_string(),
-                name,
-                liquidity_usd: liquidity,
-                volume_24h_usd: volume,
-                current_price: price,
-                bin_step,
-                fee_bps: fee_pct.map(|v| v * 100.0),
-                token_x: Some(mint_x.to_string()),
-                token_y: Some(mint_y.to_string()),
-                created_at_ms: parse_ts_ms(item, &["created_at", "createdAt"]),
-            });
+            grouped
+                .entry(format!("{a}/{b}"))
+                .or_default()
+                .push(DiscoveredPool {
+                    address: address.to_string(),
+                    pool_type: "DLMM".to_string(),
+                    name,
+                    liquidity_usd: liquidity,
+                    volume_24h_usd: volume,
+                    current_price: price,
+                    bin_step,
+                    fee_bps: fee_pct.map(|v| v * 100.0),
+                    token_x: Some(mint_x.to_string()),
+                    token_y: Some(mint_y.to_string()),
+                    created_at_ms: parse_ts_ms(item, &["created_at", "createdAt"]),
+                });
         }
-        if items.len() < page_size { break; }
+        if items.len() < page_size {
+            break;
+        }
     }
 
     // Keep single-pool pairs: they can form one leg of a WSOL-anchored cross-DEX cycle.
@@ -621,15 +896,21 @@ pub fn discover_volatile_multi_pool_pairs(
     let mut ranked: Vec<(String, Vec<DiscoveredPool>, f64)> = grouped
         .into_iter()
         .map(|(key, mut pools)| {
-            pools.sort_by(|a, b| b.volume_24h_usd.partial_cmp(&a.volume_24h_usd)
-                .unwrap_or(std::cmp::Ordering::Equal));
+            pools.sort_by(|a, b| {
+                b.volume_24h_usd
+                    .partial_cmp(&a.volume_24h_usd)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            });
             let volume = pools.iter().map(|p| p.volume_24h_usd).sum();
             (key, pools, volume)
         })
         .collect();
     ranked.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal));
     ranked.truncate(max_pairs);
-    let out = ranked.into_iter().map(|(key, pools, _)| (key, pools)).collect();
+    let out = ranked
+        .into_iter()
+        .map(|(key, pools, _)| (key, pools))
+        .collect();
     (out, start.elapsed().as_millis() as u64)
 }
 /// Discover top active Raydium pools for ANY mint pair (`standard` = CPMM/AMM v4, `concentrated` = CLMM)
@@ -673,21 +954,35 @@ pub fn discover_raydium_pools_for_pair(
                         continue;
                     }
                     let vol = parse_f64(item.get("day").and_then(|d| d.get("volume")));
-                    let price = item
-                        .get("price")
-                        .and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok())));
-                    let fee_rate = item
-                        .get("feeRate")
-                        .and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok())));
-                    let sym_a = item.get("mintA").and_then(|m| m.get("symbol")).and_then(|x| x.as_str()).unwrap_or("A");
-                    let sym_b = item.get("mintB").and_then(|m| m.get("symbol")).and_then(|x| x.as_str()).unwrap_or("B");
+                    let price = item.get("price").and_then(|x| {
+                        x.as_f64()
+                            .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+                    });
+                    let fee_rate = item.get("feeRate").and_then(|x| {
+                        x.as_f64()
+                            .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+                    });
+                    let sym_a = item
+                        .get("mintA")
+                        .and_then(|m| m.get("symbol"))
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("A");
+                    let sym_b = item
+                        .get("mintB")
+                        .and_then(|m| m.get("symbol"))
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("B");
                     let is_cpmm = item.get("type").and_then(|x| x.as_str()) == Some("Standard")
                         && item.get("programId").and_then(|x| x.as_str())
                             == Some(crate::raydium::RAYDIUM_CPMM_PROGRAM);
+                    let is_amm_v4 = item.get("programId").and_then(|x| x.as_str())
+                        == Some(crate::raydium::RAYDIUM_AMM_V4_PROGRAM);
                     let kind = if pool_type_param == "concentrated" {
                         "RAYDIUM_CLMM"
                     } else if is_cpmm {
                         "RAYDIUM_CPMM"
+                    } else if is_amm_v4 {
+                        "RAYDIUM_AMM_V4"
                     } else {
                         label
                     };
@@ -729,24 +1024,68 @@ pub fn discover_all_raydium_top_pools(limit: usize) -> (Vec<DiscoveredPool>, u64
         let url = format!(
             "https://api-v3.raydium.io/pools/info/list?poolType=all&poolSortField=volume24h&sortType=desc&pageSize={page_size}&page={page}"
         );
-        let Ok(resp) = agent().get(&url).call() else { break };
-        let Ok(value) = resp.into_json::<Value>() else { break };
-        let Some(items) = value.get("data").and_then(|d| d.get("data")).and_then(Value::as_array) else { break };
+        let Ok(resp) = agent().get(&url).call() else {
+            break;
+        };
+        let Ok(value) = resp.into_json::<Value>() else {
+            break;
+        };
+        let Some(items) = value
+            .get("data")
+            .and_then(|d| d.get("data"))
+            .and_then(Value::as_array)
+        else {
+            break;
+        };
         for item in items {
             let addr = item.get("id").and_then(Value::as_str).unwrap_or_default();
-            let mx = item.get("mintA").or_else(|| item.get("mint1")).and_then(|m| m.get("address")).and_then(Value::as_str).unwrap_or_default();
-            let my = item.get("mintB").or_else(|| item.get("mint2")).and_then(|m| m.get("address")).and_then(Value::as_str).unwrap_or_default();
-            if addr.is_empty() || mx.is_empty() || my.is_empty() || mx == my || !seen.insert(addr.to_string()) {
+            let mx = item
+                .get("mintA")
+                .or_else(|| item.get("mint1"))
+                .and_then(|m| m.get("address"))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let my = item
+                .get("mintB")
+                .or_else(|| item.get("mint2"))
+                .and_then(|m| m.get("address"))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            if addr.is_empty()
+                || mx.is_empty()
+                || my.is_empty()
+                || mx == my
+                || !seen.insert(addr.to_string())
+            {
                 continue;
             }
             let liq = parse_f64(item.get("tvl"));
-            if liq <= 0.0 || item.get("is_blacklisted").and_then(Value::as_bool) == Some(true) { continue; }
+            if liq <= 0.0 || item.get("is_blacklisted").and_then(Value::as_bool) == Some(true) {
+                continue;
+            }
             let vol = parse_f64(item.get("day").and_then(|d| d.get("volume")));
-            let price = item.get("price").and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|x| x.parse().ok())));
-            let fee_rate = item.get("feeRate").and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|x| x.parse().ok())));
-            let sym_a = item.get("mintA").and_then(|m| m.get("symbol")).and_then(Value::as_str).unwrap_or("A");
-            let sym_b = item.get("mintB").and_then(|m| m.get("symbol")).and_then(Value::as_str).unwrap_or("B");
-            let prog = item.get("programId").and_then(Value::as_str).unwrap_or_default();
+            let price = item.get("price").and_then(|v| {
+                v.as_f64()
+                    .or_else(|| v.as_str().and_then(|x| x.parse().ok()))
+            });
+            let fee_rate = item.get("feeRate").and_then(|v| {
+                v.as_f64()
+                    .or_else(|| v.as_str().and_then(|x| x.parse().ok()))
+            });
+            let sym_a = item
+                .get("mintA")
+                .and_then(|m| m.get("symbol"))
+                .and_then(Value::as_str)
+                .unwrap_or("A");
+            let sym_b = item
+                .get("mintB")
+                .and_then(|m| m.get("symbol"))
+                .and_then(Value::as_str)
+                .unwrap_or("B");
+            let prog = item
+                .get("programId")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
             let typ = item.get("type").and_then(Value::as_str).unwrap_or_default();
             let kind = if typ == "Concentrated" || prog == crate::raydium::RAYDIUM_CLMM_PROGRAM {
                 "RAYDIUM_CLMM"
@@ -768,11 +1107,20 @@ pub fn discover_all_raydium_top_pools(limit: usize) -> (Vec<DiscoveredPool>, u64
                 token_y: Some(my.to_string()),
                 created_at_ms: parse_ts_ms(item, &["openTime", "open_time"]),
             });
-            if out.len() >= limit { break; }
+            if out.len() >= limit {
+                break;
+            }
         }
-        let has_next = value.get("data").and_then(|d| d.get("hasNextPage")).and_then(Value::as_bool).unwrap_or(items.len() == page_size);
-        if out.len() >= limit || !has_next || items.is_empty() { break; }
-    }    out.sort_by(|a, b| {
+        let has_next = value
+            .get("data")
+            .and_then(|d| d.get("hasNextPage"))
+            .and_then(Value::as_bool)
+            .unwrap_or(items.len() == page_size);
+        if out.len() >= limit || !has_next || items.is_empty() {
+            break;
+        }
+    }
+    out.sort_by(|a, b| {
         b.volume_24h_usd
             .partial_cmp(&a.volume_24h_usd)
             .unwrap_or(std::cmp::Ordering::Equal)
@@ -847,7 +1195,10 @@ fn parse_meteora_trending_seed(item: &Value, venue: &str) -> Option<TrendingSeed
         .and_then(|c| c.get("base_fee_pct"))
         .or_else(|| item.get("base_fee"))
         .or_else(|| item.get("fee_pct"))
-        .and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok())))
+        .and_then(|x| {
+            x.as_f64()
+                .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+        })
         .map(|p| p * 100.0);
     let bin_step = item
         .get("pool_config")
@@ -858,7 +1209,10 @@ fn parse_meteora_trending_seed(item: &Value, venue: &str) -> Option<TrendingSeed
         .get("current_price")
         .or_else(|| item.get("pool_price"))
         .or_else(|| item.get("price"))
-        .and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok())));
+        .and_then(|x| {
+            x.as_f64()
+                .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+        });
     let name = item
         .get("name")
         .or_else(|| item.get("pool_name"))
@@ -915,17 +1269,34 @@ fn parse_raydium_trending_seed(item: &Value) -> Option<TrendingSeed> {
     }
     let fee_tvl = {
         let fee = parse_f64(item.get("day").and_then(|d| d.get("volumeFee")));
-        if liq > 0.0 && fee > 0.0 { Some(fee / liq) } else { None }
+        if liq > 0.0 && fee > 0.0 {
+            Some(fee / liq)
+        } else {
+            None
+        }
     };
-    let price = item
-        .get("price")
-        .and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok())));
-    let fee_rate = item
-        .get("feeRate")
-        .and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok())));
-    let sym_a = item.get("mintA").and_then(|m| m.get("symbol")).and_then(|x| x.as_str()).unwrap_or("A");
-    let sym_b = item.get("mintB").and_then(|m| m.get("symbol")).and_then(|x| x.as_str()).unwrap_or("B");
-    let prog = item.get("programId").and_then(Value::as_str).unwrap_or_default();
+    let price = item.get("price").and_then(|x| {
+        x.as_f64()
+            .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+    });
+    let fee_rate = item.get("feeRate").and_then(|x| {
+        x.as_f64()
+            .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+    });
+    let sym_a = item
+        .get("mintA")
+        .and_then(|m| m.get("symbol"))
+        .and_then(|x| x.as_str())
+        .unwrap_or("A");
+    let sym_b = item
+        .get("mintB")
+        .and_then(|m| m.get("symbol"))
+        .and_then(|x| x.as_str())
+        .unwrap_or("B");
+    let prog = item
+        .get("programId")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     let typ = item.get("type").and_then(Value::as_str).unwrap_or_default();
     let kind = if typ == "Concentrated" || prog == crate::raydium::RAYDIUM_CLMM_PROGRAM {
         "RAYDIUM_CLMM"
@@ -968,15 +1339,235 @@ fn fetch_meteora_trending_seeds(base: &str, venue: &str) -> Vec<TrendingSeed> {
     out
 }
 
+const WSOL_DLMM_MIN_VOLUME_24H_USD: u64 = 1_000;
+const WSOL_DLMM_PAGE_SIZE: usize = 1_000;
+const WSOL_DLMM_MAX_PAGES_PER_ORIENTATION: u32 = 256;
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct WsolDlmmDiscoveryStats {
+    pub token_x_total: Option<u64>,
+    pub token_y_total: Option<u64>,
+    pub token_x_pages_expected: Option<u32>,
+    pub token_y_pages_expected: Option<u32>,
+    pub token_x_pages_fetched: u32,
+    pub token_y_pages_fetched: u32,
+    pub token_x_complete: bool,
+    pub token_y_complete: bool,
+    pub token_x_error: Option<String>,
+    pub token_y_error: Option<String>,
+    pub unique_pools: usize,
+}
+
+fn meteora_page_count(value: &Value, key: &str) -> Option<u64> {
+    value.get(key).and_then(|v| {
+        v.as_u64()
+            .or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
+    })
+}
+
+#[derive(Debug)]
+struct MeteoraApiPage {
+    items: Vec<Value>,
+    pages: Option<u32>,
+    total: Option<u64>,
+}
+
+fn fetch_meteora_api_page(url: &str) -> Result<MeteoraApiPage, String> {
+    let response = agent()
+        .get(url)
+        .call()
+        .map_err(|error| format!("HTTP request failed: {error}"))?;
+    let value = response
+        .into_json::<Value>()
+        .map_err(|error| format!("invalid JSON response: {error}"))?;
+    let items = value
+        .get("data")
+        .or_else(|| value.get("pairs"))
+        .and_then(Value::as_array)
+        .ok_or_else(|| "response has no data array".to_string())?
+        .clone();
+    let pages = meteora_page_count(&value, "pages").and_then(|n| u32::try_from(n).ok());
+    let total = meteora_page_count(&value, "total");
+    Ok(MeteoraApiPage {
+        items,
+        pages,
+        total,
+    })
+}
+
+fn wsol_dlmm_filter(field: &str) -> Option<String> {
+    if !matches!(field, "token_x" | "token_y") {
+        return None;
+    }
+    Some(format!(
+        "{field}={SOL_MINT}&&tvl>{:.0}&&volume_24h>{WSOL_DLMM_MIN_VOLUME_24H_USD}",
+        TRENDING_MIN_TVL_USD
+    ))
+}
+
+fn meteora_pool_page_url(page: u32, filter: &str) -> String {
+    let encoded_filter = filter.replace("&&", "%26%26").replace(">", "%3E");
+    format!(
+        "https://dlmm.datapi.meteora.ag/pools?page={page}&page_size={WSOL_DLMM_PAGE_SIZE}&sort_by=volume_24h%3Adesc&filter_by={encoded_filter}"
+    )
+}
+
+fn fetch_meteora_api_page_with_retry(url: &str) -> Result<MeteoraApiPage, String> {
+    let mut last_error: Option<String> = None;
+    for attempt in 0..3u64 {
+        match fetch_meteora_api_page(url) {
+            Ok(page) => return Ok(page),
+            Err(error) => {
+                last_error = Some(error);
+                if attempt < 2 {
+                    std::thread::sleep(Duration::from_millis(250 * (attempt + 1)));
+                }
+            }
+        }
+    }
+    match last_error {
+        Some(error) => Err(error),
+        None => Err("Meteora Data API request failed without an error detail".to_string()),
+    }
+}
+
+/// Discover every indexed DLMM pool with WSOL on either side that clears the
+/// existing $1k TVL and $1k 24h-volume prefilter. This is a candidate source
+/// only: every pool still passes the on-chain owner/bitmap/BinArray liveness
+/// gate and exact directional quote before it can enter a route.
+/// The official API is paginated (up to 1,000 rows/page); both token
+/// orientations are queried so WSOL is not accidentally restricted to X.
+pub fn discover_wsol_dlmm_pools() -> (Vec<DiscoveredPool>, WsolDlmmDiscoveryStats) {
+    let mut stats = WsolDlmmDiscoveryStats {
+        token_x_complete: true,
+        token_y_complete: true,
+        ..WsolDlmmDiscoveryStats::default()
+    };
+    let mut pools_by_address: std::collections::BTreeMap<String, DiscoveredPool> =
+        std::collections::BTreeMap::new();
+
+    for field in ["token_x", "token_y"] {
+        let Some(filter) = wsol_dlmm_filter(field) else {
+            continue;
+        };
+        let mut page = 1u32;
+        let mut expected_pages: Option<u32> = None;
+        let mut orientation_total: Option<u64> = None;
+        let mut pages_fetched = 0u32;
+        let mut complete = true;
+        let mut error_detail: Option<String> = None;
+
+        loop {
+            let url = meteora_pool_page_url(page, &filter);
+            match fetch_meteora_api_page_with_retry(&url) {
+                Ok(api_page) => {
+                    let item_count = api_page.items.len();
+                    if page == 1 {
+                        expected_pages = api_page.pages;
+                        orientation_total = api_page.total;
+                        if expected_pages
+                            .is_some_and(|count| count > WSOL_DLMM_MAX_PAGES_PER_ORIENTATION)
+                        {
+                            complete = false;
+                            error_detail = Some(format!(
+                                "API reports {} pages; local safety cap is {}",
+                                expected_pages.unwrap_or_default(),
+                                WSOL_DLMM_MAX_PAGES_PER_ORIENTATION
+                            ));
+                        }
+                    }
+                    pages_fetched = pages_fetched.saturating_add(1);
+                    for item in api_page.items {
+                        if let Some(seed) = parse_meteora_trending_seed(&item, "DLMM") {
+                            pools_by_address
+                                .entry(seed.pool.address.clone())
+                                .or_insert(seed.pool);
+                        }
+                    }
+
+                    let has_next = expected_pages
+                        .map(|count| page < count)
+                        .unwrap_or(item_count == WSOL_DLMM_PAGE_SIZE);
+                    if !has_next {
+                        break;
+                    }
+                    if item_count == 0 || page >= WSOL_DLMM_MAX_PAGES_PER_ORIENTATION {
+                        complete = false;
+                        if error_detail.is_none() {
+                            error_detail = Some(format!(
+                                "pagination stopped at page {page} before the API-declared end"
+                            ));
+                        }
+                        break;
+                    }
+                    page = page.saturating_add(1);
+                    // Meteora documents a 30 RPS limit; sequential 10 RPS
+                    // pagination leaves room for other clients and retries.
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+                Err(error) => {
+                    complete = false;
+                    error_detail = Some(format!("page {page}: {error}"));
+                    break;
+                }
+            }
+        }
+
+        match field {
+            "token_x" => {
+                stats.token_x_total = orientation_total;
+                stats.token_x_pages_expected = expected_pages;
+                stats.token_x_pages_fetched = pages_fetched;
+                stats.token_x_complete = complete;
+                stats.token_x_error = error_detail;
+            }
+            "token_y" => {
+                stats.token_y_total = orientation_total;
+                stats.token_y_pages_expected = expected_pages;
+                stats.token_y_pages_fetched = pages_fetched;
+                stats.token_y_complete = complete;
+                stats.token_y_error = error_detail;
+            }
+            _ => {}
+        }
+    }
+
+    let pools = pools_by_address.into_values().collect::<Vec<_>>();
+    stats.unique_pools = pools.len();
+    eprintln!(
+        "DLMM WSOL indexed discovery: token_x total={:?} pages={}/{} complete={} token_y total={:?} pages={}/{} complete={} unique_candidates={}",
+        stats.token_x_total,
+        stats.token_x_pages_fetched,
+        stats.token_x_pages_expected.unwrap_or(stats.token_x_pages_fetched),
+        stats.token_x_complete,
+        stats.token_y_total,
+        stats.token_y_pages_fetched,
+        stats.token_y_pages_expected.unwrap_or(stats.token_y_pages_fetched),
+        stats.token_y_complete,
+        stats.unique_pools
+    );
+    (pools, stats)
+}
+
 fn fetch_raydium_trending_seeds() -> Vec<TrendingSeed> {
     let mut out = Vec::new();
     for page in 1..=5u32 {
         let url = format!(
             "https://api-v3.raydium.io/pools/info/list?poolType=all&poolSortField=volume24h&sortType=desc&pageSize=200&page={page}"
         );
-        let Ok(resp) = agent().get(&url).call() else { break };
-        let Ok(value) = resp.into_json::<Value>() else { break };
-        let Some(items) = value.get("data").and_then(|d| d.get("data")).and_then(Value::as_array) else { break };
+        let Ok(resp) = agent().get(&url).call() else {
+            break;
+        };
+        let Ok(value) = resp.into_json::<Value>() else {
+            break;
+        };
+        let Some(items) = value
+            .get("data")
+            .and_then(|d| d.get("data"))
+            .and_then(Value::as_array)
+        else {
+            break;
+        };
         if items.is_empty() {
             break;
         }
@@ -993,7 +1584,10 @@ fn fetch_raydium_trending_seeds() -> Vec<TrendingSeed> {
 /// as trending seeds. Pure discovery hints — never executable quotes.
 pub fn fetch_trending_seeds() -> Vec<TrendingSeed> {
     let mut out = fetch_meteora_trending_seeds("https://dlmm.datapi.meteora.ag/pools", "DLMM");
-    out.extend(fetch_meteora_trending_seeds("https://damm-v2.datapi.meteora.ag/pools", "DAMM_V2"));
+    out.extend(fetch_meteora_trending_seeds(
+        "https://damm-v2.datapi.meteora.ag/pools",
+        "DAMM_V2",
+    ));
     out.extend(fetch_raydium_trending_seeds());
     out
 }
@@ -1045,7 +1639,9 @@ pub fn rank_trending_candidates(
             pair: pair.clone(),
             by_address: std::collections::BTreeMap::new(),
         });
-        agg.by_address.entry(seed.pool.address.clone()).or_insert(seed);
+        agg.by_address
+            .entry(seed.pool.address.clone())
+            .or_insert(seed);
     }
     let mut buckets: std::collections::BTreeMap<String, Vec<TrendingCandidate>> =
         std::collections::BTreeMap::new();
@@ -1097,9 +1693,12 @@ pub fn rank_trending_candidates(
             seed_volume_24h_usd: vol24,
             seed_volume_1h_usd: vol1h,
             turnover_24h: if tvl > 0.0 { vol24 / tvl } else { 0.0 },
-            max_fee_tvl_ratio_24h: seeds.iter().filter_map(|s| s.fee_tvl_ratio_24h).fold(None, |acc: Option<f64>, v| {
-                Some(acc.map_or(v, |a: f64| a.max(v)))
-            }),
+            max_fee_tvl_ratio_24h: seeds
+                .iter()
+                .filter_map(|s| s.fee_tvl_ratio_24h)
+                .fold(None, |acc: Option<f64>, v| {
+                    Some(acc.map_or(v, |a: f64| a.max(v)))
+                }),
             seed_venues,
             seed_pools,
         };
@@ -1175,8 +1774,13 @@ pub fn expand_trending_candidates(
     let mut reports = Vec::new();
     let mut all_pools: Vec<DiscoveredPool> = Vec::new();
     for candidate in candidates {
-        let mut venue_addrs: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
-            present.get(&candidate.pair_key).cloned().unwrap_or_default();
+        let mut venue_addrs: std::collections::BTreeMap<
+            String,
+            std::collections::BTreeSet<String>,
+        > = present
+            .get(&candidate.pair_key)
+            .cloned()
+            .unwrap_or_default();
         let mut found_pools: Vec<DiscoveredPool> = Vec::new();
         // Seed pools: at most two per venue (already volume-sorted).
         let mut taken_per_venue: std::collections::BTreeMap<String, usize> =
@@ -1186,7 +1790,10 @@ pub fn expand_trending_candidates(
             let taken = taken_per_venue.entry(venue.clone()).or_insert(0);
             if *taken < 2 {
                 *taken += 1;
-                venue_addrs.entry(venue).or_default().insert(pool.address.clone());
+                venue_addrs
+                    .entry(venue)
+                    .or_default()
+                    .insert(pool.address.clone());
                 found_pools.push(pool.clone());
             }
         }
@@ -1204,10 +1811,24 @@ pub fn expand_trending_candidates(
                 "DLMM" => discover_dlmm_pools_for_pair(pair, 2).0,
                 "DAMM_V2" => discover_damm_v2_pools_for_pair(pair, 2).0,
                 "RAYDIUM_STD" => {
-                    discover_raydium_pools_for_pair(&pair.mint_a, &pair.mint_b, "standard", "RAYDIUM_STD", 2).0
+                    discover_raydium_pools_for_pair(
+                        &pair.mint_a,
+                        &pair.mint_b,
+                        "standard",
+                        "RAYDIUM_STD",
+                        2,
+                    )
+                    .0
                 }
                 _ => {
-                    discover_raydium_pools_for_pair(&pair.mint_a, &pair.mint_b, "concentrated", "RAYDIUM_CLMM", 2).0
+                    discover_raydium_pools_for_pair(
+                        &pair.mint_a,
+                        &pair.mint_b,
+                        "concentrated",
+                        "RAYDIUM_CLMM",
+                        2,
+                    )
+                    .0
                 }
             };
             for pool in pools {
@@ -1278,7 +1899,9 @@ mod tests {
         // Too short, non-base58 characters, and URL-breaking characters.
         assert!(TokenPair::new("short", USDC_MINT).is_none());
         assert!(TokenPair::new(SOL_MINT, "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1!").is_none());
-        assert!(TokenPair::new(SOL_MINT, "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1&x=1").is_none());
+        assert!(
+            TokenPair::new(SOL_MINT, "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1&x=1").is_none()
+        );
         assert!(TokenPair::new(SOL_MINT, "0OIl-not-base58-0OIl-not-base58-00").is_none());
     }
 
@@ -1340,8 +1963,12 @@ mod tests {
         let pair = TokenPair::new(SOL_MINT, USDT_MINT).unwrap();
         let urls = damm_pair_urls(&pair);
         assert_eq!(urls.len(), 2);
-        assert!(urls[0].contains(&format!("filter_by=token_x={SOL_MINT}%26%26token_y={USDT_MINT}")));
-        assert!(urls[1].contains(&format!("filter_by=token_x={USDT_MINT}%26%26token_y={SOL_MINT}")));
+        assert!(urls[0].contains(&format!(
+            "filter_by=token_x={SOL_MINT}%26%26token_y={USDT_MINT}"
+        )));
+        assert!(urls[1].contains(&format!(
+            "filter_by=token_x={USDT_MINT}%26%26token_y={SOL_MINT}"
+        )));
         assert!(urls.iter().all(|u| !u.contains("dammv2-api.meteora.ag")));
         assert!(urls.iter().all(|u| !u.contains("query=")));
     }
@@ -1513,11 +2140,51 @@ mod tests {
         let (a3, b3) = (fake_mint('A', 3), fake_mint('B', 3));
         let (a4, b4) = (fake_mint('A', 4), fake_mint('B', 4));
         let seeds = vec![
-            trending_seed("New1", "DLMM", &a1, &b1, 10_000.0, 100_000.0, Some(now - hour)),
-            trending_seed("New2", "DLMM", &a2, &b2, 10_000.0, 50_000.0, Some(now - 2 * hour)),
-            trending_seed("Trend1", "DAMM_V2", &a3, &b3, 10_000.0, 90_000.0, Some(now - 48 * hour)),
-            trending_seed("Top1", "DLMM", &a4, &b4, 10_000.0, 1_000_000.0, Some(now - 30 * 24 * hour)),
-            trending_seed("Dust", "DLMM", &fake_mint('A', 9), &fake_mint('B', 9), 10_000.0, 5_000.0, Some(now - hour)),
+            trending_seed(
+                "New1",
+                "DLMM",
+                &a1,
+                &b1,
+                10_000.0,
+                100_000.0,
+                Some(now - hour),
+            ),
+            trending_seed(
+                "New2",
+                "DLMM",
+                &a2,
+                &b2,
+                10_000.0,
+                50_000.0,
+                Some(now - 2 * hour),
+            ),
+            trending_seed(
+                "Trend1",
+                "DAMM_V2",
+                &a3,
+                &b3,
+                10_000.0,
+                90_000.0,
+                Some(now - 48 * hour),
+            ),
+            trending_seed(
+                "Top1",
+                "DLMM",
+                &a4,
+                &b4,
+                10_000.0,
+                1_000_000.0,
+                Some(now - 30 * 24 * hour),
+            ),
+            trending_seed(
+                "Dust",
+                "DLMM",
+                &fake_mint('A', 9),
+                &fake_mint('B', 9),
+                10_000.0,
+                5_000.0,
+                Some(now - hour),
+            ),
         ];
         let top3 = rank_trending_candidates(seeds.clone(), now, 3);
         assert_eq!(top3.len(), 3);
@@ -1551,7 +2218,15 @@ mod tests {
         let now = 1_800_000_000_000i64;
         let (a, b) = (fake_mint('E', 1), fake_mint('F', 1));
         let candidates = rank_trending_candidates(
-            vec![trending_seed("SeedDlmm", "DLMM", &a, &b, 10_000.0, 100_000.0, Some(now))],
+            vec![trending_seed(
+                "SeedDlmm",
+                "DLMM",
+                &a,
+                &b,
+                10_000.0,
+                100_000.0,
+                Some(now),
+            )],
             now,
             5,
         );
@@ -1560,15 +2235,62 @@ mod tests {
         let mut present: PresentPairPools = std::collections::BTreeMap::new();
         let venues = present.entry(key).or_default();
         for venue in TRENDING_VENUES {
-            venues.insert(venue.to_string(), ["PresentPool".to_string()].into_iter().collect());
+            venues.insert(
+                venue.to_string(),
+                ["PresentPool".to_string()].into_iter().collect(),
+            );
         }
         let (reports, pools) = expand_trending_candidates(candidates, &present);
         assert_eq!(reports.len(), 1);
-        assert_eq!(pools.len(), 1, "only the seed pool; no cross-venue queries expected");
+        assert_eq!(
+            pools.len(),
+            1,
+            "only the seed pool; no cross-venue queries expected"
+        );
         assert_eq!(pools[0].address, "SeedDlmm");
-        let dlmm = reports[0].venues.iter().find(|v| v.venue == "DLMM").unwrap();
+        let dlmm = reports[0]
+            .venues
+            .iter()
+            .find(|v| v.venue == "DLMM")
+            .unwrap();
         assert_eq!(dlmm.pool_count, 2);
-        let std_report = reports[0].venues.iter().find(|v| v.venue == "RAYDIUM_STD").unwrap();
+        let std_report = reports[0]
+            .venues
+            .iter()
+            .find(|v| v.venue == "RAYDIUM_STD")
+            .unwrap();
         assert!(!std_report.quote_supported);
+    }
+
+    #[test]
+    fn wsol_dlmm_filter_covers_both_token_orientations() {
+        let token_x = wsol_dlmm_filter("token_x").expect("token_x filter");
+        let token_y = wsol_dlmm_filter("token_y").expect("token_y filter");
+        assert!(token_x.starts_with(&format!("token_x={SOL_MINT}")));
+        assert!(token_y.starts_with(&format!("token_y={SOL_MINT}")));
+        assert!(token_x.contains("tvl>1000"));
+        assert!(token_y.contains("volume_24h>1000"));
+        assert!(wsol_dlmm_filter("mint_x").is_none());
+
+        let url = meteora_pool_page_url(2, &token_y);
+        assert!(url.contains("page=2&page_size=1000"));
+        assert!(url.contains("sort_by=volume_24h%3Adesc"));
+        assert!(url.contains("filter_by=token_y="));
+        assert!(url.contains("%26%26tvl%3E1000%26%26volume_24h%3E1000"));
+    }
+
+    #[test]
+    fn meteora_page_metadata_accepts_numeric_and_string_counts() {
+        let numeric = json!({"total": 139_293, "pages": 140});
+        assert_eq!(meteora_page_count(&numeric, "total"), Some(139_293));
+        assert_eq!(meteora_page_count(&numeric, "pages"), Some(140));
+
+        let strings = json!({"total": "151", "pages": "1"});
+        assert_eq!(meteora_page_count(&strings, "total"), Some(151));
+        assert_eq!(meteora_page_count(&strings, "pages"), Some(1));
+        assert_eq!(
+            meteora_page_count(&json!({"pages": "invalid"}), "pages"),
+            None
+        );
     }
 }

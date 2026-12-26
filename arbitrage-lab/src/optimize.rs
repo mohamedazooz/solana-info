@@ -1,5 +1,10 @@
 //! Profit-maximizing cycle sizing over exact integer quotes.
 //!
+//! NOTE (2026-12-24): for net-of-all-costs borrow sizing with an evaluation
+//! budget and liquidity-boundary candidates, prefer
+//! `borrow_optimizer::optimize_borrow` (all venues via `venues.rs`). This
+//! module remains the backward-compatible gross-profit DLMM cycle lab.
+//!
 //! Algorithm (from `03-ARBITRAGE-HFT/KAMINO-DLMM-FLASH-LOAN-EXECUTION-DESIGN.md`
 //! and `ATOMIC-ARBITRAGE-AND-FEE-LEDGER.md`):
 //! - The objective `net(x)` is piecewise-defined at bin/tick-array boundaries
@@ -134,8 +139,8 @@ pub fn cycle_quote(
         forward_is_x_to_y,
         now,
         max_bins,
-        0,
-        0,
+        (0, None),
+        (0, None),
     )
     .ok()?;
     if forward.amount_left_raw != 0 || forward.output_after_transfer_fee_raw == 0 {
@@ -148,8 +153,8 @@ pub fn cycle_quote(
         !forward_is_x_to_y,
         now,
         max_bins,
-        0,
-        0,
+        (0, None),
+        (0, None),
     )
     .ok()?;
     if backward.amount_left_raw != 0 {

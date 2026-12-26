@@ -21,7 +21,7 @@ fn params(active_id: i32) -> LbPairParams {
         protocol_share_bps: 1_000,
         has_referral: false,
         limit_order_mode: false,
-        fee_on_input: true,
+        collect_fee_mode: 0,
     }
 }
 
@@ -37,6 +37,8 @@ fn bins(amount_y_by_id: &[(i32, u128)]) -> BTreeMap<i32, BinState> {
                     amount_y: y,
                     liquidity_supply: y,
                     open_order_amount: 0,
+                    processed_order_remaining_amount: 0,
+                    limit_order_ask_side: false,
                 },
             )
         })
@@ -80,6 +82,8 @@ fn dlmm_cycle_finds_profitable_size_between_mispriced_pools() {
                 amount_y: 0,
                 liquidity_supply: 50_000,
                 open_order_amount: 0,
+                processed_order_remaining_amount: 0,
+                limit_order_ask_side: false,
             },
         );
     }

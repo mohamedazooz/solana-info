@@ -57,6 +57,7 @@ See [the domain map](docs/DOMAIN_MAP.md) for the full research navigation.
 - [Junior curriculum with graded Rust homework](docs/ARBITRAGE-CURRICULUM.md)
 - [Runbook: gates from the lab to SOLANA-HFT execution](docs/ARBITRAGE-RUNBOOK.md)
 - [Mainnet read-only verification report (2026-12-23)](docs/MAINNET-READONLY-REPORT-2026-12-23.md) — RPC/program/wallet checks, no signing
+- [Latest bounded Mainnet benchmark (2026-12-24)](docs/MAINNET-READONLY-BENCHMARK-2026-12-24.md) — provider/DNS blocker and bounded-discovery remediation, no signing
 - [Best strategy & algorithm research (2026-12-23)](docs/ARBITRAGE-STRATEGY-RESEARCH.md) — LVR/MEV papers, open-source audit, optimal sizing & execution
 - [Rust crate `arbitrage-lab/`](arbitrage-lab/) — offline decision lab, no keys, no signing
 - [Rust crate `arbitrage-lab/live-probe/`](arbitrage-lab/live-probe/) — read-only live Meteora DLMM/DAMM v2 + Kamino flash-loan profit optimizer & v0 tx build-time profiler (no broadcast)

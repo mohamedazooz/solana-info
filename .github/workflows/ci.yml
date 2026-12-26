@@ -32,5 +32,7 @@ jobs:
         run: ruff check .
       - name: Ruff format
         run: ruff format --check .
+      - name: Harness audit
+        run: python scripts/harness_audit.py
       - name: Unit tests
         run: pytest -q

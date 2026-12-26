@@ -114,7 +114,10 @@ pub struct CandidateRegistry {
 
 impl CandidateRegistry {
     pub fn record_exclusion(&mut self, reason: &str) {
-        *self.exclusion_reasons.entry(reason.to_string()).or_insert(0) += 1;
+        *self
+            .exclusion_reasons
+            .entry(reason.to_string())
+            .or_insert(0) += 1;
         match reason {
             "non_atomic" | "route_snapshot_not_atomic_slot0" => self.rejected_non_atomic += 1,
             "unsupported_program_owner" | "pool_unavailable_or_unsupported" => {
@@ -292,7 +295,10 @@ pub fn detect_negative_cycles_with_depth(
         if !(rate > 1.00001 && rate < 10.0) {
             return false;
         }
-        let pools: Vec<String> = cyc_edges.iter().map(|&i| edges[i].pool_address.clone()).collect();
+        let pools: Vec<String> = cyc_edges
+            .iter()
+            .map(|&i| edges[i].pool_address.clone())
+            .collect();
         if !pools_are_distinct(&pools) {
             return false;
         }
@@ -305,7 +311,10 @@ pub fn detect_negative_cycles_with_depth(
         if !seen_keys.insert(key.clone()) {
             return false;
         }
-        let pool_names = cyc_edges.iter().map(|&i| edges[i].pool_name.clone()).collect();
+        let pool_names = cyc_edges
+            .iter()
+            .map(|&i| edges[i].pool_name.clone())
+            .collect();
         found.push(ArbCycle {
             canonical_key: key,
             tokens,
@@ -466,7 +475,12 @@ pub fn detect_negative_cycles_with_depth(
                                             break;
                                         }
                                         let n5 = edges[e5].dst;
-                                        if n5 == start || n5 == n1 || n5 == n2 || n5 == n3 || n5 == n4 {
+                                        if n5 == start
+                                            || n5 == n1
+                                            || n5 == n2
+                                            || n5 == n3
+                                            || n5 == n4
+                                        {
                                             continue;
                                         }
                                         if let Some(back6) = pair_edges.get(&(n5, start)) {
@@ -547,24 +561,40 @@ mod tests {
         ];
         let edges = vec![
             GraphEdge {
-                src: 0, dst: 1, weight: -(100.0f64).ln(),
-                pool_address: "p1".to_string(), pool_name: "SOL-USDC".to_string(),
-                effective_rate: 100.0, fee_bps: 1.0,
+                src: 0,
+                dst: 1,
+                weight: -(100.0f64).ln(),
+                pool_address: "p1".to_string(),
+                pool_name: "SOL-USDC".to_string(),
+                effective_rate: 100.0,
+                fee_bps: 1.0,
             },
             GraphEdge {
-                src: 1, dst: 2, weight: -(1.0f64 / 50.0).ln(),
-                pool_address: "p2".to_string(), pool_name: "USDC-HYPE".to_string(),
-                effective_rate: 1.0 / 50.0, fee_bps: 1.0,
+                src: 1,
+                dst: 2,
+                weight: -(1.0f64 / 50.0).ln(),
+                pool_address: "p2".to_string(),
+                pool_name: "USDC-HYPE".to_string(),
+                effective_rate: 1.0 / 50.0,
+                fee_bps: 1.0,
             },
             GraphEdge {
-                src: 2, dst: 3, weight: -(2.0f64).ln(),
-                pool_address: "p3".to_string(), pool_name: "HYPE-JUP".to_string(),
-                effective_rate: 2.0, fee_bps: 1.0,
+                src: 2,
+                dst: 3,
+                weight: -(2.0f64).ln(),
+                pool_address: "p3".to_string(),
+                pool_name: "HYPE-JUP".to_string(),
+                effective_rate: 2.0,
+                fee_bps: 1.0,
             },
             GraphEdge {
-                src: 3, dst: 0, weight: -(0.255f64).ln(),
-                pool_address: "p4".to_string(), pool_name: "JUP-SOL".to_string(),
-                effective_rate: 0.255, fee_bps: 1.0,
+                src: 3,
+                dst: 0,
+                weight: -(0.255f64).ln(),
+                pool_address: "p4".to_string(),
+                pool_name: "JUP-SOL".to_string(),
+                effective_rate: 0.255,
+                fee_bps: 1.0,
             },
         ];
         let cycles = detect_negative_cycles(&mints, &edges, 5);
@@ -624,10 +654,42 @@ mod tests {
     #[test]
     fn tarjan_scc_prunes_dead_end_nodes_and_keeps_cycle_nodes() {
         let edges = vec![
-            GraphEdge { src: 0, dst: 1, weight: 0.0, pool_address: "p01".into(), pool_name: "".into(), effective_rate: 1.0, fee_bps: 1.0 },
-            GraphEdge { src: 1, dst: 0, weight: 0.0, pool_address: "p10".into(), pool_name: "".into(), effective_rate: 1.0, fee_bps: 1.0 },
-            GraphEdge { src: 1, dst: 2, weight: 0.0, pool_address: "p12".into(), pool_name: "".into(), effective_rate: 1.0, fee_bps: 1.0 }, // dead end!
-            GraphEdge { src: 3, dst: 0, weight: 0.0, pool_address: "p30".into(), pool_name: "".into(), effective_rate: 1.0, fee_bps: 1.0 }, // source only!
+            GraphEdge {
+                src: 0,
+                dst: 1,
+                weight: 0.0,
+                pool_address: "p01".into(),
+                pool_name: "".into(),
+                effective_rate: 1.0,
+                fee_bps: 1.0,
+            },
+            GraphEdge {
+                src: 1,
+                dst: 0,
+                weight: 0.0,
+                pool_address: "p10".into(),
+                pool_name: "".into(),
+                effective_rate: 1.0,
+                fee_bps: 1.0,
+            },
+            GraphEdge {
+                src: 1,
+                dst: 2,
+                weight: 0.0,
+                pool_address: "p12".into(),
+                pool_name: "".into(),
+                effective_rate: 1.0,
+                fee_bps: 1.0,
+            }, // dead end!
+            GraphEdge {
+                src: 3,
+                dst: 0,
+                weight: 0.0,
+                pool_address: "p30".into(),
+                pool_name: "".into(),
+                effective_rate: 1.0,
+                fee_bps: 1.0,
+            }, // source only!
         ];
         let mask = compute_cyclic_scc_mask(4, &edges);
         assert_eq!(mask, vec![true, true, false, false]);

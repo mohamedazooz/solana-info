@@ -155,7 +155,9 @@ fn agent() -> ureq::Agent {
         .build()
 }
 
-pub fn probe_all_rpcs(endpoints: &[(String, String)]) -> (Vec<RpcProbeResult>, Option<(String, String)>) {
+pub fn probe_all_rpcs(
+    endpoints: &[(String, String)],
+) -> (Vec<RpcProbeResult>, Option<(String, String)>) {
     let results: Vec<RpcProbeResult> = std::thread::scope(|s| {
         let handles: Vec<_> = endpoints
             .iter()
@@ -233,17 +235,16 @@ pub fn probe_all_rpcs(endpoints: &[(String, String)]) -> (Vec<RpcProbeResult>, O
         .iter()
         .filter(|r| r.ok && r.slot.unwrap_or(0) + 5 >= max_slot)
         .min_by_key(|r| (r.label == "SOLANA_PUBLIC_MAINNET", r.latency_ms))
-        .and_then(|r| {
-            endpoints
-                .iter()
-                .find(|(l, _)| l == &r.label)
-                .cloned()
-        });
+        .and_then(|r| endpoints.iter().find(|(l, _)| l == &r.label).cloned());
 
     (results, best)
 }
 
-pub fn get_multiple_accounts(url: &str, pubkeys: &[String], commitment: &str) -> Result<AccountFetch, String> {
+pub fn get_multiple_accounts(
+    url: &str,
+    pubkeys: &[String],
+    commitment: &str,
+) -> Result<AccountFetch, String> {
     if pubkeys.is_empty() {
         return Ok(AccountFetch {
             slot: 0,
@@ -261,13 +262,10 @@ pub fn get_multiple_accounts(url: &str, pubkeys: &[String], commitment: &str) ->
             { "encoding": "base64", "commitment": commitment }
         ]
     });
-    let resp = agent()
-        .post(url)
-        .send_json(body)
-        .map_err(|e| match e {
-            ureq::Error::Status(code, _) => format!("getMultipleAccounts HTTP {code}"),
-            ureq::Error::Transport(t) => format!("getMultipleAccounts transport: {t}"),
-        })?;
+    let resp = agent().post(url).send_json(body).map_err(|e| match e {
+        ureq::Error::Status(code, _) => format!("getMultipleAccounts HTTP {code}"),
+        ureq::Error::Transport(t) => format!("getMultipleAccounts transport: {t}"),
+    })?;
     let v: Value = resp
         .into_json()
         .map_err(|e| format!("getMultipleAccounts json: {e}"))?;
@@ -302,6 +300,7 @@ pub fn get_multiple_accounts(url: &str, pubkeys: &[String], commitment: &str) ->
 
 pub type FailoverOutcome<T> = (T, String, String, Vec<(String, RpcErrorKind)>);
 pub type BatchedAccountsResult = (Vec<Option<(String, Vec<u8>)>>, u64, u64);
+pub type BatchedAccountsWithSlotsResult = (Vec<Option<(String, Vec<u8>)>>, Vec<u64>, u64, u64);
 
 /// Testable failover helper: tries each candidate in order using `fetch_fn`.
 /// Returns `(result, winning_label, winning_url, failed_attempts)`.
@@ -330,6 +329,7 @@ where
 
 /// Fetch accounts with automatic failover across healthy RPC endpoints.
 /// Returns `(AccountFetch, winning_label, winning_url)`.
+#[allow(dead_code)]
 pub fn get_multiple_accounts_with_failover(
     candidates: &[(String, String)],
     pubkeys: &[String],
@@ -366,6 +366,69 @@ pub fn get_multiple_accounts_batched_single_rpc(
     Ok((all, min_slot, max_slot))
 }
 
+/// Batched same-provider fetch that preserves the context slot for every
+/// returned account. This is for broad discovery hydration only; executable
+/// route snapshots must still use one getMultipleAccounts request <=100 keys.
+pub fn get_multiple_accounts_batched_with_slots_single_rpc(
+    url: &str,
+    pubkeys: &[String],
+    commitment: &str,
+    chunk_size: usize,
+) -> Result<BatchedAccountsWithSlotsResult, String> {
+    if pubkeys.is_empty() {
+        return Ok((vec![], vec![], 0, 0));
+    }
+    let cs = chunk_size.clamp(1, 100);
+    let chunks: Vec<&[String]> = pubkeys.chunks(cs).collect();
+    // Bound provider fan-out. Unbounded chunk spawning caused large account
+    // inventories to burst hundreds of getMultipleAccounts requests at once,
+    // triggering provider throttling and leaving the warm-up snapshot empty.
+    const MAX_IN_FLIGHT_BATCHES: usize = 3;
+    let mut all = Vec::with_capacity(pubkeys.len());
+    let mut account_slots = Vec::with_capacity(pubkeys.len());
+    let mut min_slot = u64::MAX;
+    let mut max_slot = 0u64;
+
+    for (group_index, group) in chunks.chunks(MAX_IN_FLIGHT_BATCHES).enumerate() {
+        let base_index = group_index * MAX_IN_FLIGHT_BATCHES;
+        let mut results = std::thread::scope(|scope| {
+            let handles: Vec<_> = group
+                .iter()
+                .enumerate()
+                .map(|(local_index, chunk)| {
+                    let index = base_index + local_index;
+                    scope.spawn(move || (index, get_multiple_accounts(url, chunk, commitment)))
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| {
+                    handle
+                        .join()
+                        .map_err(|_| "parallel getMultipleAccounts worker panicked".to_string())
+                })
+                .collect::<Result<Vec<_>, String>>()
+        })?;
+        results.sort_by_key(|(index, _)| *index);
+        for (_, result) in results {
+            let fetched = result?;
+            min_slot = min_slot.min(fetched.slot);
+            max_slot = max_slot.max(fetched.slot);
+            account_slots.resize(account_slots.len() + fetched.accounts.len(), fetched.slot);
+            all.extend(fetched.accounts);
+        }
+    }
+    if all.len() != pubkeys.len() || account_slots.len() != pubkeys.len() {
+        return Err(format!(
+            "parallel batched account response incomplete: {} accounts and {} slots for {} keys",
+            all.len(),
+            account_slots.len(),
+            pubkeys.len()
+        ));
+    }
+    Ok((all, account_slots, min_slot, max_slot))
+}
+
 pub fn get_latest_blockhash(url: &str) -> Result<(String, u64), String> {
     let start = Instant::now();
     let body = json!({
@@ -387,8 +450,39 @@ pub fn get_latest_blockhash(url: &str) -> Result<(String, u64), String> {
     Ok((bh, start.elapsed().as_millis() as u64))
 }
 
+/// Extract `result.epoch` from a `getEpochInfo` response (`None` on any
+/// RPC error object or missing/non-integer field — caller fails closed).
+/// Solana RPC has no `getEpoch` method; `getEpochInfo` returns an object.
+pub fn parse_epoch_info_response(v: &Value) -> Option<u64> {
+    if v.get("error").is_some_and(|e| !e.is_null()) {
+        return None;
+    }
+    v["result"]["epoch"].as_u64()
+}
+
+/// Current epoch via `getEpochInfo` (for Token-2022 transfer-fee period
+/// selection; `Err` on any RPC/parse failure — caller fails closed).
+pub fn get_current_epoch(url: &str) -> Result<u64, String> {
+    let body = json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "getEpochInfo",
+        "params": [{ "commitment": "confirmed" }]
+    });
+    let v: Value = agent()
+        .post(url)
+        .send_json(body)
+        .map_err(|e| format!("getEpochInfo failed: {e}"))?
+        .into_json()
+        .map_err(|e| format!("getEpochInfo json: {e}"))?;
+    parse_epoch_info_response(&v).ok_or_else(|| "missing epoch".to_string())
+}
+
 /// Returns median non-zero prioritization fee in micro-lamports per CU.
-pub fn get_priority_fee_microlamports(url: &str, writable_accounts: &[String]) -> Result<u64, String> {
+pub fn get_priority_fee_microlamports(
+    url: &str,
+    writable_accounts: &[String],
+) -> Result<u64, String> {
     let body = json!({
         "jsonrpc": "2.0",
         "id": 1,
@@ -471,7 +565,12 @@ pub fn fetch_jito_tip_floor_lamports() -> (u64, ApiProbeResult) {
 
 /// Optional reference check against Jupiter Swap API v2 (`/swap/v2/order`) using `.env` JUPITER_API_KEY.
 /// Uses `forJitoBundle=true` so quotes reflect Jito-compatible venues (benchmark only — NOT assumed composable into Kamino flash loan).
-pub fn probe_jupiter_quote(api_key: Option<&str>, input_mint: &str, output_mint: &str, amount: u64) -> (Option<u64>, ApiProbeResult) {
+pub fn probe_jupiter_quote(
+    api_key: Option<&str>,
+    input_mint: &str,
+    output_mint: &str,
+    amount: u64,
+) -> (Option<u64>, ApiProbeResult) {
     let start = Instant::now();
     let urls = [
         format!(
@@ -497,7 +596,12 @@ pub fn probe_jupiter_quote(api_key: Option<&str>, input_mint: &str, output_mint:
                         return (
                             Some(out),
                             ApiProbeResult {
-                                name: if idx == 0 { "JUPITER_V2_ORDER" } else { "JUPITER_LITE_V1_FALLBACK" }.to_string(),
+                                name: if idx == 0 {
+                                    "JUPITER_V2_ORDER"
+                                } else {
+                                    "JUPITER_LITE_V1_FALLBACK"
+                                }
+                                .to_string(),
                                 ok: true,
                                 latency_ms: start.elapsed().as_millis() as u64,
                                 note: format!("outAmount={out}"),
@@ -547,12 +651,18 @@ pub fn parse_simulation_response(v: &Value, latency_ms: u64) -> SimulationResult
         };
     };
     let units_consumed = val.get("unitsConsumed").and_then(|u| u.as_u64());
-    let err = val.get("err").and_then(|e| if e.is_null() { None } else { Some(e.to_string()) });
+    let err = val.get("err").and_then(|e| {
+        if e.is_null() {
+            None
+        } else {
+            Some(e.to_string())
+        }
+    });
     let logs: Vec<String> = val
         .get("logs")
         .and_then(|l| l.as_array())
         .map(|arr| {
-            let start = arr.len().saturating_sub(6);
+            let start = arr.len().saturating_sub(40);
             arr[start..]
                 .iter()
                 .filter_map(|x| x.as_str().map(|s| s.to_string()))
@@ -593,7 +703,10 @@ pub fn simulate_v1_transaction(url: &str, wire_b64: &str) -> Result<SimulationRe
         .map_err(|e| format!("simulateTransaction failed: {e}"))?
         .into_json()
         .map_err(|e| format!("simulateTransaction json: {e}"))?;
-    Ok(parse_simulation_response(&v, start.elapsed().as_millis() as u64))
+    Ok(parse_simulation_response(
+        &v,
+        start.elapsed().as_millis() as u64,
+    ))
 }
 
 /// Optional reference price check from Birdeye using `.env` BIRDEYE_API_KEY.
@@ -615,7 +728,11 @@ pub fn probe_birdeye_price(api_key: Option<&str>, mint: &str) -> (Option<f64>, A
         Ok(resp) => {
             let lat = start.elapsed().as_millis() as u64;
             if let Ok(v) = resp.into_json::<Value>() {
-                if let Some(price) = v.get("data").and_then(|d| d.get("value")).and_then(|x| x.as_f64()) {
+                if let Some(price) = v
+                    .get("data")
+                    .and_then(|d| d.get("value"))
+                    .and_then(|x| x.as_f64())
+                {
                     return (
                         Some(price),
                         ApiProbeResult {
@@ -657,6 +774,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn parse_epoch_info_reads_result_epoch_and_rejects_errors() {
+        let ok = json!({
+            "jsonrpc": "2.0", "id": 1,
+            "result": { "epoch": 812, "slotIndex": 100, "slotsInEpoch": 432_000 }
+        });
+        assert_eq!(parse_epoch_info_response(&ok), Some(812));
+        // Bare-number result (the old getEpoch assumption) must not parse.
+        let bare = json!({ "jsonrpc": "2.0", "id": 1, "result": 812 });
+        assert_eq!(parse_epoch_info_response(&bare), None);
+        let err = json!({
+            "jsonrpc": "2.0", "id": 1,
+            "error": { "code": -32601, "message": "Method not found" }
+        });
+        assert_eq!(parse_epoch_info_response(&err), None);
+        assert_eq!(parse_epoch_info_response(&json!({})), None);
+    }
+
+    #[test]
     fn snapshot_meta_rejects_slot_spread_and_rpc_mismatch() {
         let t = Instant::now();
         // Exact match with the real report bug: 485096034 vs 485096046 (spread = 12)
@@ -683,8 +818,12 @@ mod tests {
             ("RPC_C".to_string(), "https://c.invalid".to_string()),
         ];
         let res = get_multiple_accounts_with_failover_using(&candidates, |url| match url {
-            "https://a.invalid" => Err("getMultipleAccounts HTTP 429 Too Many Requests".to_string()),
-            "https://b.invalid" => Err("getMultipleAccounts transport: request timed out".to_string()),
+            "https://a.invalid" => {
+                Err("getMultipleAccounts HTTP 429 Too Many Requests".to_string())
+            }
+            "https://b.invalid" => {
+                Err("getMultipleAccounts transport: request timed out".to_string())
+            }
             "https://c.invalid" => Ok(AccountFetch {
                 slot: 485_096_100,
                 accounts: vec![None],
@@ -696,7 +835,10 @@ mod tests {
         assert_eq!(winner_lbl, "RPC_C");
         assert_eq!(fetch.slot, 485_096_100);
         assert_eq!(failures.len(), 2);
-        assert_eq!(failures[0], ("RPC_A".to_string(), RpcErrorKind::RateLimited429));
+        assert_eq!(
+            failures[0],
+            ("RPC_A".to_string(), RpcErrorKind::RateLimited429)
+        );
         assert_eq!(failures[1], ("RPC_B".to_string(), RpcErrorKind::Timeout));
     }
 

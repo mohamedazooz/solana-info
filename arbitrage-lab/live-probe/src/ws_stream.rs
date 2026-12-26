@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use base64::engine::general_purpose::STANDARD as B64;
@@ -50,6 +50,13 @@ pub struct WsStreamSummary {
     pub slot_gap_p95_ms: Option<f64>,
     pub slot_gap_p99_ms: Option<f64>,
     pub error: Option<String>,
+    /// Dynamic subscription lifecycle counters (Part 2): subscribe requests
+    /// sent after stream start, unsubscribe requests sent, subscriptions
+    /// that failed/expired unconfirmed, and still-active subscriptions at end.
+    pub dynamic_subscribe_requests: usize,
+    pub dynamic_unsubscribe_requests: usize,
+    pub failed_subscriptions: usize,
+    pub active_subscriptions_end: usize,
 }
 
 fn percentile_sorted(sorted: &[f64], p: f64) -> Option<f64> {
@@ -58,6 +65,140 @@ fn percentile_sorted(sorted: &[f64], p: f64) -> Option<f64> {
     }
     let idx = ((sorted.len() - 1) as f64 * p).round() as usize;
     sorted.get(idx.min(sorted.len() - 1)).copied()
+}
+
+/// Per-flush subscription requests exchanged with the batch callback.
+/// `failed` is an INPUT filled by the stream (dynamic subscriptions that
+/// errored or expired unconfirmed since the last flush — the callback
+/// must fail-closed invalidate dependent state for these accounts);
+/// `subscribe`/`unsubscribe` are OUTPUTS the callback may append to.
+#[derive(Debug, Default)]
+pub struct SubscriptionRequests {
+    pub subscribe: Vec<String>,
+    pub unsubscribe: Vec<String>,
+    pub failed: Vec<String>,
+}
+
+pub type BatchCallback<'a> =
+    dyn FnMut(&[(String, WsAccountUpdate)], &mut SubscriptionRequests) + 'a;
+
+/// Pure subscription-set difference: accounts to newly subscribe (sorted,
+/// bounded to `max_new` per call for backpressure — caller re-diffs next
+/// flush for the remainder) and accounts to unsubscribe (no longer desired).
+pub fn subscription_diff(
+    desired: &BTreeSet<String>,
+    active: &BTreeSet<String>,
+    max_new: usize,
+) -> (Vec<String>, Vec<String>) {
+    let subscribe: Vec<String> = desired.difference(active).take(max_new).cloned().collect();
+    let unsubscribe: Vec<String> = active.difference(desired).cloned().collect();
+    (subscribe, unsubscribe)
+}
+
+/// Lifecycle state for account subscriptions on one connection: pending
+/// subscribe requests awaiting confirmation, confirmed active subscriptions,
+/// and failure accounting. Pure state machine (no I/O) so the dynamic
+/// subscribe/unsubscribe/expire logic is unit-testable without a transport.
+#[derive(Debug)]
+pub struct SubscriptionTracker {
+    next_req_id: u64,
+    pending: BTreeMap<u64, (String, Instant)>,
+    active: BTreeMap<String, u64>,
+    sub_to_pk: BTreeMap<u64, String>,
+    failed_total: usize,
+}
+
+impl SubscriptionTracker {
+    pub fn new(first_req_id: u64) -> Self {
+        Self {
+            next_req_id: first_req_id,
+            pending: BTreeMap::new(),
+            active: BTreeMap::new(),
+            sub_to_pk: BTreeMap::new(),
+            failed_total: 0,
+        }
+    }
+
+    /// Plan a subscribe for `pk`; `None` when already active or pending.
+    pub fn plan_subscribe(&mut self, pk: &str, now: Instant) -> Option<u64> {
+        if self.is_tracked(pk) {
+            return None;
+        }
+        let id = self.next_req_id;
+        self.next_req_id += 1;
+        self.pending.insert(id, (pk.to_string(), now));
+        Some(id)
+    }
+
+    /// Allocate a fresh request id for fire-and-forget requests
+    /// (accountUnsubscribe confirmations are not tracked as pending).
+    pub fn alloc_id(&mut self) -> u64 {
+        let id = self.next_req_id;
+        self.next_req_id += 1;
+        id
+    }
+
+    pub fn confirm(&mut self, req_id: u64, sub_id: u64) -> Option<String> {
+        let (pk, _) = self.pending.remove(&req_id)?;
+        self.active.insert(pk.clone(), sub_id);
+        self.sub_to_pk.insert(sub_id, pk.clone());
+        Some(pk)
+    }
+
+    /// Mark a pending request failed (RPC error response); returns the pubkey.
+    pub fn fail_pending(&mut self, req_id: u64) -> Option<String> {
+        self.pending.remove(&req_id).map(|(pk, _)| {
+            self.failed_total += 1;
+            pk
+        })
+    }
+
+    /// Expire pending requests older than `ttl`; returns failed pubkeys.
+    pub fn expire(&mut self, now: Instant, ttl: Duration) -> Vec<String> {
+        let expired: Vec<u64> = self
+            .pending
+            .iter()
+            .filter(|(_, (_, since))| now.duration_since(*since) > ttl)
+            .map(|(id, _)| *id)
+            .collect();
+        expired
+            .into_iter()
+            .filter_map(|id| self.fail_pending(id))
+            .collect()
+    }
+
+    /// Drop any pending/active subscription for `pk`; returns the confirmed
+    /// subscription id to unsubscribe server-side, if one was active.
+    pub fn plan_unsubscribe(&mut self, pk: &str) -> Option<u64> {
+        let pending_ids: Vec<u64> = self
+            .pending
+            .iter()
+            .filter(|(_, (p, _))| p == pk)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in pending_ids {
+            self.pending.remove(&id);
+        }
+        let sub_id = self.active.remove(pk)?;
+        self.sub_to_pk.remove(&sub_id);
+        Some(sub_id)
+    }
+
+    pub fn pk_for_sub(&self, sub_id: u64) -> Option<&str> {
+        self.sub_to_pk.get(&sub_id).map(String::as_str)
+    }
+
+    pub fn is_tracked(&self, pk: &str) -> bool {
+        self.active.contains_key(pk) || self.pending.values().any(|(p, _)| p == pk)
+    }
+
+    pub fn confirmed(&self) -> usize {
+        self.active.len()
+    }
+
+    pub fn failed_total(&self) -> usize {
+        self.failed_total
+    }
 }
 
 #[allow(dead_code)]
@@ -69,10 +210,7 @@ pub struct WsAccountUpdate {
     pub data: Vec<u8>,
 }
 
-fn set_socket_timeout(
-    ws: &mut WebSocket<MaybeTlsStream<std::net::TcpStream>>,
-    timeout: Duration,
-) {
+fn set_socket_timeout(ws: &mut WebSocket<MaybeTlsStream<std::net::TcpStream>>, timeout: Duration) {
     match ws.get_mut() {
         MaybeTlsStream::Plain(s) => {
             let _ = s.set_read_timeout(Some(timeout));
@@ -95,7 +233,12 @@ pub fn select_fastest_ws(
     results
         .iter()
         .filter(|r| r.ok && r.first_slot_ms.is_some() && r.slot.unwrap_or(0) + 5 >= max_slot)
-        .min_by_key(|r| (r.first_slot_ms.unwrap_or(u64::MAX), r.connect_ms.unwrap_or(u64::MAX)))
+        .min_by_key(|r| {
+            (
+                r.first_slot_ms.unwrap_or(u64::MAX),
+                r.connect_ms.unwrap_or(u64::MAX),
+            )
+        })
         .and_then(|r| endpoints.iter().find(|(l, _)| l == &r.label).cloned())
 }
 
@@ -103,14 +246,14 @@ fn probe_single_ws(label: &str, url: &str) -> WsProbeResult {
     let t_start = Instant::now();
     let (mut ws, _resp) = match connect(url) {
         Ok(pair) => pair,
-        Err(e) => {
+        Err(_e) => {
             return WsProbeResult {
                 label: label.to_string(),
                 ok: false,
                 connect_ms: None,
                 first_slot_ms: None,
                 slot: None,
-                error: Some(format!("connect: {e}")),
+                error: Some("connect failed (endpoint details redacted)".to_string()),
             };
         }
     };
@@ -122,14 +265,14 @@ fn probe_single_ws(label: &str, url: &str) -> WsProbeResult {
         "id": 1,
         "method": "slotSubscribe"
     });
-    if let Err(e) = ws.send(Message::Text(sub.to_string())) {
+    if let Err(_e) = ws.send(Message::Text(sub.to_string())) {
         return WsProbeResult {
             label: label.to_string(),
             ok: false,
             connect_ms: Some(connect_ms),
             first_slot_ms: None,
             slot: None,
-            error: Some(format!("send: {e}")),
+            error: Some("send failed (endpoint details redacted)".to_string()),
         };
     }
 
@@ -182,14 +325,14 @@ fn probe_single_ws(label: &str, url: &str) -> WsProbeResult {
                 };
             }
             Ok(_) => {}
-            Err(e) => {
+            Err(_e) => {
                 return WsProbeResult {
                     label: label.to_string(),
                     ok: false,
                     connect_ms: Some(connect_ms),
                     first_slot_ms: None,
                     slot: None,
-                    error: Some(format!("read: {e}")),
+                    error: Some("read failed (endpoint details redacted)".to_string()),
                 };
             }
         }
@@ -250,15 +393,25 @@ pub fn stream_account_updates(
     commitment: &str,
     listen_duration: Duration,
 ) -> (BTreeMap<String, WsAccountUpdate>, WsStreamSummary) {
-    stream_core(ws_label, ws_url, pubkeys, commitment, listen_duration, None, None)
+    stream_core(
+        ws_label,
+        ws_url,
+        pubkeys,
+        commitment,
+        listen_duration,
+        None,
+        None,
+    )
 }
 
-/// Batched streaming variant (DW-B): invokes `on_batch` with the latest update
-/// per account every `batch_interval` (and once at the end with any remainder),
-/// so callers can incrementally reprice/evict/schedule while the stream runs
-/// instead of analysing only after it ends. Returns the stream summary;
-/// latest-per-account state is delivered through the callback batches.
-pub fn stream_account_updates_batched<F>(
+/// Dynamic-subscription variant: the callback additionally receives (and
+/// may append to) per-flush [`SubscriptionRequests`]. Newly required
+/// accounts (e.g. BinArrays of a pool reloaded mid-stream) are subscribed
+/// in place; stale accounts are unsubscribed; failures/expired pending
+/// confirmations are reported back via `failed` for fail-closed handling.
+/// Requests are processed between polls (bounded per flush) and never
+/// block notification delivery.
+pub fn stream_account_updates_batched_dynamic<F>(
     ws_label: &str,
     ws_url: &str,
     pubkeys: &[String],
@@ -268,8 +421,9 @@ pub fn stream_account_updates_batched<F>(
     on_batch: &mut F,
 ) -> WsStreamSummary
 where
-    F: FnMut(&[(String, WsAccountUpdate)]),
+    F: FnMut(&[(String, WsAccountUpdate)], &mut SubscriptionRequests),
 {
+    let cb: &mut BatchCallback<'_> = on_batch;
     let (_, summary) = stream_core(
         ws_label,
         ws_url,
@@ -277,7 +431,7 @@ where
         commitment,
         listen_duration,
         Some(batch_interval),
-        Some(on_batch),
+        Some(cb),
     );
     summary
 }
@@ -289,13 +443,13 @@ fn stream_core(
     commitment: &str,
     listen_duration: Duration,
     batch_interval: Option<Duration>,
-    mut on_batch: Option<&mut dyn FnMut(&[(String, WsAccountUpdate)])>,
+    mut on_batch: Option<&mut BatchCallback<'_>>,
 ) -> (BTreeMap<String, WsAccountUpdate>, WsStreamSummary) {
     let t_start = Instant::now();
     let mut updates: BTreeMap<String, WsAccountUpdate> = BTreeMap::new();
     let (mut ws, _) = match connect(ws_url) {
         Ok(pair) => pair,
-        Err(e) => {
+        Err(_e) => {
             return (
                 updates,
                 WsStreamSummary {
@@ -315,19 +469,28 @@ fn stream_core(
                     slot_gap_p50_ms: None,
                     slot_gap_p95_ms: None,
                     slot_gap_p99_ms: None,
-                    error: Some(format!("connect: {e}")),
+                    error: Some("connect failed (endpoint details redacted)".to_string()),
+                    dynamic_subscribe_requests: 0,
+                    dynamic_unsubscribe_requests: 0,
+                    failed_subscriptions: 0,
+                    active_subscriptions_end: 0,
                 },
             );
         }
     };
     // Poll timeout bounds batch-flush latency in batched mode.
     let poll_timeout = match batch_interval {
-        Some(bi) => bi.min(Duration::from_millis(800)).max(Duration::from_millis(50)),
+        Some(bi) => bi
+            .min(Duration::from_millis(800))
+            .max(Duration::from_millis(50)),
         None => Duration::from_millis(800),
     };
     set_socket_timeout(&mut ws, poll_timeout);
 
-    // Request id 1 -> slotSubscribe; ids 2.. -> accountSubscribe for pubkeys[id - 2]
+    // Request id 1 -> slotSubscribe; ids 2.. -> accountSubscribe, tracked by
+    // the subscription tracker (dynamic requests continue the id sequence).
+    const PENDING_SUB_TTL: Duration = Duration::from_secs(10);
+    const MAX_DYNAMIC_PER_FLUSH: usize = 512;
     let slot_sub = json!({
         "jsonrpc": "2.0",
         "id": 1,
@@ -335,11 +498,15 @@ fn stream_core(
     });
     let _ = ws.send(Message::Text(slot_sub.to_string()));
 
-    let mut req_id_to_pk: BTreeMap<u64, String> = BTreeMap::new();
-    let mut sub_id_to_pk: BTreeMap<u64, String> = BTreeMap::new();
-    for (idx, pk) in pubkeys.iter().enumerate() {
-        let req_id = (idx as u64) + 2;
-        req_id_to_pk.insert(req_id, pk.clone());
+    let mut tracker = SubscriptionTracker::new(2);
+    let mut failed_queue: Vec<String> = Vec::new();
+    let mut dynamic_subscribe_requests = 0usize;
+    let mut dynamic_unsubscribe_requests = 0usize;
+    for pk in pubkeys.iter() {
+        let now = Instant::now();
+        let Some(req_id) = tracker.plan_subscribe(pk, now) else {
+            continue;
+        };
         let acc_sub = json!({
             "jsonrpc": "2.0",
             "id": req_id,
@@ -350,6 +517,9 @@ fn stream_core(
             ]
         });
         if ws.send(Message::Text(acc_sub.to_string())).is_err() {
+            if let Some(failed_pk) = tracker.fail_pending(req_id) {
+                failed_queue.push(failed_pk);
+            }
             break;
         }
     }
@@ -379,8 +549,18 @@ fn stream_core(
                         v.get("id").and_then(|x| x.as_u64()),
                         v.get("result").and_then(|x| x.as_u64()),
                     ) {
-                        if let Some(pk) = req_id_to_pk.get(&id) {
-                            sub_id_to_pk.insert(sub_id, pk.clone());
+                        tracker.confirm(id, sub_id);
+                        continue;
+                    }
+                    // Subscription error: {"id": N, "error": {...}} — fail the
+                    // pending request so the callback can invalidate fail-closed.
+                    if let (Some(id), Some(err)) =
+                        (v.get("id").and_then(|x| x.as_u64()), v.get("error"))
+                    {
+                        if !err.is_null() {
+                            if let Some(pk) = tracker.fail_pending(id) {
+                                failed_queue.push(pk);
+                            }
                         }
                         continue;
                     }
@@ -411,7 +591,8 @@ fn stream_core(
                     }
                     // Account notification
                     if let Some((sub_id, slot, owner, data)) = parse_account_notification(&v) {
-                        if let Some(pk) = sub_id_to_pk.get(&sub_id) {
+                        if let Some(pk_owned) = tracker.pk_for_sub(sub_id).map(str::to_string) {
+                            let pk = &pk_owned;
                             account_updates += 1;
                             min_slot = Some(min_slot.map_or(slot, |m| m.min(slot)));
                             max_slot = Some(max_slot.map_or(slot, |m| m.max(slot)));
@@ -455,27 +636,71 @@ fn stream_core(
             {
                 // Normal poll timeout so we can check `deadline`
             }
-            Err(e) => {
-                last_err = Some(format!("read: {e}"));
+            Err(_e) => {
+                last_err = Some("read failed (endpoint details redacted)".to_string());
                 break;
             }
         }
+        // Expire unconfirmed subscription requests (fail-closed reporting).
+        failed_queue.extend(tracker.expire(Instant::now(), PENDING_SUB_TTL));
         // Flush batched updates to the caller at the configured cadence.
         if let (Some(cb), Some(bi)) = (on_batch.as_deref_mut(), batch_interval) {
-            if !pending.is_empty() && last_flush.elapsed() >= bi {
+            if (!pending.is_empty() || !failed_queue.is_empty()) && last_flush.elapsed() >= bi {
                 let batch: Vec<(String, WsAccountUpdate)> =
                     std::mem::take(&mut pending).into_iter().collect();
-                cb(&batch);
+                let mut reqs = SubscriptionRequests {
+                    failed: std::mem::take(&mut failed_queue),
+                    ..Default::default()
+                };
+                cb(&batch, &mut reqs);
                 last_flush = Instant::now();
+                // Process dynamic subscription requests (bounded per flush).
+                let mut to_subscribe = reqs.subscribe;
+                to_subscribe.truncate(MAX_DYNAMIC_PER_FLUSH);
+                for pk in to_subscribe {
+                    let now = Instant::now();
+                    let Some(req_id) = tracker.plan_subscribe(&pk, now) else {
+                        continue;
+                    };
+                    dynamic_subscribe_requests += 1;
+                    let msg = json!({
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "method": "accountSubscribe",
+                        "params": [pk, { "encoding": "base64", "commitment": commitment }]
+                    });
+                    if ws.send(Message::Text(msg.to_string())).is_err() {
+                        if let Some(f) = tracker.fail_pending(req_id) {
+                            failed_queue.push(f);
+                        }
+                    }
+                }
+                for pk in &reqs.unsubscribe {
+                    if let Some(sub_id) = tracker.plan_unsubscribe(pk) {
+                        dynamic_unsubscribe_requests += 1;
+                        let uid = tracker.alloc_id();
+                        let msg = json!({
+                            "jsonrpc": "2.0",
+                            "id": uid,
+                            "method": "accountUnsubscribe",
+                            "params": [sub_id]
+                        });
+                        let _ = ws.send(Message::Text(msg.to_string()));
+                    }
+                }
             }
         }
     }
     // Final flush of any remainder accrued in the last partial interval.
-    if let Some(cb) = on_batch.as_deref_mut() {
-        if !pending.is_empty() {
+    if let Some(cb) = on_batch.as_mut() {
+        if !pending.is_empty() || !failed_queue.is_empty() {
             let batch: Vec<(String, WsAccountUpdate)> =
                 std::mem::take(&mut pending).into_iter().collect();
-            cb(&batch);
+            let mut reqs = SubscriptionRequests {
+                failed: std::mem::take(&mut failed_queue),
+                ..Default::default()
+            };
+            cb(&batch, &mut reqs);
         }
     }
     let _ = ws.close(None);
@@ -495,7 +720,7 @@ fn stream_core(
         WsStreamSummary {
             selected_ws_label: ws_label.to_string(),
             subscribed_accounts: pubkeys.len(),
-            confirmed_subscriptions: sub_id_to_pk.len(),
+            confirmed_subscriptions: tracker.confirmed(),
             listen_ms: t_start.elapsed().as_millis() as u64,
             slot_updates,
             slot_gap_count,
@@ -510,6 +735,10 @@ fn stream_core(
             slot_gap_p95_ms,
             slot_gap_p99_ms,
             error: last_err,
+            dynamic_subscribe_requests,
+            dynamic_unsubscribe_requests,
+            failed_subscriptions: tracker.failed_total(),
+            active_subscriptions_end: tracker.confirmed(),
         },
     )
 }
@@ -586,5 +815,65 @@ mod tests {
         assert_eq!(slot, 485_105_300);
         assert_eq!(owner, "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo");
         assert_eq!(data, vec![1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn subscription_tracker_lifecycle_confirm_expire_unsubscribe() {
+        let t0 = Instant::now();
+        let mut tr = SubscriptionTracker::new(2);
+        let r1 = tr.plan_subscribe("pool_a", t0).expect("plan a");
+        assert_eq!(r1, 2);
+        // Duplicate plan while pending is a no-op.
+        assert!(tr.plan_subscribe("pool_a", t0).is_none());
+        let r2 = tr.plan_subscribe("bin_b", t0).expect("plan b");
+        assert_eq!(tr.confirm(r1, 900), Some("pool_a".to_string()));
+        assert_eq!(tr.pk_for_sub(900), Some("pool_a"));
+        assert!(tr.plan_subscribe("pool_a", t0).is_none(), "already active");
+        // bin_b never confirms: expires after TTL and counts as failed.
+        let failed = tr.expire(t0 + Duration::from_secs(11), Duration::from_secs(10));
+        assert_eq!(failed, vec!["bin_b".to_string()]);
+        assert_eq!(tr.failed_total(), 1);
+        assert_eq!(tr.confirmed(), 1);
+        // After failure the account can be planned again (retry next flush).
+        assert!(tr.plan_subscribe("bin_b", t0).is_some());
+        // RPC-error failure path.
+        let r3 = tr.pending.keys().next().copied().expect("pending retry");
+        assert_eq!(tr.fail_pending(r3), Some("bin_b".to_string()));
+        assert_eq!(tr.failed_total(), 2);
+        // Unsubscribe active returns sub id and untracks; second call no-op.
+        assert_eq!(tr.plan_unsubscribe("pool_a"), Some(900));
+        assert_eq!(tr.pk_for_sub(900), None);
+        assert_eq!(tr.plan_unsubscribe("pool_a"), None);
+        assert_eq!(tr.confirmed(), 0);
+        let _ = r2;
+    }
+
+    #[test]
+    fn subscription_diff_bounds_new_and_drops_stale() {
+        let desired: BTreeSet<String> =
+            ["a", "b", "c", "d"].iter().map(|s| s.to_string()).collect();
+        let active: BTreeSet<String> = ["b", "stale1", "stale2"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let (sub, unsub) = subscription_diff(&desired, &active, 2);
+        assert_eq!(
+            sub,
+            vec!["a".to_string(), "c".to_string()],
+            "bounded, sorted"
+        );
+        assert_eq!(unsub, vec!["stale1".to_string(), "stale2".to_string()]);
+        // Remainder picked up next flush once active catches up.
+        let active2: BTreeSet<String> = active
+            .into_iter()
+            .chain(sub.iter().cloned())
+            .filter(|x| !unsub.contains(x))
+            .collect();
+        let (sub2, unsub2) = subscription_diff(&desired, &active2, 2);
+        assert_eq!(sub2, vec!["d".to_string()]);
+        assert!(unsub2.is_empty());
+        // max_new = 0 subscribes nothing (hard backpressure stop).
+        let (sub0, _) = subscription_diff(&desired, &BTreeSet::new(), 0);
+        assert!(sub0.is_empty());
     }
 }

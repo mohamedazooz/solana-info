@@ -31,6 +31,16 @@ pub struct EnvConfig {
     /// `DISCOVERY_TRENDING_LIMIT`. `None` when unset (main defaults to 20;
     /// `0` disables). CLI `--trending-limit` wins over this.
     pub discovery_trending_limit: Option<usize>,
+    /// Bounded live-probe inventory size and provider fan-out; call sites clamp these again.
+    /// Neither setting relaxes the per-route atomic snapshot requirement.
+    pub live_probe_max_pools: Option<usize>,
+    pub live_probe_max_rpc_providers: Option<usize>,
+    /// Devnet endpoints (Helius devnet RPC by default) for connectivity
+    /// health checks. NEVER used for mainnet snapshots or quotes.
+    pub devnet_endpoints: Vec<(String, String)>,
+    /// Helius API key when present (never printed; used to derive DAS /
+    /// priority-fee endpoints at call sites).
+    pub helius_api_key: Option<String>,
     pub loaded_key_names: Vec<String>,
     pub skipped_secret_key_names: Vec<String>,
 }
@@ -92,18 +102,19 @@ impl EnvConfig {
             }
         }
 
-        let push_rpc = |cfg: &mut EnvConfig, seen: &mut HashSet<String>, label: &str, url: String| {
-            let u = url.trim().to_string();
-            if (u.starts_with("https://") || u.starts_with("http://"))
-                && !u.contains("devnet")
-                && !u.contains("arbitrum")
-                && !u.contains("base")
-                && seen.insert(u.clone())
-            {
-                cfg.rpc_endpoints.push((label.to_string(), u));
-                cfg.loaded_key_names.push(label.to_string());
-            }
-        };
+        let push_rpc =
+            |cfg: &mut EnvConfig, seen: &mut HashSet<String>, label: &str, url: String| {
+                let u = url.trim().to_string();
+                if (u.starts_with("https://") || u.starts_with("http://"))
+                    && !u.contains("devnet")
+                    && !u.contains("arbitrum")
+                    && !u.contains("base")
+                    && seen.insert(u.clone())
+                {
+                    cfg.rpc_endpoints.push((label.to_string(), u));
+                    cfg.loaded_key_names.push(label.to_string());
+                }
+            };
 
         // Direct RPC URL keys in .env
         for key in [
@@ -153,7 +164,12 @@ impl EnvConfig {
         // Compose Ankr if present
         if let Some(api_key) = map.get("ANKR_RPC_KEY_LIMITED") {
             let url = format!("https://rpc.ankr.com/solana/{api_key}");
-            push_rpc(&mut cfg, &mut seen_urls, "ANKR_RPC_KEY_LIMITED_DERIVED", url);
+            push_rpc(
+                &mut cfg,
+                &mut seen_urls,
+                "ANKR_RPC_KEY_LIMITED_DERIVED",
+                url,
+            );
         }
 
         // Public mainnet fallback last
@@ -164,22 +180,55 @@ impl EnvConfig {
             "https://api.mainnet-beta.solana.com".to_string(),
         );
 
-        // Solana mainnet WebSocket endpoints
-        let push_ws = |cfg: &mut EnvConfig, seen: &mut HashSet<String>, label: &str, url: String| {
+        // Devnet endpoints (connectivity health checks only — never part of
+        // the mainnet quote/snapshot path). Loaded BEFORE the mainnet pool
+        // pushers so they cannot leak into it.
+        let push_devnet = |cfg: &mut EnvConfig, label: &str, url: String| {
             let u = url.trim().to_string();
-            let low = u.to_ascii_lowercase();
-            if (low.starts_with("wss://") || low.starts_with("ws://"))
-                && !low.contains("devnet")
-                && !low.contains("arbitrum")
-                && !low.contains("base")
-                && !low.contains("ethereum")
-                && !low.contains("eth")
-                && seen.insert(u.clone())
-            {
-                cfg.ws_endpoints.push((label.to_string(), u));
-                cfg.loaded_key_names.push(label.to_string());
+            if u.starts_with("https://") || u.starts_with("http://") {
+                cfg.devnet_endpoints.push((label.to_string(), u));
             }
         };
+        for key in ["HELIUS_DEVNET_RPC_URL", "SOLANA_DEVNET_RPC_URL", "SHYFT_DEVNET_RPC_URL"] {
+            if let Some(url) = map.get(key) {
+                push_devnet(&mut cfg, key, url.clone());
+            }
+        }
+        if let Some(api_key) = map
+            .get("HELIUS_API_KEY")
+            .or_else(|| map.get("HELIUS_API_KEY_VERIFIED"))
+        {
+            push_devnet(
+                &mut cfg,
+                "HELIUS_DEVNET_DERIVED",
+                format!("https://devnet.helius-rpc.com/?api-key={api_key}"),
+            );
+        }
+
+        // Helius API key (name only in reports; value never printed/logged).
+        cfg.helius_api_key = map
+            .get("HELIUS_API_KEY")
+            .or_else(|| map.get("HELIUS_API_KEY_VERIFIED"))
+            .or_else(|| map.get("HELIUS_API"))
+            .cloned();
+
+        // Solana mainnet WebSocket endpoints
+        let push_ws =
+            |cfg: &mut EnvConfig, seen: &mut HashSet<String>, label: &str, url: String| {
+                let u = url.trim().to_string();
+                let low = u.to_ascii_lowercase();
+                if (low.starts_with("wss://") || low.starts_with("ws://"))
+                    && !low.contains("devnet")
+                    && !low.contains("arbitrum")
+                    && !low.contains("base")
+                    && !low.contains("ethereum")
+                    && !low.contains("eth")
+                    && seen.insert(u.clone())
+                {
+                    cfg.ws_endpoints.push((label.to_string(), u));
+                    cfg.loaded_key_names.push(label.to_string());
+                }
+            };
         for key in [
             "HELIUS_WS_URL",
             "HELIUS_WSS_URL",
@@ -201,7 +250,10 @@ impl EnvConfig {
             }
         }
         // Derive WSS from keyed HTTP API keys when available
-        if let Some(api_key) = map.get("HELIUS_API_KEY").or_else(|| map.get("HELIUS_API_KEY_VERIFIED")) {
+        if let Some(api_key) = map
+            .get("HELIUS_API_KEY")
+            .or_else(|| map.get("HELIUS_API_KEY_VERIFIED"))
+        {
             push_ws(
                 &mut cfg,
                 &mut seen_ws_urls,
@@ -281,7 +333,23 @@ impl EnvConfig {
             .get("DISCOVERY_TRENDING_LIMIT")
             .and_then(|v| v.parse::<usize>().ok());
         if cfg.discovery_trending_limit.is_some() {
-            cfg.loaded_key_names.push("DISCOVERY_TRENDING_LIMIT".to_string());
+            cfg.loaded_key_names
+                .push("DISCOVERY_TRENDING_LIMIT".to_string());
+        }
+        cfg.live_probe_max_pools = map
+            .get("LIVE_PROBE_MAX_POOLS")
+            .and_then(|v| v.parse::<usize>().ok())
+            .map(|v| v.clamp(1, 256));
+        if cfg.live_probe_max_pools.is_some() {
+            cfg.loaded_key_names.push("LIVE_PROBE_MAX_POOLS".to_string());
+        }
+        cfg.live_probe_max_rpc_providers = map
+            .get("LIVE_PROBE_MAX_RPC_PROVIDERS")
+            .and_then(|v| v.parse::<usize>().ok())
+            .map(|v| v.clamp(1, 4));
+        if cfg.live_probe_max_rpc_providers.is_some() {
+            cfg.loaded_key_names
+                .push("LIVE_PROBE_MAX_RPC_PROVIDERS".to_string());
         }
 
         cfg
@@ -291,6 +359,21 @@ impl EnvConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_probe_limits_parse_and_clamp_safely() {
+        let cfg = EnvConfig::parse(
+            "LIVE_PROBE_MAX_POOLS=999\nLIVE_PROBE_MAX_RPC_PROVIDERS=0\n",
+        );
+        assert_eq!(cfg.live_probe_max_pools, Some(256));
+        assert_eq!(cfg.live_probe_max_rpc_providers, Some(1));
+
+        let invalid = EnvConfig::parse(
+            "LIVE_PROBE_MAX_POOLS=bad\nLIVE_PROBE_MAX_RPC_PROVIDERS=bad\n",
+        );
+        assert_eq!(invalid.live_probe_max_pools, None);
+        assert_eq!(invalid.live_probe_max_rpc_providers, None);
+    }
 
     #[test]
     fn discovery_pairs_default_empty_without_env_key() {

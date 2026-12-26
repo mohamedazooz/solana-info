@@ -24,6 +24,18 @@ impl DependencyIndex {
             .insert(pool_address.to_string());
     }
 
+    /// Register every price-affecting account for a pool (pool state, vaults,
+    /// configs, BinArrays, TickArrays, observation/bitmap accounts). Every
+    /// account notification then invalidates/reprices every dependent cycle.
+    pub fn register_pool_dependencies(&mut self, pool_address: &str, accounts: &[String]) {
+        self.register_account(pool_address, pool_address);
+        for account in accounts {
+            if !account.is_empty() {
+                self.register_account(account, pool_address);
+            }
+        }
+    }
+
     /// Register a cycle index and all pool addresses it traverses.
     pub fn register_cycle(&mut self, cycle_idx: usize, pool_addresses: &[String]) {
         for pool in pool_addresses {
@@ -77,5 +89,34 @@ mod tests {
         assert_eq!(idx.affected_cycles("ba_b_1"), vec![0, 1]);
         assert_eq!(idx.affected_cycles("ba_d_1"), vec![2]);
         assert!(idx.affected_cycles("unrelated_account").is_empty());
+    }
+
+    #[test]
+    fn every_declared_pool_dependency_reaches_its_cycles() {
+        let mut idx = DependencyIndex::new();
+        idx.register_cycle(4, &["pool_cpmm".into(), "pool_clmm".into()]);
+        idx.register_pool_dependencies(
+            "pool_cpmm",
+            &[
+                "pool_cpmm".into(),
+                "amm_config".into(),
+                "vault_0".into(),
+                "vault_1".into(),
+                "observation".into(),
+            ],
+        );
+        idx.register_pool_dependencies(
+            "pool_clmm",
+            &[
+                "pool_clmm".into(),
+                "clmm_config".into(),
+                "tick_array".into(),
+            ],
+        );
+
+        assert_eq!(idx.affected_cycles("amm_config"), vec![4]);
+        assert_eq!(idx.affected_cycles("vault_1"), vec![4]);
+        assert_eq!(idx.affected_cycles("tick_array"), vec![4]);
+        assert_eq!(idx.affected_pools("vault_0"), vec!["pool_cpmm".to_string()]);
     }
 }

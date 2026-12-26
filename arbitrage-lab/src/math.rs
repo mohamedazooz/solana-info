@@ -23,6 +23,46 @@ pub const MAX_PRICE_EXPONENT: u32 = 10_000; // lab safety bound
 pub const KAMINO_FLASH_FEE_SCALE: u128 = 1 << 60; // U68F60, audit:73-81
 pub const Q64: u128 = 1 << 64;
 
+/// Token-2022 transfer fee with epoch-selected terms:
+/// `fee = min(ceil(amount * bps / 10_000), maximum_fee)`, 0 when
+/// `bps == 0`. SOURCE_CODE_VERIFIED against spl-token-2022-interface
+/// 3.1.1 `TransferFee::calculate_fee`. `None` max = uncapped (legacy
+/// callers); `None` return = arithmetic overflow (fail closed).
+pub fn capped_t22_fee(amount: u128, fee_bps: u128, max_fee_raw: Option<u128>) -> Option<u128> {
+    if fee_bps == 0 {
+        return Some(0);
+    }
+    let raw = ceil_div_u128(amount.checked_mul(fee_bps)?, 10_000);
+    Some(match max_fee_raw {
+        Some(cap) => raw.min(cap),
+        None => raw,
+    })
+}
+
+/// Gross amount that yields `net` after a Token-2022 transfer fee
+/// (SDK `TransferFee::calculate_pre_fee_amount`): closed-form ceiling
+/// inverse below the cap, constant `net + maximum_fee` once the cap
+/// binds; 100% bps uses the maximum fee. `None` = unrepresentable.
+pub fn t22_gross_up_amount(net: u128, fee_bps: u128, max_fee_raw: Option<u128>) -> Option<u128> {
+    if fee_bps == 0 {
+        return Some(net);
+    }
+    if fee_bps >= 10_000 {
+        return max_fee_raw.and_then(|m| net.checked_add(m));
+    }
+    let raw = ceil_div_u128(net.checked_mul(10_000)?, 10_000 - fee_bps);
+    match max_fee_raw {
+        Some(cap) => {
+            if raw.checked_sub(net)? >= cap {
+                net.checked_add(cap)
+            } else {
+                Some(raw)
+            }
+        }
+        None => Some(raw),
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MathError {
     Overflow,
@@ -169,32 +209,56 @@ pub fn dlmm_fee_amount(
 }
 
 /// Split trading fee into LP / limit-order maker / protocol treasury / host.
-/// `limit_order_fee` is the pre-computed limit-order slice (50/50 via
-/// `LIMIT_ORDER_FEE_SHARE`); the MM slice is `trading_fee - limit_order_fee`.
-/// Source: `02-METEORA/dlmm-formulas.md:137-259`.
+/// SDK semantics (dlmm-sdk commons `split_fee`): the MM share of the fee
+/// is `ceil(trading_fee * mm_amount_in / total_amount_in)` over EXCLUDED
+/// (post-input-fee) consumed amounts; the remainder is the limit-order
+/// slice, of which the maker keeps `LIMIT_ORDER_FEE_SHARE` (50%) only
+/// when a limit order actually filled (`has_limit_order_out`), else the
+/// protocol takes it all. Host carve follows dlmm-formulas.md:137-259.
+/// Source: `02-METEORA/dlmm-formulas.md:137-259` + dlmm-sdk commons quote.rs.
 pub fn dlmm_fee_split(
     trading_fee: u128,
     protocol_share_bps: u128,
     has_referral: bool,
-    limit_order_fee: u128,
+    mm_amount_in: u128,
+    total_amount_in: u128,
+    has_limit_order_out: bool,
 ) -> Result<FeeSplit, MathError> {
-    if limit_order_fee > trading_fee || protocol_share_bps > 2_500 {
+    if protocol_share_bps > 2_500 {
         return Err(MathError::InvalidRange);
     }
-    let mm_fee = trading_fee - limit_order_fee;
+    if total_amount_in == 0 {
+        // Nothing filled: protocol takes the whole fee (SDK split_fee).
+        return Ok(FeeSplit {
+            mm_lp_fee: 0,
+            limit_order_maker_fee: 0,
+            protocol_treasury_fee: trading_fee,
+            host_fee: 0,
+        });
+    }
+    let mm_fee = ceil_div_u128(
+        trading_fee
+            .checked_mul(mm_amount_in)
+            .ok_or(MathError::Overflow)?,
+        total_amount_in,
+    );
+    let lo_total = trading_fee - mm_fee;
+    let lo_maker = if has_limit_order_out {
+        lo_total * LIMIT_ORDER_FEE_SHARE / 10_000
+    } else {
+        0
+    };
     let mm_protocol = mm_fee * protocol_share_bps / 10_000;
-    let mm_lp = mm_fee - mm_protocol;
-
-    let lo_maker = limit_order_fee * LIMIT_ORDER_FEE_SHARE / 10_000;
-    let lo_protocol = limit_order_fee - lo_maker;
+    let lo_protocol = lo_total - lo_maker;
     let lo_host_cap =
-        ((limit_order_fee * protocol_share_bps / 10_000) * HOST_FEE_BPS / 10_000).min(lo_protocol);
+        ((lo_total * protocol_share_bps / 10_000) * HOST_FEE_BPS / 10_000).min(lo_protocol);
     let host = if has_referral {
         (mm_protocol * HOST_FEE_BPS / 10_000) + lo_host_cap
     } else {
         0
     };
     let protocol_treasury_fee = mm_protocol + lo_protocol - host;
+    let mm_lp = mm_fee - mm_protocol;
     debug_assert_eq!(mm_lp + lo_maker + protocol_treasury_fee + host, trading_fee);
     Ok(FeeSplit {
         mm_lp_fee: mm_lp,

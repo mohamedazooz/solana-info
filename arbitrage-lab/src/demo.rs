@@ -268,7 +268,7 @@ pub fn case_dlmm_multibin(policy: &Policy) -> (String, Decision) {
         protocol_share_bps: 1_000,
         has_referral: false,
         limit_order_mode: false,
-        fee_on_input: true,
+        collect_fee_mode: 0,
     };
     let bins = BTreeMap::from([
         (
@@ -279,6 +279,8 @@ pub fn case_dlmm_multibin(policy: &Policy) -> (String, Decision) {
                 amount_y: 1_000,
                 liquidity_supply: 1_000,
                 open_order_amount: 0,
+                processed_order_remaining_amount: 0,
+                limit_order_ask_side: false,
             },
         ),
         (
@@ -289,6 +291,8 @@ pub fn case_dlmm_multibin(policy: &Policy) -> (String, Decision) {
                 amount_y: 2_000,
                 liquidity_supply: 1_000,
                 open_order_amount: 0,
+                processed_order_remaining_amount: 0,
+                limit_order_ask_side: false,
             },
         ),
         (
@@ -299,10 +303,12 @@ pub fn case_dlmm_multibin(policy: &Policy) -> (String, Decision) {
                 amount_y: 10_000,
                 liquidity_supply: 1_000,
                 open_order_amount: 0,
+                processed_order_remaining_amount: 0,
+                limit_order_ask_side: false,
             },
         ),
     ]);
-    let q = quote_exact_in(&params, &bins, 5_000, true, 0, 10, 0, 0)
+    let q = quote_exact_in(&params, &bins, 5_000, true, 0, 10, (0, None), (0, None))
         .expect("synthetic DLMM fixture must quote");
     assert_eq!(q.bins_crossed, 3);
     assert_eq!(q.amount_left_raw, 0);
