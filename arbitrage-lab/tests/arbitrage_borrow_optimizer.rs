@@ -89,6 +89,86 @@ fn finds_global_optimum_at_liquidity_boundary_not_decoy_peak() {
     assert_eq!(opt.effective_hi_raw, 20_000);
 }
 
+/// A narrow profitable region near the lower end of a very large borrow
+/// interval. This catches coarse samplers that repeatedly split the largest
+/// absolute gap and therefore spend nearly all probes near the policy cap.
+struct LogScalePeakRoute;
+
+impl ExactRoute for LogScalePeakRoute {
+    fn final_out(&self, amount_in_raw: u128) -> Option<u128> {
+        let x = i128::try_from(amount_in_raw).ok()?;
+        let distance = (x - 1_024).abs();
+        let net = 100_000i128 - distance / 4;
+        u128::try_from(x.checked_add(net)?).ok()
+    }
+
+    fn liquidity_max_in(&self) -> Option<u128> {
+        Some(1_000_000_000_000)
+    }
+}
+
+#[test]
+fn logarithmic_coarse_sampling_finds_small_scale_peak_with_huge_cap() {
+    let route = LogScalePeakRoute;
+    let out = optimize_borrow(
+        &route,
+        &bounds(1, 1_000_000_000_000, Some(1_000_000_000_000)),
+        &zero_costs(),
+        &OptimizerConfig::default(),
+    );
+    let opt = out.optimization().expect("optimal sizing expected");
+    assert!(
+        (900..=1_150).contains(&opt.best_loan_raw),
+        "small-scale peak was missed: {opt:?}"
+    );
+    assert!(opt.net_profit_raw >= 99_900, "net={}", opt.net_profit_raw);
+    assert!(opt.evaluations_used <= 256);
+}
+
+/// Smooth unimodal exact-in route with a deliberately poor analytical seed.
+/// It verifies that the CPMM-only golden-section phase can still converge
+/// from the whole feasible interval rather than trusting the seed itself.
+struct GoldenPeakRoute;
+
+impl ExactRoute for GoldenPeakRoute {
+    fn final_out(&self, amount_in_raw: u128) -> Option<u128> {
+        let x = i128::try_from(amount_in_raw).ok()?;
+        let distance = (x - 700_000_000).abs();
+        let net = 1_000_000_000i128 - distance.checked_mul(distance)? / 1_000_000_000;
+        u128::try_from(x.checked_add(net)?).ok()
+    }
+
+    fn analytical_candidates(&self, _flash_fee_sf: u64, _lo: u128, _hi: u128) -> Vec<u128> {
+        vec![10_000]
+    }
+
+    fn liquidity_max_in(&self) -> Option<u128> {
+        Some(1_000_000_000)
+    }
+}
+
+#[test]
+fn golden_section_refines_smooth_unimodal_exact_quote_objective() {
+    let route = GoldenPeakRoute;
+    let out = optimize_borrow(
+        &route,
+        &bounds(1, 1_000_000_000, Some(1_000_000_000)),
+        &zero_costs(),
+        &OptimizerConfig::default(),
+    );
+    let opt = out.optimization().expect("optimal sizing expected");
+    assert!(
+        (699_960_000..=700_000_000).contains(&opt.best_loan_raw),
+        "golden-section failed to converge: {opt:?}"
+    );
+    assert!(
+        opt.net_profit_raw >= 999_999_999,
+        "net={}",
+        opt.net_profit_raw
+    );
+    assert!(opt.evaluations_used <= 256);
+}
+
 #[test]
 fn effective_hi_is_min_of_policy_reserve_and_liquidity() {
     let route = TwoPeakRoute;

@@ -15,15 +15,17 @@
 //! - Bounds: `hi = min(policy_cap, reserve_available, liquidity_max)`.
 //!   Missing reserve fails closed; missing liquidity ceiling is probed by
 //!   exponential + binary search on quote feasibility (budget-counted).
-//! - Search: integer-geometric coarse grid (geometric-midpoint subdivision,
-//!   no floats) -> caller-supplied liquidity-boundary candidates -> adaptive
-//!   subdivision refinement around *every* local peak for piecewise venues
-//!   (DLMM bins / CLMM ticks / DAMM clamps; never assume global concavity).
-//!   A narrowly gated two-leg proportional-CPMM path may use exact-quote
-//!   discrete ternary refinement, followed by a +/-64 integer neighborhood;
-//!   generic adaptive paths retain the +/-4 incumbent neighborhood. The
-//!   CPMM fast path is a performance heuristic, not a proof of global
-//!   optimality under integer rounding; validate against exhaustive search.
+//! - Search: log-span-balanced coarse grid (floating point only for probe
+//!   placement; all quote/PnL math is exact integer) -> caller-supplied
+//!   liquidity-boundary candidates -> adaptive subdivision around local peaks
+//!   for piecewise venues (DLMM bins / CLMM ticks / DAMM clamps).
+//! - A narrowly gated two-leg proportional-CPMM path may use discrete
+//!   golden-section refinement only when Jito/EV discontinuities are absent,
+//!   followed by a +/-64 integer neighborhood. Jito/EV and piecewise venues
+//!   retain multi-peak subdivision and a +/-4 incumbent neighborhood.
+//! - Neither path proves a global optimum for an arbitrary integer/piecewise
+//!   route. Completeness depends on discovered liquidity boundaries and the
+//!   hard quote budget; validate bounded cases against exhaustive search.
 //! - Every distinct quote evaluation is cached and counted; the budget
 //!   (`OptimizerConfig::max_evaluations`, default 256) is a hard cap.
 
@@ -367,35 +369,104 @@ impl<'a> Searcher<'a> {
     }
 }
 
-fn isqrt_u128(value: u128) -> u128 {
-    if value == 0 {
-        return 0;
-    }
-    let mut x = 1u128 << ((129 - value.leading_zeros()) / 2);
-    loop {
-        let y = x / 2 + value / (2 * x);
-        if y >= x {
-            return x;
-        }
-        x = y;
-    }
-}
-
-/// Geometric midpoint via checked integer sqrt; arithmetic fallback.
+/// Geometric midpoint. Floating point is used only to choose a probe location;
+/// all route quotes, fees, and objective comparisons remain exact integers.
+/// This form also avoids multiplication overflow for large u128 reserve bounds.
 fn geo_mid(a: u128, b: u128) -> u128 {
     if b <= a.saturating_add(1) {
         return a;
     }
-    match a.checked_mul(b) {
-        Some(prod) => {
-            let m = isqrt_u128(prod);
-            if m > a && m < b {
-                m
-            } else {
-                a + (b - a) / 2
+    let ratio = (b as f64) / (a as f64);
+    let candidate = ((a as f64) * ratio.sqrt()) as u128;
+    if candidate > a && candidate < b {
+        candidate
+    } else {
+        a + (b - a) / 2
+    }
+}
+
+/// Relative interval width. Coarse sampling must cover logarithmic scales
+/// fairly: selecting the largest absolute gap repeatedly starves small
+/// borrow sizes whenever the policy cap is many orders of magnitude larger.
+fn relative_gap_score(a: u128, b: u128) -> f64 {
+    if b <= a {
+        return 0.0;
+    }
+    ((b - a) as f64 / a as f64).ln_1p()
+}
+
+/// Exact integer floor(value * numerator / denominator), without an
+/// intermediate multiplication overflow.
+fn mul_ratio_floor(value: u128, numerator: u128, denominator: u128) -> u128 {
+    (value / denominator) * numerator + ((value % denominator) * numerator) / denominator
+}
+
+/// Discrete golden-section maximization for a bracketed unimodal objective.
+/// Used only for the narrowly gated proportional-CPMM cycle path. Each probe
+/// still calls the exact integer quote/cost objective; the floating ratio is
+/// only a way to place integer probes. Piecewise venues never use this method.
+fn golden_section_maximize(
+    searcher: &mut Searcher<'_>,
+    mut left: u128,
+    mut right: u128,
+    budget_reserve: usize,
+) {
+    const DEN: u128 = 1_000_000;
+    const LEFT_NUM: u128 = 381_966;
+    const RIGHT_NUM: u128 = 618_034;
+
+    if right <= left.saturating_add(24) {
+        return;
+    }
+    let span = right - left;
+    let mut x1 = left + mul_ratio_floor(span, LEFT_NUM, DEN);
+    let mut x2 = left + mul_ratio_floor(span, RIGHT_NUM, DEN);
+    if x1 <= left || x1 >= x2 || x2 >= right {
+        return;
+    }
+    let mut f1 = searcher
+        .evaluate(x1)
+        .map(|candidate| candidate.objective_raw)
+        .unwrap_or(i128::MIN);
+    let mut f2 = searcher
+        .evaluate(x2)
+        .map(|candidate| candidate.objective_raw)
+        .unwrap_or(i128::MIN);
+
+    while right.saturating_sub(left) > 24
+        && searcher.evaluations.saturating_add(budget_reserve) < searcher.budget
+    {
+        let before = searcher.evaluations;
+        if f1 < f2 {
+            left = x1;
+            x1 = x2;
+            f1 = f2;
+            let new_span = right - left;
+            x2 = left + mul_ratio_floor(new_span, RIGHT_NUM, DEN);
+            if x2 <= x1 || x2 >= right {
+                break;
             }
+            f2 = searcher
+                .evaluate(x2)
+                .map(|candidate| candidate.objective_raw)
+                .unwrap_or(i128::MIN);
+        } else {
+            right = x2;
+            x2 = x1;
+            f2 = f1;
+            let new_span = right - left;
+            x1 = left + mul_ratio_floor(new_span, LEFT_NUM, DEN);
+            if x1 <= left || x1 >= x2 {
+                break;
+            }
+            f1 = searcher
+                .evaluate(x1)
+                .map(|candidate| candidate.objective_raw)
+                .unwrap_or(i128::MIN);
         }
-        None => a + (b - a) / 2,
+        if searcher.evaluations == before {
+            break;
+        }
     }
 }
 
@@ -574,12 +645,12 @@ pub fn optimize_borrow(
     let analytical_candidates =
         route.analytical_candidates(searcher.flash_fee_sf, bounds.lo_raw, hi);
     // A two-leg proportional CPMM cycle has a smooth unimodal continuous
-    // objective. Keep a separate, exact-quote ternary refinement for this
-    // narrow family; all piecewise venues retain the multi-peak search.
+    // objective only when Jito min-tip activation and execution-EV transforms
+    // are absent. Jito/EV retain multi-peak search.
     let analytical_fast_path =
         !analytical_candidates.is_empty() && !costs.jito.enabled && costs.execution.is_none();
 
-    // Phase 1: endpoints + integer-geometric coarse subdivision.
+    // Phase 1: endpoints + logarithmic-span coarse subdivision.
     searcher.evaluate(bounds.lo_raw);
     searcher.evaluate(hi);
     let remaining = budget.saturating_sub(searcher.evaluations);
@@ -605,19 +676,20 @@ pub fn optimize_borrow(
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect();
-        let mut best_gap: Option<(u128, u128, u128)> = None; // (ratio proxy width, a, b)
+        let mut best_gap: Option<(f64, u128, u128)> = None; // (log span, a, b)
         for w in pts.windows(2) {
             let (a, b) = (w[0], w[1]);
             if b <= a.saturating_add(1) {
                 continue;
             }
-            let width = b - a;
-            if best_gap.is_none_or(|(bw, _, _)| width > bw) {
-                best_gap = Some((width, a, b));
+            let score = relative_gap_score(a, b);
+            if best_gap.is_none_or(|(best_score, _, _)| score > best_score) {
+                best_gap = Some((score, a, b));
             }
         }
-        // Also split [lo, first) and (last, hi] conceptually via endpoints
-        // already evaluated; probe may have left lo/hi evaluated.
+        // Split the interval with the greatest multiplicative/logarithmic
+        // span, not the greatest raw width. This prevents a large reserve cap
+        // from consuming the quote budget near the upper endpoint only.
         let Some((_, a, b)) = best_gap else { break };
         let m = geo_mid(a, b);
         let m = if m <= a || m >= b { a + (b - a) / 2 } else { m };
@@ -695,45 +767,31 @@ pub fn optimize_borrow(
     }
     let _ = after_probe;
 
-    // Phase 3: refine. Smooth two-leg CPMM routes use a discrete ternary
-    // bracket (exact integer quotes, bounded by the same evaluation budget).
-    // DLMM/CLMM/DAMM and any EV/Jito objective keep multi-peak subdivision.
+    // Phase 3: refine. A proportional two-leg CPMM cycle has a smooth
+    // unimodal continuous profit curve, so use discrete golden-section
+    // narrowing with exact integer quote evaluations. DLMM/CLMM/DAMM and any
+    // EV/Jito objective retain multi-peak subdivision instead.
     let neighborhood_reserve = if budget > 24 { 9 } else { 0 };
     if analytical_fast_path {
-        let (mut left, mut right) = (bounds.lo_raw, hi);
-        while right.saturating_sub(left) > 24
-            && searcher.evaluations + neighborhood_reserve + 2 <= budget
-        {
-            let third = (right - left) / 3;
-            let m1 = left + third;
-            let m2 = right - third;
-            if m1 >= m2 {
-                break;
-            }
-            let a = searcher.evaluate(m1).map(|c| c.objective_raw);
-            let b = searcher.evaluate(m2).map(|c| c.objective_raw);
-            if a.unwrap_or(i128::MIN) < b.unwrap_or(i128::MIN) {
-                left = m1.saturating_add(1);
-            } else {
-                right = m2.saturating_sub(1);
-            }
-        }
-        let mut x = left;
-        while x <= right && searcher.evaluations + neighborhood_reserve < budget {
-            searcher.evaluate(x);
-            if x == u128::MAX {
-                break;
-            }
-            x += 1;
-        }
+        golden_section_maximize(&mut searcher, bounds.lo_raw, hi, neighborhood_reserve);
     } else {
         while searcher.evaluations + neighborhood_reserve < budget {
             let samples = searcher.samples();
             let brackets = peak_brackets(&samples, bounds.lo_raw, hi);
+            // Refine the bracket with the largest LOGARITHMIC span first
+            // (same rule as the coarse phase): with a reserve-scale cap,
+            // absolute-width selection starves small/medium loan peaks —
+            // typically the economically viable ones — behind one huge
+            // upper bracket. Tie-break on absolute width.
             let target = brackets
                 .iter()
                 .filter(|(l, r)| r.saturating_sub(*l) > 4)
-                .max_by_key(|(l, r)| r - l)
+                .max_by(|a, b| {
+                    relative_gap_score(a.0, a.1)
+                        .partial_cmp(&relative_gap_score(b.0, b.1))
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                        .then_with(|| (a.1 - a.0).cmp(&(b.1 - b.0)))
+                })
                 .copied();
             let Some((l, r)) = target else { break };
             let mid = l + (r - l) / 2;
@@ -754,7 +812,7 @@ pub fn optimize_borrow(
     }
 
     // Phase 4: exact integer neighborhood. CPMM's continuous seed plus
-    // ternary bracket can still be displaced by ceil/floor fee discontinuities;
+    // golden bracket can still be displaced by ceil/floor fee discontinuities;
     // scan a wider local window while staying inside the hard quote budget.
     let final_radius = if analytical_fast_path { 64i128 } else { 4i128 };
     if let Some((best_x, _)) = searcher.best() {
