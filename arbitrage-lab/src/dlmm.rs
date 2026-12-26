@@ -452,10 +452,6 @@ pub fn quote_exact_in(
         }
         bin.open_order_amount = bin.open_order_amount.checked_sub(open_out).ok_or(DlmmError::Overflow)?;
         bin.processed_order_remaining_amount = bin.processed_order_remaining_amount.checked_sub(proc_out).ok_or(DlmmError::Overflow)?;
-        bin.processed_order_remaining_amount = bin
-            .processed_order_remaining_amount
-            .checked_sub(proc_out)
-            .ok_or(DlmmError::Overflow)?;
 
         consumed = consumed.checked_add(gross_consumed).ok_or(DlmmError::Overflow)?;
         out_before = out_before.checked_add(out_net).ok_or(DlmmError::Overflow)?;
@@ -564,7 +560,7 @@ mod volatility_checked_tests {
 
     #[test]
     fn volatility_distance_overflow_rejects() {
-        let mut p = sample(); p.max_volatility_accumulator = u128::MAX;
+        let mut p = sample(); p.volatility_reference = u128::MAX; p.index_reference = 0;
         assert_eq!(p.volatility_at(0, i32::MAX), Err(DlmmError::Overflow));
     }
 
