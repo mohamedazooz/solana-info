@@ -437,10 +437,10 @@ pub fn quote_exact_in(
             has_lo_out,
         )
         .map_err(|_| DlmmError::InvalidFeeParameters)?;
-        split.mm_lp_fee += step_split.mm_lp_fee;
-        split.limit_order_maker_fee += step_split.limit_order_maker_fee;
-        split.protocol_treasury_fee += step_split.protocol_treasury_fee;
-        split.host_fee += step_split.host_fee;
+        split.mm_lp_fee = split.mm_lp_fee.checked_add(step_split.mm_lp_fee).ok_or(DlmmError::Overflow)?;
+        split.limit_order_maker_fee = split.limit_order_maker_fee.checked_add(step_split.limit_order_maker_fee).ok_or(DlmmError::Overflow)?;
+        split.protocol_treasury_fee = split.protocol_treasury_fee.checked_add(step_split.protocol_treasury_fee).ok_or(DlmmError::Overflow)?;
+        split.host_fee = split.host_fee.checked_add(step_split.host_fee).ok_or(DlmmError::Overflow)?;
 
         // Update local bin balances (quote-scoped clone).
         if swap_for_y {
@@ -451,6 +451,7 @@ pub fn quote_exact_in(
             bin.amount_x = bin.amount_x.checked_sub(mm_out).ok_or(DlmmError::Overflow)?;
         }
         bin.open_order_amount = bin.open_order_amount.checked_sub(open_out).ok_or(DlmmError::Overflow)?;
+        bin.processed_order_remaining_amount = bin.processed_order_remaining_amount.checked_sub(proc_out).ok_or(DlmmError::Overflow)?;
         bin.processed_order_remaining_amount = bin
             .processed_order_remaining_amount
             .checked_sub(proc_out)
@@ -538,5 +539,38 @@ mod checked_arithmetic_tests {
             Err(DlmmError::Overflow),
             "walking beyond i32::MAX must reject the quote, not saturate and revisit the terminal bin"
         );
+    }
+}
+
+
+#[cfg(test)]]
+mod volatility_checked_tests {
+    use super::*;
+
+    fn sample() -> LbPairParams {
+        LbPairParams { active_id: 0, bin_step_bps: 1, base_factor: 1, base_fee_power_factor: 0,
+            filter_period: 10, decay_period: 20, reduction_factor: 10_000,
+            variable_fee_control: 1, max_volatility_accumulator: u128::MAX,
+            volatility_accumulator: 1, volatility_reference: 1, index_reference: 0,
+            last_update_timestamp: 0, protocol_share_bps: 500, has_referral: false,
+            limit_order_mode: false, collect_fee_mode: 0 }
+    }
+
+    #[test]
+    fn volatility_decay_overflow_rejects_instead_of_wrapping() {
+        let mut p = sample(); p.volatility_accumulator = u128::MAX; p.reduction_factor = 2;
+        assert_eq!(p.decayed_volatility_reference(15), Err(DlmmError::Overflow));
+    }
+
+    #[test]
+    fn volatility_distance_overflow_rejects() {
+        let mut p = sample(); p.max_volatility_accumulator = u128::MAX;
+        assert_eq!(p.volatility_at(0, i32::MAX), Err(DlmmError::Overflow));
+    }
+
+    #[test]
+    fn negative_elapsed_time_is_clamped_to_zero() {
+        let p = sample();
+        assert_eq!(p.decayed_volatility_reference(-1), Ok(p.volatility_reference));
     }
 }
