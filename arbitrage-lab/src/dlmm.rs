@@ -543,7 +543,7 @@ mod checked_arithmetic_tests {
 }
 
 
-#[cfg(test)]]
+#[cfg(test)]
 mod volatility_checked_tests {
     use super::*;
 
