@@ -96,12 +96,20 @@ impl FeeLedger {
     }
 
     /// Sum of non-embedded, known fee components in one denomination.
-    pub fn explicit_total_raw(&self, token: &str) -> u128 {
+    /// Checked sum for execution/PnL admission. Overflow rejects the ledger
+    /// instead of silently understating or overstating aggregate costs.
+    pub fn checked_explicit_total_raw(&self, token: &str) -> Option<u128> {
         self.components
             .iter()
             .filter(|c| !c.embedded_in_quote && !c.is_unknown() && c.token == token)
-            .map(|c| c.amount_raw.unwrap_or(0))
-            .fold(0u128, |acc, v| acc.saturating_add(v))
+            .try_fold(0u128, |acc, c| acc.checked_add(c.amount_raw?))
+    }
+
+    /// Compatibility helper for display-only callers. Do not use this
+    /// saturating aggregate for profitability or execution admission.
+    #[deprecated(note = "Use checked_explicit_total_raw for PnL/admission")]
+    pub fn explicit_total_raw(&self, token: &str) -> u128 {
+        self.checked_explicit_total_raw(token).unwrap_or(u128::MAX)
     }
 
     pub fn has_multiple_tokens(&self) -> bool {
@@ -137,8 +145,10 @@ impl FlashLoanTerms {
     }
 
     pub fn resolved_repay_raw(&self) -> Option<u128> {
-        self.repay_amount_raw
-            .or_else(|| self.resolved_fee_raw().map(|fee| self.principal_raw + fee))
+        self.repay_amount_raw.or_else(|| {
+            self.resolved_fee_raw()
+                .and_then(|fee| self.principal_raw.checked_add(fee))
+        })
     }
 }
 
@@ -154,19 +164,27 @@ pub struct ExecutionCosts {
 }
 
 impl ExecutionCosts {
-    pub fn total_lamports(&self) -> u64 {
+    /// Returns None on overflow so callers can fail closed.
+    pub fn checked_total_lamports(&self) -> Option<u64> {
         self.base_network_fee_lamports
-            .saturating_add(self.priority_fee_lamports)
-            .saturating_add(self.jito_tip_lamports)
-            .saturating_add(self.resource_fee_lamports)
+            .checked_add(self.priority_fee_lamports)?
+            .checked_add(self.jito_tip_lamports)?
+            .checked_add(self.resource_fee_lamports)
     }
 
+    /// Returns None for missing/zero price or any arithmetic overflow.
     pub fn in_quote_raw(&self) -> Option<u128> {
         let price = self.sol_quote_price_q64?;
         if price == 0 {
             return None;
         }
-        Some((u128::from(self.total_lamports()) * price) >> 64)
+        Some((u128::from(self.checked_total_lamports()?).checked_mul(price)?) >> 64)
+    }
+
+    /// Legacy display accessor. Profit logic must use checked_total_lamports.
+    #[deprecated(note = "Use checked_total_lamports for execution admission")]
+    pub fn total_lamports(&self) -> u64 {
+        self.checked_total_lamports().unwrap_or(u64::MAX)
     }
 }
 
