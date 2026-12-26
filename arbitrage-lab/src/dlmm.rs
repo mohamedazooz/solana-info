@@ -500,3 +500,51 @@ pub fn quote_exact_in(
         evidence_label: EvidenceLabel::DerivedFormula,
     })
 }
+
+
+#[cfg(test)]
+mod checked_arithmetic_tests {
+    use super::*;
+
+    fn params(active_id: i32) -> LbPairParams {
+        LbPairParams {
+            active_id,
+            bin_step_bps: 1,
+            base_factor: 0,
+            base_fee_power_factor: 0,
+            filter_period: 0,
+            decay_period: 0,
+            reduction_factor: 0,
+            variable_fee_control: 0,
+            max_volatility_accumulator: 0,
+            volatility_accumulator: 0,
+            volatility_reference: 0,
+            index_reference: active_id,
+            last_update_timestamp: 0,
+            protocol_share_bps: 0,
+            has_referral: false,
+            limit_order_mode: false,
+            collect_fee_mode: 0,
+        }
+    }
+
+    #[test]
+    fn bin_walk_index_overflow_fails_closed() {
+        let active_id = i32::MAX;
+        let bin = BinState {
+            bin_id: active_id,
+            amount_x: 0,
+            amount_y: 0,
+            liquidity_supply: 0,
+            open_order_amount: 0,
+            processed_order_remaining_amount: 0,
+            limit_order_ask_side: false,
+        };
+        let bins = BTreeMap::from([(active_id, bin)]);
+        assert_eq!(
+            quote_exact_in(&params(active_id), &bins, 1, false, 0, 2, (0, None), (0, None)),
+            Err(DlmmError::Overflow),
+            "walking beyond i32::MAX must reject the quote, not saturate and revisit the terminal bin"
+        );
+    }
+}
