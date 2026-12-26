@@ -273,3 +273,57 @@ pub fn raw_to_lamports(raw: u128, price_q64: u128) -> Result<u128, MathError> {
         price_q64,
     ))
 }
+
+
+#[cfg(test)]
+mod checked_ledger_regressions {
+    use super::*;
+
+    fn component(name: &str, amount: u128) -> FeeComponent {
+        FeeComponent {
+            name: name.to_owned(),
+            amount_raw: Some(amount),
+            token: "WSOL".to_owned(),
+            embedded_in_quote: false,
+            evidence_label: EvidenceLabel::EngineeringRecommendation,
+            source: "unit-test".to_owned(),
+        }
+    }
+
+    #[test]
+    fn checked_fee_total_rejects_overflow_instead_of_saturating() {
+        let mut ledger = FeeLedger::default();
+        ledger.add(component("fee_a", u128::MAX));
+        ledger.add(component("fee_b", 1));
+        assert_eq!(ledger.checked_explicit_total_raw("WSOL"), None);
+    }
+
+    #[test]
+    fn checked_lamport_total_rejects_overflow() {
+        let costs = ExecutionCosts {
+            base_network_fee_lamports: u64::MAX,
+            priority_fee_lamports: 1,
+            jito_tip_lamports: 0,
+            resource_fee_lamports: 0,
+            sol_quote_price_q64: Some(1u128 << 64),
+            quote_token: "WSOL".to_owned(),
+        };
+        assert_eq!(costs.checked_total_lamports(), None);
+        assert_eq!(costs.in_quote_raw(), None);
+    }
+
+    #[test]
+    fn flash_repay_amount_overflow_is_unknown() {
+        let terms = FlashLoanTerms {
+            program_id: "kamino".to_owned(),
+            principal_raw: u128::MAX,
+            borrow_ix_index: 0,
+            repay_ix_index: 1,
+            fee_raw: Some(1),
+            repay_amount_raw: None,
+            flash_loan_fee_sf: None,
+            reserve: "reserve".to_owned(),
+        };
+        assert_eq!(terms.resolved_repay_raw(), None);
+    }
+}
