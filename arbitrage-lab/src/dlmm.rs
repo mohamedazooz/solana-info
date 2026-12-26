@@ -139,42 +139,34 @@ impl LbPairParams {
     /// Decay the volatility reference by elapsed time
     /// (`dlmm-formulas.md:103-111`): fresh inside `filter_period`,
     /// reduced by `reduction_factor` inside `decay_period`, else 0.
-    pub fn decayed_volatility_reference(&self, now: i64) -> u128 {
-        let elapsed = now.saturating_sub(self.last_update_timestamp).max(0) as u64;
+    fn elapsed_seconds(&self, now: i64) -> Result<u64, DlmmError> {
+        let elapsed = now.checked_sub(self.last_update_timestamp).ok_or(DlmmError::Overflow)?;
+        Ok(elapsed.max(0) as u64)
+    }
+
+    /// Decay volatility using checked arithmetic; malformed/extreme state rejects the quote.
+    pub fn decayed_volatility_reference(&self, now: i64) -> Result<u128, DlmmError> {
+        let elapsed = self.elapsed_seconds(now)?;
         if elapsed < u64::from(self.filter_period) {
-            self.volatility_reference
+            Ok(self.volatility_reference)
         } else if elapsed < u64::from(self.decay_period) {
-            self.volatility_accumulator * self.reduction_factor / BASIS_POINTS
-        } else {
-            0
-        }
+            self.volatility_accumulator.checked_mul(self.reduction_factor)
+                .ok_or(DlmmError::Overflow).map(|v| v / BASIS_POINTS)
+        } else { Ok(0) }
     }
 
-    /// Volatility accumulator at `bin_id`:
-    /// `min(decayed_reference + |effective_reference − bin_id| × 10_000, max)`
-    /// — the program recomputes this per bin during a swap walk (moving
-    /// TOWARD the reference bin decreases the accumulator; it is not a
-    /// monotonic +10_000-per-crossing counter). Per SDK
-    /// `LbPair::update_references`, once `filter_period` has elapsed the
-    /// effective reference bin RESETS to the snapshot `active_id`
-    /// (distance 0 at walk start); inside the filter window the stored
-    /// `index_reference` stands.
-    pub fn volatility_at(&self, now: i64, bin_id: i32) -> u128 {
-        let elapsed = now.saturating_sub(self.last_update_timestamp).max(0) as u64;
-        let ref_bin = if elapsed >= u64::from(self.filter_period) {
-            self.active_id
-        } else {
-            self.index_reference
-        };
+    /// Recompute the per-bin accumulator from the decayed reference and reference-bin distance.
+    pub fn volatility_at(&self, now: i64, bin_id: i32) -> Result<u128, DlmmError> {
+        let elapsed = self.elapsed_seconds(now)?;
+        let ref_bin = if elapsed >= u64::from(self.filter_period) { self.active_id } else { self.index_reference };
         let distance = i64::from(ref_bin).abs_diff(i64::from(bin_id)) as u128;
-        (self.decayed_volatility_reference(now) + distance * BASIS_POINTS)
-            .min(self.max_volatility_accumulator)
+        let distance_fee = distance.checked_mul(BASIS_POINTS).ok_or(DlmmError::Overflow)?;
+        self.decayed_volatility_reference(now)?.checked_add(distance_fee)
+            .ok_or(DlmmError::Overflow).map(|v| v.min(self.max_volatility_accumulator))
     }
 
-    /// Update volatility reference/accumulator using elapsed time
-    /// (`dlmm-formulas.md:97-111`). Returns the new accumulator at the
-    /// snapshot's active bin.
-    pub fn updated_volatility(&self, now: i64) -> u128 {
+    /// Updated accumulator at the snapshot's active bin.
+    pub fn updated_volatility(&self, now: i64) -> Result<u128, DlmmError> {
         self.volatility_at(now, self.active_id)
     }
 }
@@ -289,8 +281,8 @@ pub fn quote_exact_in(
     }
     let max_bins = max_bins.min(MAX_QUOTE_BINS);
     let input_fee = bps_fee(amount_in_raw, transfer_fee_in)?;
-    let mut remaining = amount_in_raw.saturating_sub(input_fee);
-    let mut volatility = params.updated_volatility(now);
+    let mut remaining = amount_in_raw.checked_sub(input_fee).ok_or(DlmmError::Overflow)?;
+    let mut volatility = params.updated_volatility(now)?;
     let base_fee = params.base_fee_rate()?;
 
     let mut local_bins = bins.clone();
@@ -339,7 +331,7 @@ pub fn quote_exact_in(
             .and_then(|v| v.checked_add(open_amt))
             .ok_or(DlmmError::Overflow)?;
         if total_avail == 0 {
-            active_id = active_id.saturating_add(direction);
+            active_id = active_id.checked_add(direction).ok_or(DlmmError::Overflow)?;
             continue;
         }
 
@@ -404,7 +396,7 @@ pub fn quote_exact_in(
             }
         }
         if consumed_excl == 0 {
-            active_id = active_id.saturating_add(direction);
+            active_id = active_id.checked_add(direction).ok_or(DlmmError::Overflow)?;
             continue;
         }
         let exhausted = layer_left > 0;
@@ -445,39 +437,37 @@ pub fn quote_exact_in(
             has_lo_out,
         )
         .map_err(|_| DlmmError::InvalidFeeParameters)?;
-        split.mm_lp_fee += step_split.mm_lp_fee;
-        split.limit_order_maker_fee += step_split.limit_order_maker_fee;
-        split.protocol_treasury_fee += step_split.protocol_treasury_fee;
-        split.host_fee += step_split.host_fee;
+        split.mm_lp_fee = split.mm_lp_fee.checked_add(step_split.mm_lp_fee).ok_or(DlmmError::Overflow)?;
+        split.limit_order_maker_fee = split.limit_order_maker_fee.checked_add(step_split.limit_order_maker_fee).ok_or(DlmmError::Overflow)?;
+        split.protocol_treasury_fee = split.protocol_treasury_fee.checked_add(step_split.protocol_treasury_fee).ok_or(DlmmError::Overflow)?;
+        split.host_fee = split.host_fee.checked_add(step_split.host_fee).ok_or(DlmmError::Overflow)?;
 
         // Update local bin balances (quote-scoped clone).
         if swap_for_y {
-            bin.amount_x = bin.amount_x.saturating_add(gross_consumed);
-            bin.amount_y = bin.amount_y.saturating_sub(out_raw);
+            bin.amount_x = bin.amount_x.checked_add(gross_consumed).ok_or(DlmmError::Overflow)?;
+            bin.amount_y = bin.amount_y.checked_sub(mm_out).ok_or(DlmmError::Overflow)?;
         } else {
-            bin.amount_y = bin.amount_y.saturating_add(gross_consumed);
-            bin.amount_x = bin.amount_x.saturating_sub(out_raw);
+            bin.amount_y = bin.amount_y.checked_add(gross_consumed).ok_or(DlmmError::Overflow)?;
+            bin.amount_x = bin.amount_x.checked_sub(mm_out).ok_or(DlmmError::Overflow)?;
         }
-        bin.open_order_amount = bin.open_order_amount.saturating_sub(open_out);
-        bin.processed_order_remaining_amount = bin
-            .processed_order_remaining_amount
-            .saturating_sub(proc_out);
+        bin.open_order_amount = bin.open_order_amount.checked_sub(open_out).ok_or(DlmmError::Overflow)?;
+        bin.processed_order_remaining_amount = bin.processed_order_remaining_amount.checked_sub(proc_out).ok_or(DlmmError::Overflow)?;
 
-        consumed = consumed.saturating_add(gross_consumed);
-        out_before = out_before.saturating_add(out_net);
-        total_pool_fee = total_pool_fee.saturating_add(trading_fee);
+        consumed = consumed.checked_add(gross_consumed).ok_or(DlmmError::Overflow)?;
+        out_before = out_before.checked_add(out_net).ok_or(DlmmError::Overflow)?;
+        total_pool_fee = total_pool_fee.checked_add(trading_fee).ok_or(DlmmError::Overflow)?;
         remaining = remaining
             .checked_sub(gross_consumed)
             .ok_or(DlmmError::Overflow)?;
         visited.push(bin_id);
 
         if remaining > 0 {
-            active_id = active_id.saturating_add(direction);
+            active_id = active_id.checked_add(direction).ok_or(DlmmError::Overflow)?;
             // Program recomputes the accumulator from the DECAYED
             // reference and the new bin's distance to `index_reference`
             // on every crossing (`dlmm-formulas.md:97-102`) — walking
             // toward the reference decreases it.
-            volatility = params.volatility_at(now, active_id);
+            volatility = params.volatility_at(now, active_id)?;
         }
     }
 
@@ -488,7 +478,7 @@ pub fn quote_exact_in(
         input_transfer_fee_raw: input_fee,
         output_before_transfer_fee_raw: out_before,
         output_transfer_fee_raw: out_fee,
-        output_after_transfer_fee_raw: out_before.saturating_sub(out_fee),
+        output_after_transfer_fee_raw: out_before.checked_sub(out_fee).ok_or(DlmmError::Overflow)?,
         total_fee_raw: total_pool_fee,
         total_fee_rate: total_rate,
         fee_split: split,
@@ -498,4 +488,85 @@ pub fn quote_exact_in(
         volatility_accumulator: volatility,
         evidence_label: EvidenceLabel::DerivedFormula,
     })
+}
+
+
+#[cfg(test)]
+mod checked_arithmetic_tests {
+    use super::*;
+
+    fn params(active_id: i32) -> LbPairParams {
+        LbPairParams {
+            active_id,
+            bin_step_bps: 1,
+            base_factor: 0,
+            base_fee_power_factor: 0,
+            filter_period: 0,
+            decay_period: 0,
+            reduction_factor: 0,
+            variable_fee_control: 0,
+            max_volatility_accumulator: 0,
+            volatility_accumulator: 0,
+            volatility_reference: 0,
+            index_reference: active_id,
+            last_update_timestamp: 0,
+            protocol_share_bps: 0,
+            has_referral: false,
+            limit_order_mode: false,
+            collect_fee_mode: 0,
+        }
+    }
+
+    #[test]
+    fn bin_walk_index_overflow_fails_closed() {
+        let active_id = i32::MAX;
+        let bin = BinState {
+            bin_id: active_id,
+            amount_x: 0,
+            amount_y: 0,
+            liquidity_supply: 0,
+            open_order_amount: 0,
+            processed_order_remaining_amount: 0,
+            limit_order_ask_side: false,
+        };
+        let bins = BTreeMap::from([(active_id, bin)]);
+        assert_eq!(
+            quote_exact_in(&params(active_id), &bins, 1, false, 0, 2, (0, None), (0, None)),
+            Err(DlmmError::Overflow),
+            "walking beyond i32::MAX must reject the quote, not saturate and revisit the terminal bin"
+        );
+    }
+}
+
+
+#[cfg(test)]
+mod volatility_checked_tests {
+    use super::*;
+
+    fn sample() -> LbPairParams {
+        LbPairParams { active_id: 0, bin_step_bps: 1, base_factor: 1, base_fee_power_factor: 0,
+            filter_period: 10, decay_period: 20, reduction_factor: 10_000,
+            variable_fee_control: 1, max_volatility_accumulator: u128::MAX,
+            volatility_accumulator: 1, volatility_reference: 1, index_reference: 0,
+            last_update_timestamp: 0, protocol_share_bps: 500, has_referral: false,
+            limit_order_mode: false, collect_fee_mode: 0 }
+    }
+
+    #[test]
+    fn volatility_decay_overflow_rejects_instead_of_wrapping() {
+        let mut p = sample(); p.volatility_accumulator = u128::MAX; p.reduction_factor = 2;
+        assert_eq!(p.decayed_volatility_reference(15), Err(DlmmError::Overflow));
+    }
+
+    #[test]
+    fn volatility_distance_overflow_rejects() {
+        let mut p = sample(); p.volatility_reference = u128::MAX; p.index_reference = 0;
+        assert_eq!(p.volatility_at(0, i32::MAX), Err(DlmmError::Overflow));
+    }
+
+    #[test]
+    fn negative_elapsed_time_is_clamped_to_zero() {
+        let p = sample();
+        assert_eq!(p.decayed_volatility_reference(-1), Ok(p.volatility_reference));
+    }
 }
