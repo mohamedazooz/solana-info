@@ -289,7 +289,7 @@ pub fn quote_exact_in(
     }
     let max_bins = max_bins.min(MAX_QUOTE_BINS);
     let input_fee = bps_fee(amount_in_raw, transfer_fee_in)?;
-    let mut remaining = amount_in_raw.saturating_sub(input_fee);
+    let mut remaining = amount_in_raw.checked_sub(input_fee).ok_or(DlmmError::Overflow)?;
     let mut volatility = params.updated_volatility(now);
     let base_fee = params.base_fee_rate()?;
 
@@ -339,7 +339,7 @@ pub fn quote_exact_in(
             .and_then(|v| v.checked_add(open_amt))
             .ok_or(DlmmError::Overflow)?;
         if total_avail == 0 {
-            active_id = active_id.saturating_add(direction);
+            active_id = active_id.checked_add(direction).ok_or(DlmmError::Overflow)?;
             continue;
         }
 
@@ -404,7 +404,7 @@ pub fn quote_exact_in(
             }
         }
         if consumed_excl == 0 {
-            active_id = active_id.saturating_add(direction);
+            active_id = active_id.checked_add(direction).ok_or(DlmmError::Overflow)?;
             continue;
         }
         let exhausted = layer_left > 0;
@@ -452,27 +452,28 @@ pub fn quote_exact_in(
 
         // Update local bin balances (quote-scoped clone).
         if swap_for_y {
-            bin.amount_x = bin.amount_x.saturating_add(gross_consumed);
-            bin.amount_y = bin.amount_y.saturating_sub(out_raw);
+            bin.amount_x = bin.amount_x.checked_add(gross_consumed).ok_or(DlmmError::Overflow)?;
+            bin.amount_y = bin.amount_y.checked_sub(mm_out).ok_or(DlmmError::Overflow)?;
         } else {
-            bin.amount_y = bin.amount_y.saturating_add(gross_consumed);
-            bin.amount_x = bin.amount_x.saturating_sub(out_raw);
+            bin.amount_y = bin.amount_y.checked_add(gross_consumed).ok_or(DlmmError::Overflow)?;
+            bin.amount_x = bin.amount_x.checked_sub(mm_out).ok_or(DlmmError::Overflow)?;
         }
-        bin.open_order_amount = bin.open_order_amount.saturating_sub(open_out);
+        bin.open_order_amount = bin.open_order_amount.checked_sub(open_out).ok_or(DlmmError::Overflow)?;
         bin.processed_order_remaining_amount = bin
             .processed_order_remaining_amount
-            .saturating_sub(proc_out);
+            .checked_sub(proc_out)
+            .ok_or(DlmmError::Overflow)?;
 
-        consumed = consumed.saturating_add(gross_consumed);
-        out_before = out_before.saturating_add(out_net);
-        total_pool_fee = total_pool_fee.saturating_add(trading_fee);
+        consumed = consumed.checked_add(gross_consumed).ok_or(DlmmError::Overflow)?;
+        out_before = out_before.checked_add(out_net).ok_or(DlmmError::Overflow)?;
+        total_pool_fee = total_pool_fee.checked_add(trading_fee).ok_or(DlmmError::Overflow)?;
         remaining = remaining
             .checked_sub(gross_consumed)
             .ok_or(DlmmError::Overflow)?;
         visited.push(bin_id);
 
         if remaining > 0 {
-            active_id = active_id.saturating_add(direction);
+            active_id = active_id.checked_add(direction).ok_or(DlmmError::Overflow)?;
             // Program recomputes the accumulator from the DECAYED
             // reference and the new bin's distance to `index_reference`
             // on every crossing (`dlmm-formulas.md:97-102`) — walking
@@ -488,7 +489,7 @@ pub fn quote_exact_in(
         input_transfer_fee_raw: input_fee,
         output_before_transfer_fee_raw: out_before,
         output_transfer_fee_raw: out_fee,
-        output_after_transfer_fee_raw: out_before.saturating_sub(out_fee),
+        output_after_transfer_fee_raw: out_before.checked_sub(out_fee).ok_or(DlmmError::Overflow)?,
         total_fee_raw: total_pool_fee,
         total_fee_rate: total_rate,
         fee_split: split,
