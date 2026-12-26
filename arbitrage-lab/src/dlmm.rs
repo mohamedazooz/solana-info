@@ -139,42 +139,34 @@ impl LbPairParams {
     /// Decay the volatility reference by elapsed time
     /// (`dlmm-formulas.md:103-111`): fresh inside `filter_period`,
     /// reduced by `reduction_factor` inside `decay_period`, else 0.
-    pub fn decayed_volatility_reference(&self, now: i64) -> u128 {
-        let elapsed = now.saturating_sub(self.last_update_timestamp).max(0) as u64;
+    fn elapsed_seconds(&self, now: i64) -> Result<u64, DlmmError> {
+        let elapsed = now.checked_sub(self.last_update_timestamp).ok_or(DlmmError::Overflow)?;
+        Ok(elapsed.max(0) as u64)
+    }
+
+    /// Decay volatility using checked arithmetic; malformed/extreme state rejects the quote.
+    pub fn decayed_volatility_reference(&self, now: i64) -> Result<u128, DlmmError> {
+        let elapsed = self.elapsed_seconds(now)?;
         if elapsed < u64::from(self.filter_period) {
-            self.volatility_reference
+            Ok(self.volatility_reference)
         } else if elapsed < u64::from(self.decay_period) {
-            self.volatility_accumulator * self.reduction_factor / BASIS_POINTS
-        } else {
-            0
-        }
+            self.volatility_accumulator.checked_mul(self.reduction_factor)
+                .ok_or(DlmmError::Overflow).map(|v| v / BASIS_POINTS)
+        } else { Ok(0) }
     }
 
-    /// Volatility accumulator at `bin_id`:
-    /// `min(decayed_reference + |effective_reference − bin_id| × 10_000, max)`
-    /// — the program recomputes this per bin during a swap walk (moving
-    /// TOWARD the reference bin decreases the accumulator; it is not a
-    /// monotonic +10_000-per-crossing counter). Per SDK
-    /// `LbPair::update_references`, once `filter_period` has elapsed the
-    /// effective reference bin RESETS to the snapshot `active_id`
-    /// (distance 0 at walk start); inside the filter window the stored
-    /// `index_reference` stands.
-    pub fn volatility_at(&self, now: i64, bin_id: i32) -> u128 {
-        let elapsed = now.saturating_sub(self.last_update_timestamp).max(0) as u64;
-        let ref_bin = if elapsed >= u64::from(self.filter_period) {
-            self.active_id
-        } else {
-            self.index_reference
-        };
+    /// Recompute the per-bin accumulator from the decayed reference and reference-bin distance.
+    pub fn volatility_at(&self, now: i64, bin_id: i32) -> Result<u128, DlmmError> {
+        let elapsed = self.elapsed_seconds(now)?;
+        let ref_bin = if elapsed >= u64::from(self.filter_period) { self.active_id } else { self.index_reference };
         let distance = i64::from(ref_bin).abs_diff(i64::from(bin_id)) as u128;
-        (self.decayed_volatility_reference(now) + distance * BASIS_POINTS)
-            .min(self.max_volatility_accumulator)
+        let distance_fee = distance.checked_mul(BASIS_POINTS).ok_or(DlmmError::Overflow)?;
+        self.decayed_volatility_reference(now)?.checked_add(distance_fee)
+            .ok_or(DlmmError::Overflow).map(|v| v.min(self.max_volatility_accumulator))
     }
 
-    /// Update volatility reference/accumulator using elapsed time
-    /// (`dlmm-formulas.md:97-111`). Returns the new accumulator at the
-    /// snapshot's active bin.
-    pub fn updated_volatility(&self, now: i64) -> u128 {
+    /// Updated accumulator at the snapshot's active bin.
+    pub fn updated_volatility(&self, now: i64) -> Result<u128, DlmmError> {
         self.volatility_at(now, self.active_id)
     }
 }
@@ -290,7 +282,7 @@ pub fn quote_exact_in(
     let max_bins = max_bins.min(MAX_QUOTE_BINS);
     let input_fee = bps_fee(amount_in_raw, transfer_fee_in)?;
     let mut remaining = amount_in_raw.checked_sub(input_fee).ok_or(DlmmError::Overflow)?;
-    let mut volatility = params.updated_volatility(now);
+    let mut volatility = params.updated_volatility(now)?;
     let base_fee = params.base_fee_rate()?;
 
     let mut local_bins = bins.clone();
@@ -478,7 +470,7 @@ pub fn quote_exact_in(
             // reference and the new bin's distance to `index_reference`
             // on every crossing (`dlmm-formulas.md:97-102`) — walking
             // toward the reference decreases it.
-            volatility = params.volatility_at(now, active_id);
+            volatility = params.volatility_at(now, active_id)?;
         }
     }
 
