@@ -305,10 +305,6 @@ pub fn quote_exact_in(
             break;
         }
         let bin_id = active_id;
-        let price = bin_price_q64(bin_id, params.bin_step_bps).map_err(|_| DlmmError::ZeroPrice)?;
-        if price == 0 {
-            return Err(DlmmError::ZeroPrice);
-        }
         let Some(bin) = local_bins.get_mut(&bin_id) else {
             // Missing bin array = IncompleteState, NEVER zero liquidity.
             return Err(DlmmError::IncompleteState);
@@ -331,8 +327,15 @@ pub fn quote_exact_in(
             .and_then(|v| v.checked_add(open_amt))
             .ok_or(DlmmError::Overflow)?;
         if total_avail == 0 {
+            // Empty bin: advance WITHOUT pricing it (on-chain traversal
+            // skips empty bins without a price computation). The advance
+            // itself fails closed on i32 boundary overflow.
             active_id = active_id.checked_add(direction).ok_or(DlmmError::Overflow)?;
             continue;
+        }
+        let price = bin_price_q64(bin_id, params.bin_step_bps).map_err(|_| DlmmError::ZeroPrice)?;
+        if price == 0 {
+            return Err(DlmmError::ZeroPrice);
         }
 
         let rate = dlmm_total_fee_rate(

@@ -498,10 +498,27 @@ pub fn detect_negative_cycles_with_depth(
         }
     }
 
+    // Rank realistic executable spreads ahead of extreme/stale API outliers,
+    // and prefer shorter hop counts (2-hop / 3-hop) so atomic cycles are not
+    // crowded out by implausible 4-hop+ marginal spreads.
+    let spread_bucket = |bps: f64| -> u8 {
+        if bps <= 500.0 {
+            0
+        } else if bps <= 1_500.0 {
+            1
+        } else {
+            2
+        }
+    };
     found.sort_by(|a, b| {
-        b.net_spread_bps
-            .partial_cmp(&a.net_spread_bps)
-            .unwrap_or(std::cmp::Ordering::Equal)
+        spread_bucket(a.net_spread_bps)
+            .cmp(&spread_bucket(b.net_spread_bps))
+            .then_with(|| a.hop_count.cmp(&b.hop_count))
+            .then_with(|| {
+                b.net_spread_bps
+                    .partial_cmp(&a.net_spread_bps)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
     });
     found.truncate(max_cycles);
     found
@@ -716,5 +733,67 @@ mod tests {
         assert_eq!(reg.rejected_unsupported, 1);
         assert_eq!(reg.rejected_stale, 1);
         assert_eq!(reg.rejected_quote_failure, 1);
+    }
+
+    #[test]
+    fn spfa_ranks_realistic_short_cycles_ahead_of_extreme_outliers() {
+        let mints = vec![
+            "SOL".to_string(),
+            "USDC".to_string(),
+            "AAA".to_string(),
+            "BBB".to_string(),
+        ];
+        // Realistic 2-hop SOL <-> USDC cycle (~100 bps)
+        // Implausible 4-hop cycle (~5000 bps)
+        let edges = vec![
+            GraphEdge {
+                src: 0,
+                dst: 1,
+                weight: -(1.006_f64).ln(),
+                pool_address: "P1".into(),
+                pool_name: "SOL-USDC".into(),
+                effective_rate: 1.006,
+                fee_bps: 5.0,
+            },
+            GraphEdge {
+                src: 1,
+                dst: 0,
+                weight: -(1.005_f64).ln(),
+                pool_address: "P2".into(),
+                pool_name: "USDC-SOL".into(),
+                effective_rate: 1.005,
+                fee_bps: 5.0,
+            },
+            GraphEdge {
+                src: 0,
+                dst: 2,
+                weight: -(1.2_f64).ln(),
+                pool_address: "P3".into(),
+                pool_name: "SOL-AAA".into(),
+                effective_rate: 1.2,
+                fee_bps: 10.0,
+            },
+            GraphEdge {
+                src: 2,
+                dst: 3,
+                weight: -(1.2_f64).ln(),
+                pool_address: "P4".into(),
+                pool_name: "AAA-BBB".into(),
+                effective_rate: 1.2,
+                fee_bps: 10.0,
+            },
+            GraphEdge {
+                src: 3,
+                dst: 1,
+                weight: -(1.05_f64).ln(),
+                pool_address: "P5".into(),
+                pool_name: "BBB-USDC".into(),
+                effective_rate: 1.05,
+                fee_bps: 10.0,
+            },
+        ];
+        let cycles = detect_negative_cycles_with_depth(&mints, &edges, 10, 4);
+        assert!(!cycles.is_empty());
+        assert_eq!(cycles[0].hop_count, 2, "realistic 2-hop must rank first");
     }
 }

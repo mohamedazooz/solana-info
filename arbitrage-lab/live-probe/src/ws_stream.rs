@@ -57,6 +57,16 @@ pub struct WsStreamSummary {
     pub dynamic_unsubscribe_requests: usize,
     pub failed_subscriptions: usize,
     pub active_subscriptions_end: usize,
+    /// Observed account update throughput over the actual listen window.
+    pub updates_per_second: f64,
+    /// True when the peer closed or errored before the requested deadline.
+    pub closed_early: bool,
+    /// Number of successful reconnect + resubscribe cycles inside this window.
+    pub reconnect_count: usize,
+    /// Inter-arrival latency percentiles across consecutive account notifications.
+    pub account_gap_p50_ms: Option<f64>,
+    pub account_gap_p95_ms: Option<f64>,
+    pub account_gap_p99_ms: Option<f64>,
 }
 
 fn percentile_sorted(sorted: &[f64], p: f64) -> Option<f64> {
@@ -224,7 +234,17 @@ fn set_socket_timeout(ws: &mut WebSocket<MaybeTlsStream<std::net::TcpStream>>, t
     }
 }
 
-/// Pure selector: picks the **single fastest healthy** WS endpoint within 5 slots of max slot.
+/// Split a subscription list into bounded shards so multi-connection clients
+/// stay safely below per-socket provider limits without losing coverage.
+#[allow(dead_code)]
+pub fn shard_pubkeys(pubkeys: &[String], max_per_shard: usize) -> Vec<Vec<String>> {
+    let chunk = max_per_shard.max(1);
+    pubkeys.chunks(chunk).map(|c| c.to_vec()).collect()
+}
+
+/// Pure selector: picks the **single fastest healthy** WS endpoint within 12 slots
+/// of max slot (wide enough for concurrent probe completion skew across 2-4s).
+/// Priority tier: Helius LaserStream (`HELIUS`) -> other private authenticated WS -> `PUBLIC`.
 pub fn select_fastest_ws(
     results: &[WsProbeResult],
     endpoints: &[(String, String)],
@@ -232,9 +252,18 @@ pub fn select_fastest_ws(
     let max_slot = results.iter().filter_map(|r| r.slot).max().unwrap_or(0);
     results
         .iter()
-        .filter(|r| r.ok && r.first_slot_ms.is_some() && r.slot.unwrap_or(0) + 5 >= max_slot)
+        .filter(|r| r.ok && r.first_slot_ms.is_some() && r.slot.unwrap_or(0) + 12 >= max_slot)
         .min_by_key(|r| {
+            let upper = r.label.to_ascii_uppercase();
+            let tier: u8 = if upper.contains("HELIUS") {
+                0
+            } else if upper.contains("PUBLIC") {
+                2
+            } else {
+                1
+            };
             (
+                tier,
                 r.first_slot_ms.unwrap_or(u64::MAX),
                 r.connect_ms.unwrap_or(u64::MAX),
             )
@@ -474,6 +503,12 @@ fn stream_core(
                     dynamic_unsubscribe_requests: 0,
                     failed_subscriptions: 0,
                     active_subscriptions_end: 0,
+                    updates_per_second: 0.0,
+                    closed_early: true,
+                    reconnect_count: 0,
+                    account_gap_p50_ms: None,
+                    account_gap_p95_ms: None,
+                    account_gap_p99_ms: None,
                 },
             );
         }
@@ -502,7 +537,8 @@ fn stream_core(
     let mut failed_queue: Vec<String> = Vec::new();
     let mut dynamic_subscribe_requests = 0usize;
     let mut dynamic_unsubscribe_requests = 0usize;
-    for pk in pubkeys.iter() {
+    const INITIAL_SUB_CHUNK: usize = 16;
+    for (idx, pk) in pubkeys.iter().enumerate() {
         let now = Instant::now();
         let Some(req_id) = tracker.plan_subscribe(pk, now) else {
             continue;
@@ -522,6 +558,11 @@ fn stream_core(
             }
             break;
         }
+        // Pace initial subscriptions in small bursts so rate-limited WS servers
+        // do not terminate the socket after accepting ~90 frames at once.
+        if (idx + 1) % INITIAL_SUB_CHUNK == 0 && idx + 1 < pubkeys.len() {
+            std::thread::sleep(Duration::from_millis(15));
+        }
     }
 
     let deadline = Instant::now() + listen_duration;
@@ -536,6 +577,11 @@ fn stream_core(
     let mut last_slot_at: Option<Instant> = None;
     let mut slot_gaps_ms: Vec<f64> = Vec::new();
     let mut last_err: Option<String> = None;
+    let mut closed_early = false;
+    let mut reconnect_count = 0usize;
+    let mut last_account_at: Option<Instant> = None;
+    let mut account_gaps_ms: Vec<f64> = Vec::new();
+    const MAX_RECONNECTS: usize = 2;
     // Batched mode: latest update per account since the last flush.
     let mut pending: BTreeMap<String, WsAccountUpdate> = BTreeMap::new();
     let mut last_flush = Instant::now();
@@ -594,6 +640,12 @@ fn stream_core(
                         if let Some(pk_owned) = tracker.pk_for_sub(sub_id).map(str::to_string) {
                             let pk = &pk_owned;
                             account_updates += 1;
+                            let now_acc = Instant::now();
+                            if let Some(prev_at) = last_account_at {
+                                account_gaps_ms
+                                    .push(now_acc.duration_since(prev_at).as_secs_f64() * 1000.0);
+                            }
+                            last_account_at = Some(now_acc);
                             min_slot = Some(min_slot.map_or(slot, |m| m.min(slot)));
                             max_slot = Some(max_slot.map_or(slot, |m| m.max(slot)));
                             let should_replace = match updates.get(pk) {
@@ -626,7 +678,42 @@ fn stream_core(
             Ok(Message::Ping(p)) => {
                 let _ = ws.send(Message::Pong(p));
             }
-            Ok(Message::Close(_)) => {
+            Ok(Message::Close(frame)) => {
+                closed_early = Instant::now() < deadline;
+                last_err = Some(match frame {
+                    Some(cf) => format!("peer closed connection (code={:?})", cf.code),
+                    None => "peer closed connection".to_string(),
+                });
+                if Instant::now() < deadline && reconnect_count < MAX_RECONNECTS {
+                    let backoff_ms = 250u64.saturating_mul(1u64 << reconnect_count);
+                    std::thread::sleep(Duration::from_millis(backoff_ms));
+                    if let Ok((new_ws, _)) = connect(ws_url) {
+                        ws = new_ws;
+                        set_socket_timeout(&mut ws, poll_timeout);
+                        reconnect_count += 1;
+                        let _ = ws.send(Message::Text(slot_sub.to_string()));
+                        tracker = SubscriptionTracker::new(2);
+                        for (idx, pk) in pubkeys.iter().enumerate() {
+                            if let Some(req_id) = tracker.plan_subscribe(pk, Instant::now()) {
+                                let acc_sub = json!({
+                                    "jsonrpc": "2.0",
+                                    "id": req_id,
+                                    "method": "accountSubscribe",
+                                    "params": [pk, { "encoding": "base64", "commitment": commitment }]
+                                });
+                                if ws.send(Message::Text(acc_sub.to_string())).is_err() {
+                                    break;
+                                }
+                                if (idx + 1) % INITIAL_SUB_CHUNK == 0 && idx + 1 < pubkeys.len() {
+                                    std::thread::sleep(Duration::from_millis(15));
+                                }
+                            }
+                        }
+                        closed_early = false;
+                        last_err = None;
+                        continue;
+                    }
+                }
                 break;
             }
             Ok(_) => {}
@@ -637,6 +724,7 @@ fn stream_core(
                 // Normal poll timeout so we can check `deadline`
             }
             Err(_e) => {
+                closed_early = Instant::now() < deadline;
                 last_err = Some("read failed (endpoint details redacted)".to_string());
                 break;
             }
@@ -715,13 +803,23 @@ fn stream_core(
     let slot_gap_p95_ms = percentile_sorted(&slot_gaps_ms, 0.95);
     let slot_gap_p99_ms = percentile_sorted(&slot_gaps_ms, 0.99);
     let unique_accounts_updated = updates.len();
+    account_gaps_ms.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let account_gap_p50_ms = percentile_sorted(&account_gaps_ms, 0.50);
+    let account_gap_p95_ms = percentile_sorted(&account_gaps_ms, 0.95);
+    let account_gap_p99_ms = percentile_sorted(&account_gaps_ms, 0.99);
+    let listen_ms = t_start.elapsed().as_millis() as u64;
+    let updates_per_second = if listen_ms > 0 {
+        account_updates as f64 / (listen_ms as f64 / 1_000.0)
+    } else {
+        0.0
+    };
     (
         updates,
         WsStreamSummary {
             selected_ws_label: ws_label.to_string(),
             subscribed_accounts: pubkeys.len(),
             confirmed_subscriptions: tracker.confirmed(),
-            listen_ms: t_start.elapsed().as_millis() as u64,
+            listen_ms,
             slot_updates,
             slot_gap_count,
             account_updates,
@@ -739,6 +837,12 @@ fn stream_core(
             dynamic_unsubscribe_requests,
             failed_subscriptions: tracker.failed_total(),
             active_subscriptions_end: tracker.confirmed(),
+            updates_per_second,
+            closed_early,
+            reconnect_count,
+            account_gap_p50_ms,
+            account_gap_p95_ms,
+            account_gap_p99_ms,
         },
     )
 }
@@ -791,6 +895,75 @@ mod tests {
         ];
         let chosen = select_fastest_ws(&probes, &eps).expect("should pick FAST");
         assert_eq!(chosen.0, "FAST");
+    }
+
+    #[test]
+    fn select_fastest_ws_prefers_authenticated_over_public() {
+        let eps = vec![
+            ("SOLANA_MAINNET_PUBLIC_WS".into(), "wss://pub".into()),
+            ("HELIUS_WS_URL".into(), "wss://priv".into()),
+        ];
+        let probes = vec![
+            WsProbeResult {
+                label: "SOLANA_MAINNET_PUBLIC_WS".into(),
+                ok: true,
+                connect_ms: Some(10),
+                first_slot_ms: Some(50),
+                slot: Some(100),
+                error: None,
+            },
+            WsProbeResult {
+                label: "HELIUS_WS_URL".into(),
+                ok: true,
+                connect_ms: Some(40),
+                first_slot_ms: Some(180),
+                slot: Some(100),
+                error: None,
+            },
+        ];
+        let chosen = select_fastest_ws(&probes, &eps).expect("should pick private WS");
+        assert_eq!(chosen.0, "HELIUS_WS_URL");
+    }
+
+    #[test]
+    fn select_fastest_ws_keeps_helius_laserstream_within_probe_skew() {
+        let eps = vec![
+            ("HELIUS_WS_URL".into(), "wss://helius".into()),
+            ("SOLANA_WS_PRIMARY".into(), "wss://other".into()),
+            ("SOLANA_MAINNET_PUBLIC_WS".into(), "wss://pub".into()),
+        ];
+        let probes = vec![
+            WsProbeResult {
+                label: "HELIUS_WS_URL".into(),
+                ok: true,
+                connect_ms: Some(1552),
+                first_slot_ms: Some(2289),
+                slot: Some(486_127_116),
+                error: None,
+            },
+            WsProbeResult {
+                label: "SOLANA_WS_PRIMARY".into(),
+                ok: true,
+                connect_ms: Some(2210),
+                first_slot_ms: Some(2822),
+                slot: Some(486_127_118),
+                error: None,
+            },
+            WsProbeResult {
+                label: "SOLANA_MAINNET_PUBLIC_WS".into(),
+                ok: true,
+                connect_ms: Some(3139),
+                first_slot_ms: Some(4024),
+                slot: Some(486_127_123),
+                error: None,
+            },
+        ];
+        let chosen = select_fastest_ws(&probes, &eps).expect("should keep Helius LaserStream");
+        assert_eq!(chosen.0, "HELIUS_WS_URL");
+        assert_eq!(
+            shard_pubkeys(&["a".into(), "b".into(), "c".into()], 2).len(),
+            2
+        );
     }
 
     #[test]

@@ -16,3 +16,29 @@ dist/
 *.sqlite3-wal
 arbitrage-lab/target/
 arbitrage-lab/live-probe/target/
+
+# Runtime artifacts: local scan logs and large JSONL outputs (evidentiary value captured in docs/ reports)
+arbitrage-lab/live-probe/runtime-readonly.*.log
+arbitrage-lab/live-probe/runtime-readonly.*.stdout.log
+arbitrage-lab/live-probe/runtime-readonly.*.stderr.log
+arbitrage-lab/runtime-readonly-*.jsonl
+arbitrage-lab/runtime-wsol-*.jsonl
+arbitrage-lab/runtime-wsol-*.json
+docs/*.jsonl
+docs/helius-run.*.log
+
+# Scratch worktrees and archives
+.pr-worktree-*/
+archive-workspace/
+workspace .tar.gz
+
+# Large data samples (manifest kept; parquet re-downloadable)
+arbitrage-lab/historical-data/*.parquet
+.env.live-flags
+arbitrage-lab/live-probe/*.bak
+arbitrage-lab/live-probe/runtime-*.log
+arbitrage-lab/live-probe/runtime-*.stdout.log
+arbitrage-lab/runtime-readonly-*.stdout.log
+arbitrage-lab/runtime-readonly-*.log
+arbitrage-lab/live-probe/src/*.corrupt-*.bak
+arbitrage-lab/historical-data/**/*.parquet

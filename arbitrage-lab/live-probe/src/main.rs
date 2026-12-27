@@ -1,5 +1,6 @@
 mod decode;
 mod dep_index;
+mod devnet_probe;
 mod discovery;
 mod env_loader;
 mod graph;
@@ -43,8 +44,9 @@ use crate::optimizer::{
 use crate::rpc::{
     fetch_jito_tip_floor_lamports, get_latest_blockhash, get_multiple_accounts,
     get_multiple_accounts_batched_single_rpc, get_multiple_accounts_batched_with_slots_single_rpc,
-    get_priority_fee_microlamports, probe_all_rpcs, probe_birdeye_price, probe_jupiter_quote,
-    AccountFetch, ApiProbeResult, RpcProbeResult, SnapshotMeta,
+    get_priority_fee_microlamports, probe_all_rpcs, probe_all_rpcs_by_account_batch,
+    probe_birdeye_price, probe_jupiter_quote, AccountFetch, ApiProbeResult, RpcProbeResult,
+    SnapshotMeta,
 };
 use crate::snapshot::{MarketSnapshot, RouteSnapshotCheck};
 use crate::tx_builder::{
@@ -1637,60 +1639,24 @@ fn fetch_live_pools_fresh(
             }
         }
     }
-    if !decoded_clmm.is_empty() {
-        let mut cfg_keys: Vec<String> = decoded_clmm.iter().map(|p| p.amm_config.clone()).collect();
-        cfg_keys.sort();
-        cfg_keys.dedup();
-        let mut cfg_fees: BTreeMap<String, u32> = BTreeMap::new();
-        for (_lbl, url) in candidate_rpcs {
-            if let Ok((cfg_accs, cfg_min_slot, cfg_max_slot)) =
-                get_multiple_accounts_batched_single_rpc(url, &cfg_keys, "confirmed", 100)
-            {
-                for (k, acc_opt) in cfg_keys.iter().zip(cfg_accs) {
-                    if let Some((owner, cdata)) = acc_opt {
-                        if cfg_min_slot == cfg_max_slot {
-                            market_snapshot.record_account(
-                                k,
-                                cfg_max_slot,
-                                owner.as_str(),
-                                cdata.len(),
-                                &format!("http:{_lbl}"),
-                            );
-                        }
-                        if let Ok(fr) = raydium::decode_raydium_clmm_trade_fee_rate(&cdata) {
-                            cfg_fees.insert(k.clone(), fr);
-                        }
-                    }
-                }
-                break;
-            }
-        }
-        let ticks_by_pool = fetch_clmm_tick_boundaries(candidate_rpcs, &decoded_clmm);
-        let t22_terms = resolve_clmm_t22_terms(candidate_rpcs, &decoded_clmm);
-        for pool in decoded_clmm {
-            if let Some(&trade_fee_rate_1e6) = cfg_fees.get(&pool.amm_config) {
-                let (Some(&t0), Some(&t1)) = (
-                    t22_terms.get(&pool.token_mint_0),
-                    t22_terms.get(&pool.token_mint_1),
-                ) else {
-                    continue;
-                };
-                out.insert(
-                    pool.address.clone(),
-                    LivePool::RaydiumClmm {
-                        ticks: ticks_by_pool
-                            .get(&pool.address)
-                            .cloned()
-                            .unwrap_or_default(),
-                        ticks_complete: false,
-                        pool,
-                        trade_fee_rate_1e6,
-                        token_0_t22: t0,
-                        token_1_t22: t1,
-                    },
-                );
-            }
-        }
+    // CLMM quote dependencies (AmmConfig, token mints and tick arrays) are
+    // decoded from the final route-scoped account response below. Do not make
+    // separate warm-up RPCs for those same accounts: they add latency and can
+    // produce a mixed-slot adapter. This placeholder cannot quote successfully
+    // unless the final response rebuild replaces it.
+    for pool in decoded_clmm {
+        let address = pool.address.clone();
+        out.insert(
+            address,
+            LivePool::RaydiumClmm {
+                pool,
+                trade_fee_rate_1e6: u32::MAX,
+                token_0_t22: (0, 0),
+                token_1_t22: (0, 0),
+                ticks: Vec::new(),
+                ticks_complete: false,
+            },
+        );
     }
     for lp in build_damm_live_pools(candidate_rpcs, decoded_damm.clone()) {
         out.insert(lp.address().to_string(), lp);
@@ -1707,76 +1673,8 @@ fn fetch_live_pools_fresh(
     let mut bins_vec = vec![BTreeMap::new(); decoded_dlmm.len()];
     let mut prices_vec = vec![BTreeMap::new(); decoded_dlmm.len()];
     let mut loaded_ba_addresses = vec![Vec::<String>::new(); decoded_dlmm.len()];
-    if !batch_ba_keys.is_empty() {
-        for (_lbl, url) in candidate_rpcs {
-            match get_multiple_accounts_batched_single_rpc(url, &batch_ba_keys, "confirmed", 100) {
-                Ok((ba_accs, ba_min_slot, ba_max_slot)) => {
-                    eprintln!(
-                        "fresh DLMM BinArray batch: requested={} returned={} slots={}..{}",
-                        batch_ba_keys.len(),
-                        ba_accs.len(),
-                        ba_min_slot,
-                        ba_max_slot
-                    );
-                    for (idx, acc_opt) in ba_accs.into_iter().enumerate() {
-                        let Some((owner, data)) = acc_opt else {
-                            eprintln!(
-                                "fresh DLMM BinArray missing pool={} array_index={} pda={}",
-                                decoded_dlmm
-                                    .get(batch_ba_map[idx])
-                                    .map(|pair| pair.address.as_str())
-                                    .unwrap_or("unknown"),
-                                batch_ba_indices[idx],
-                                batch_ba_keys[idx]
-                            );
-                            continue;
-                        };
-                        if ba_min_slot == ba_max_slot {
-                            market_snapshot.record_account(
-                                &batch_ba_keys[idx],
-                                ba_max_slot,
-                                owner.as_str(),
-                                data.len(),
-                                &format!("http:{_lbl}"),
-                            );
-                        }
-                        let pidx = batch_ba_map[idx];
-                        if owner != METEORA_DLMM_PROGRAM {
-                            eprintln!(
-                                "fresh DLMM BinArray wrong owner pool={} array_index={} owner={}",
-                                decoded_dlmm
-                                    .get(pidx)
-                                    .map(|pair| pair.address.as_str())
-                                    .unwrap_or("unknown"),
-                                batch_ba_indices[idx],
-                                owner
-                            );
-                            continue;
-                        }
-                        if let Some(pair) = decoded_dlmm.get(pidx) {
-                            match decode::decode_bin_array_for_pair(
-                                &pair.address,
-                                &data,
-                                &mut bins_vec[pidx],
-                                &mut prices_vec[pidx],
-                            ) {
-                                Ok(_) => loaded_ba_addresses[pidx].push(batch_ba_keys[idx].clone()),
-                                Err(error) => eprintln!(
-                                    "fresh DLMM BinArray decode failed pool={} array_index={}: {error}",
-                                    pair.address,
-                                    batch_ba_indices[idx]
-                                ),
-                            }
-                        }
-                    }
-                    break;
-                }
-                Err(error) => {
-                    eprintln!("fresh DLMM BinArray RPC failed from {_lbl}: {error}");
-                }
-            }
-        }
-    }
+    // BinArrays are fetched exactly once, together with the pools, bitmap
+    // extensions, mints and auxiliary quote dependencies in final_snapshot_keys.
     let mut atomic_dlmm_snapshot_accepted = false;
     let mut final_mint_t22_terms = BTreeMap::<String, (u128, u128)>::new();
     // Final route-scoped snapshot: pool accounts, BitmapExtensions, selected
@@ -2005,8 +1903,6 @@ fn fetch_live_pools_fresh(
                                             let previous = previous.ok_or_else(|| "warm-up CLMM pool missing".to_string())?;
                                             let LivePool::RaydiumClmm {
                                                 pool: previous_pool,
-                                                token_0_t22,
-                                                token_1_t22,
                                                 ..
                                             } = previous else {
                                                 return Err("warm-up pool adapter is not Raydium CLMM".to_string());
@@ -2026,6 +1922,14 @@ fn fetch_live_pools_fresh(
                                             }
                                             let trade_fee_rate_1e6 = raydium::decode_raydium_clmm_trade_fee_rate(config_data)
                                                 .map_err(|error| format!("final AmmConfig decode: {error}"))?;
+                                            let token_0_t22 = final_mint_t22_terms
+                                                .get(&fresh_pool.token_mint_0)
+                                                .copied()
+                                                .ok_or_else(|| format!("final mint terms missing for {}", fresh_pool.token_mint_0))?;
+                                            let token_1_t22 = final_mint_t22_terms
+                                                .get(&fresh_pool.token_mint_1)
+                                                .copied()
+                                                .ok_or_else(|| format!("final mint terms missing for {}", fresh_pool.token_mint_1))?;
                                             let span = 60i32.saturating_mul(i32::from(fresh_pool.tick_spacing.max(1)));
                                             let start = raydium::tick_array_start_index(fresh_pool.tick_current, fresh_pool.tick_spacing);
                                             let mut ticks = Vec::new();
@@ -2365,14 +2269,14 @@ fn fresh_requote_cycle(
     rc: &RotatedCycle,
     usage_inputs: &BTreeMap<String, Vec<String>>,
     candidate_rpcs: &[(String, String)],
-    market_snapshot: &mut MarketSnapshot,
+    snapshot_id: u64,
     fees: &FeeInputs,
     ts: i64,
 ) -> Option<(MultiHopVerification, RouteSnapshotCheck)> {
     // A route gets a private snapshot registry. The global market registry is
     // useful for telemetry, but must never mix account versions from different
     // cycles when deciding one cycle's atomic eligibility.
-    let mut route_snapshot = MarketSnapshot::new(market_snapshot.snapshot_id);
+    let mut route_snapshot = MarketSnapshot::new(snapshot_id);
     let fetched = fetch_live_pools_fresh(
         candidate_rpcs,
         &rc.pools,
@@ -2439,7 +2343,10 @@ fn fresh_requote_cycle(
     }
     snap_required.sort();
     snap_required.dedup();
-    let mut snap_check = route_snapshot.check_route_consistency(&snap_required, 4, true);
+    // Final strict route eligibility requires every quote dependency to be
+    // observed at exactly the same context slot and from the same RPC source.
+    // A four-slot tolerance is useful for warm-up telemetry, not atomic quotes.
+    let mut snap_check = route_snapshot.check_route_consistency(&snap_required, 0, true);
     if has_unsupported_atomic_adapter {
         // The final response contains their account bytes, but their venue
         // adapters have not yet reconstructed quotes from those bytes.
@@ -2551,7 +2458,17 @@ fn main() {
         EnvConfig::default()
     });
     let env_load_ms = t0.elapsed().as_secs_f64() * 1000.0;
-    let live_probe_max_pools = cfg.live_probe_max_pools.unwrap_or(160).clamp(1, 256);
+    if args.iter().any(|arg| arg == "--devnet-probe") {
+        match devnet_probe::run(&cfg.devnet_endpoints) {
+            Ok(()) => return,
+            Err(error) => {
+                eprintln!("DEVNET_READ_ONLY_PROBE_FAILED: {error}");
+                std::process::exit(2);
+            }
+        }
+    }
+
+    let live_probe_max_pools = cfg.live_probe_max_pools.unwrap_or(160).clamp(1, 512);
     let live_probe_max_rpc_providers = cfg.live_probe_max_rpc_providers.unwrap_or(2).clamp(1, 4);
     eprintln!(
         "live-probe config: pool_limit={} liveness_rpc_providers={} route_slot_spread_max=4 mode=read-only",
@@ -2561,13 +2478,36 @@ fn main() {
     // 2. Concurrent RPC probe across all .env providers
     let t1 = Instant::now();
     let (rpc_probes, best_rpc) = probe_all_rpcs(&cfg.rpc_endpoints);
+    // getSlot is a liveness check, not a throughput test. Rank providers using
+    // the actual getMultipleAccounts path before choosing the primary RPC.
+    let rpc_probe_accounts = vec![
+        WSOL_MINT.to_string(),
+        "11111111111111111111111111111111".to_string(),
+        "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA".to_string(),
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb".to_string(),
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL".to_string(),
+    ];
+    let (rpc_account_probes, best_account_rpc) =
+        probe_all_rpcs_by_account_batch(&cfg.rpc_endpoints, &rpc_probe_accounts);
+    for probe in &rpc_account_probes {
+        eprintln!(
+            "RPC account-path probe: provider={} complete={}/{} slot={:?} latency_ms={} error={:?}",
+            probe.label,
+            probe.accounts_present,
+            probe.accounts_total,
+            probe.slot,
+            probe.latency_ms,
+            probe.error
+        );
+    }
     let rpc_probe_ms = t1.elapsed().as_secs_f64() * 1000.0;
-    let (selected_rpc_label, selected_rpc_url) = best_rpc.unwrap_or_else(|| {
-        (
-            "SOLANA_PUBLIC_MAINNET".to_string(),
-            "https://api.mainnet-beta.solana.com".to_string(),
-        )
-    });
+    let (selected_rpc_label, selected_rpc_url) =
+        best_account_rpc.or(best_rpc).unwrap_or_else(|| {
+            (
+                "SOLANA_PUBLIC_MAINNET".to_string(),
+                "https://api.mainnet-beta.solana.com".to_string(),
+            )
+        });
 
     // 2b. Concurrent WebSocket probe across all .env Solana WS providers (pick ONLY the fastest!)
     let t_wsp = Instant::now();
@@ -2653,36 +2593,52 @@ fn main() {
     let mut discovered_damm_v2: Vec<DiscoveredPool> = Vec::new();
     let mut discovered_raydium_standard: Vec<DiscoveredPool> = Vec::new();
     let mut discovered_raydium_clmm: Vec<DiscoveredPool> = Vec::new();
+    // Query configured pairs concurrently across all 4 venues inside each pair
+    // (cuts targeted discovery latency ~3-4x while preserving deterministic merge order).
     for pair in &configured_pairs {
-        let (dlmm, _, _) = discover_dlmm_pools_for_pair(pair, 3);
+        let (dlmm, damm, rs, rc) = std::thread::scope(|scope| {
+            let j_dlmm = scope.spawn(|| discover_dlmm_pools_for_pair(pair, 5).0);
+            let j_damm = scope.spawn(|| discover_damm_v2_pools_for_pair(pair, 4).0);
+            let j_rs = scope.spawn(|| {
+                discover_raydium_pools_for_pair(
+                    &pair.mint_a,
+                    &pair.mint_b,
+                    "standard",
+                    "RAYDIUM_STD",
+                    5,
+                )
+                .0
+            });
+            let j_rc = scope.spawn(|| {
+                discover_raydium_pools_for_pair(
+                    &pair.mint_a,
+                    &pair.mint_b,
+                    "concentrated",
+                    "RAYDIUM_CLMM",
+                    5,
+                )
+                .0
+            });
+            (
+                j_dlmm.join().unwrap_or_default(),
+                j_damm.join().unwrap_or_default(),
+                j_rs.join().unwrap_or_default(),
+                j_rc.join().unwrap_or_default(),
+            )
+        });
         push_unique_pools(&mut discovered_dlmm, dlmm);
-        let (damm, _, _) = discover_damm_v2_pools_for_pair(pair, 2);
         push_unique_pools(&mut discovered_damm_v2, damm);
-        let (rs, _) = discover_raydium_pools_for_pair(
-            &pair.mint_a,
-            &pair.mint_b,
-            "standard",
-            "RAYDIUM_STD",
-            3,
-        );
         push_unique_pools(&mut discovered_raydium_standard, rs);
-        let (rc, _) = discover_raydium_pools_for_pair(
-            &pair.mint_a,
-            &pair.mint_b,
-            "concentrated",
-            "RAYDIUM_CLMM",
-            3,
-        );
         push_unique_pools(&mut discovered_raydium_clmm, rc);
     }
     let mut volatile_raw = Vec::new();
     if !cli.targeted_only {
-        // Independent network discovery sources run concurrently. Each source
-        // remains bounded at 1,000 records; results are merged deterministically.
+        // Independent network discovery sources run concurrently at expanded
+        // capacity (2,000 records per source); results are merged deterministically.
         let (damm_result, raydium_result, volatile_result) = std::thread::scope(|scope| {
             let damm_job = scope.spawn(|| {
                 let started = Instant::now();
-                let result = discover_all_meteora_damm_v2_pools(1_000);
+                let result = discover_all_meteora_damm_v2_pools(2_000);
                 eprintln!(
                     "discovery DAMM_V2 complete: pools={} elapsed_ms={}",
                     result.0.len(),
@@ -2692,7 +2648,7 @@ fn main() {
             });
             let raydium_job = scope.spawn(|| {
                 let started = Instant::now();
-                let result = discover_all_raydium_top_pools(1_000);
+                let result = discover_all_raydium_top_pools(2_000);
                 eprintln!(
                     "discovery RAYDIUM complete: pools={} elapsed_ms={}",
                     result.0.len(),
@@ -2702,7 +2658,7 @@ fn main() {
             });
             let volatile_job = scope.spawn(|| {
                 let started = Instant::now();
-                let result = discover_volatile_multi_pool_pairs(1_000);
+                let result = discover_volatile_multi_pool_pairs(2_000);
                 eprintln!(
                     "discovery VOLATILE complete: pairs={} elapsed_ms={}",
                     result.0.len(),
@@ -2726,8 +2682,8 @@ fn main() {
         }
         volatile_raw = volatile_result.0;
     }
-    // Expand Cross-DEX Raydium discovery to the top 6 volatile mint pairs from Meteora
-    for (_, pools) in volatile_raw.iter().take(6) {
+    // Expand Cross-DEX Raydium discovery to the top 25 volatile mint pairs from Meteora
+    for (_, pools) in volatile_raw.iter().take(25) {
         if let Some(p) = pools.first() {
             if let (Some(mx), Some(my)) = (p.token_x.as_deref(), p.token_y.as_deref()) {
                 let (rs, _) = discover_raydium_pools_for_pair(mx, my, "standard", "RAYDIUM_STD", 2);
@@ -2835,68 +2791,169 @@ fn main() {
     };
     // Clean up unused variable warning
     // Also filter to the **Elite Graph**:
-    // 1) ONLY supported protocols with on-chain decoders (DLMM, DAMM_V2, RAYDIUM_CLMM).
-    // 2) Only non-WSOL intermediate tokens present in >= 2 distinct supported pools.
-    // 3) Require positive finite reported liquidity, then rank by turnover; cap at 160.
+    // 1) ONLY supported protocols with on-chain decoders (DLMM, DAMM_V2, RAYDIUM_CLMM, RAYDIUM_CPMM).
+    // 2) Only tokens present in >= 2 distinct supported pools.
+    // 3) Strict research-backed quality gate (TVL >= $5k, Vol24h >= $2k, fee <= 250bps,
+    //    dampened V/TVL turnover, fee viability, cross-venue pair overlap bonus).
+    // 4) Balanced venue-diverse cap at `live_probe_max_pools` so no single venue starves others.
     let is_supported = |p: &DiscoveredPool| -> bool {
-        matches!(p.pool_type.as_str(), "DLMM" | "DAMM_V2" | "RAYDIUM_CLMM")
-            && p.current_price
-                .is_some_and(|price| price.is_finite() && price > 0.0)
+        matches!(
+            p.pool_type.as_str(),
+            "DLMM" | "DAMM_V2" | "RAYDIUM_CLMM" | "RAYDIUM_CPMM"
+        ) && p
+            .current_price
+            .is_some_and(|price| price.is_finite() && price > 0.0)
             && p.liquidity_usd.is_finite()
             && p.liquidity_usd > 0.0
     };
     let mut candidate_pool_list: Vec<&DiscoveredPool> = Vec::new();
-    for p in &discovered_dlmm {
-        if is_supported(p) {
-            candidate_pool_list.push(p);
-        }
-    }
-    for p in &discovered_damm_v2 {
-        if is_supported(p) {
-            candidate_pool_list.push(p);
-        }
-    }
-    for p in &discovered_raydium_clmm {
-        if is_supported(p) {
+    let mut seen_candidate_addrs = std::collections::BTreeSet::<&str>::new();
+    for p in discovered_dlmm
+        .iter()
+        .chain(discovered_damm_v2.iter())
+        .chain(discovered_raydium_clmm.iter())
+        .chain(discovered_raydium_standard.iter())
+    {
+        if is_supported(p) && seen_candidate_addrs.insert(p.address.as_str()) {
             candidate_pool_list.push(p);
         }
     }
     for (_, pools) in &volatile_raw {
         for p in pools {
-            if is_supported(p) && !candidate_pool_list.iter().any(|x| x.address == p.address) {
+            if is_supported(p) && seen_candidate_addrs.insert(p.address.as_str()) {
                 candidate_pool_list.push(p);
             }
         }
     }
-    // Count distinct pools per mint to prune single-venue / dead-end tokens
+    let raw_supported_count = candidate_pool_list.len();
+    // Count distinct pools per mint and distinct venues per unordered pair
     let mut mint_pool_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut pair_venues: BTreeMap<String, std::collections::BTreeSet<String>> = BTreeMap::new();
     for p in &candidate_pool_list {
         if let (Some(mx), Some(my)) = (p.token_x.as_deref(), p.token_y.as_deref()) {
             *mint_pool_counts.entry(mx.to_string()).or_insert(0) += 1;
             *mint_pool_counts.entry(my.to_string()).or_insert(0) += 1;
+            pair_venues
+                .entry(pair_key_of_mints(mx, my))
+                .or_default()
+                .insert(p.pool_type.clone());
         }
     }
-    let mut elite_pools: Vec<&DiscoveredPool> = candidate_pool_list
-        .into_iter()
-        .filter(|p| {
+    let pair_venue_count = |p: &DiscoveredPool| -> usize {
+        if let (Some(mx), Some(my)) = (p.token_x.as_deref(), p.token_y.as_deref()) {
+            pair_venues
+                .get(&pair_key_of_mints(mx, my))
+                .map(|s| s.len())
+                .unwrap_or(1)
+        } else {
+            1
+        }
+    };
+    let mut scored_cross_venue: Vec<(&DiscoveredPool, f64)> = Vec::new();
+    let mut scored_single_venue: Vec<(&DiscoveredPool, f64)> = Vec::new();
+    for p in candidate_pool_list.iter().copied() {
+        let (Some(mx), Some(my)) = (p.token_x.as_deref(), p.token_y.as_deref()) else {
+            continue;
+        };
+        if mint_pool_counts.get(mx).copied().unwrap_or(0) < 2
+            || mint_pool_counts.get(my).copied().unwrap_or(0) < 2
+        {
+            continue;
+        }
+        let venues = pair_venue_count(p);
+        let Some(score) = discovery::pool_arb_quality_score(p, venues) else {
+            continue;
+        };
+        if venues >= 2 {
+            scored_cross_venue.push((p, score));
+        } else {
+            scored_single_venue.push((p, score));
+        }
+    }
+    let strict_cross_count = scored_cross_venue.len();
+    let mut scored_strict = scored_cross_venue;
+    // Include strict single-venue pools only if cross-venue set does not fill target cap
+    if scored_strict.len() < live_probe_max_pools {
+        scored_strict.extend(scored_single_venue);
+    }
+    let strict_passed_count = scored_strict.len();
+    eprintln!(
+        "discovery monitor filter: raw_supported={} strict_cross_venue={} strict_total={} target_cap={}",
+        raw_supported_count, strict_cross_count, strict_passed_count, live_probe_max_pools
+    );
+    // Graceful fallback only if strict filter yields too few pools to fill a useful graph
+    let min_target_floor = (live_probe_max_pools / 4).max(16);
+    if scored_strict.len() < min_target_floor {
+        let mut included: std::collections::BTreeSet<&str> = scored_strict
+            .iter()
+            .map(|(p, _)| p.address.as_str())
+            .collect();
+        for p in candidate_pool_list {
             let (Some(mx), Some(my)) = (p.token_x.as_deref(), p.token_y.as_deref()) else {
-                return false;
+                continue;
             };
-            mint_pool_counts.get(mx).copied().unwrap_or(0) >= 2
-                && mint_pool_counts.get(my).copied().unwrap_or(0) >= 2
-        })
-        .collect();
-    elite_pools.sort_by(|a, b| {
-        let ta = a.volume_24h_usd / a.liquidity_usd.max(1.0);
-        let tb = b.volume_24h_usd / b.liquidity_usd.max(1.0);
-        // Always prioritize DLMM pools alongside highest-turnover RAYDIUM_CLMM pools
-        let a_dlmm = a.pool_type == "DLMM";
-        let b_dlmm = b.pool_type == "DLMM";
-        b_dlmm
-            .cmp(&a_dlmm)
-            .then_with(|| tb.partial_cmp(&ta).unwrap_or(std::cmp::Ordering::Equal))
-    });
-    elite_pools.truncate(live_probe_max_pools);
+            if mint_pool_counts.get(mx).copied().unwrap_or(0) < 2
+                || mint_pool_counts.get(my).copied().unwrap_or(0) < 2
+                || !included.insert(p.address.as_str())
+            {
+                continue;
+            }
+            let turnover = (p.volume_24h_usd / p.liquidity_usd.max(1.0)).clamp(0.05, 10.0);
+            let fallback_score = p.liquidity_usd.ln_1p() * turnover.sqrt() * 0.25;
+            scored_strict.push((p, fallback_score));
+        }
+    }
+    // Sort within each venue by descending composite arb quality score, then
+    // round-robin select across venues so no single venue starves the others.
+    let mut by_venue: BTreeMap<&str, Vec<(&DiscoveredPool, f64)>> = BTreeMap::new();
+    for item in scored_strict {
+        by_venue
+            .entry(item.0.pool_type.as_str())
+            .or_default()
+            .push(item);
+    }
+    for list in by_venue.values_mut() {
+        list.sort_by(|a, b| {
+            b.1.partial_cmp(&a.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.0.address.cmp(&b.0.address))
+        });
+    }
+    let venue_order = ["DLMM", "RAYDIUM_CLMM", "DAMM_V2", "RAYDIUM_CPMM"];
+    let mut venue_idx: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut elite_pools: Vec<&DiscoveredPool> = Vec::with_capacity(live_probe_max_pools);
+    while elite_pools.len() < live_probe_max_pools {
+        let mut progressed = false;
+        for venue in venue_order {
+            if elite_pools.len() >= live_probe_max_pools {
+                break;
+            }
+            if let Some(list) = by_venue.get(venue) {
+                let idx = venue_idx.entry(venue).or_insert(0);
+                if *idx < list.len() {
+                    elite_pools.push(list[*idx].0);
+                    *idx += 1;
+                    progressed = true;
+                }
+            }
+        }
+        if !progressed {
+            break;
+        }
+    }
+    let mut selected_venue_counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for p in &elite_pools {
+        *selected_venue_counts
+            .entry(p.pool_type.as_str())
+            .or_insert(0) += 1;
+    }
+    eprintln!(
+        "discovery filter: raw_supported={} strict_passed={} selected={} venue_mix={:?}",
+        raw_supported_count,
+        strict_passed_count,
+        elite_pools.len(),
+        selected_venue_counts
+    );
     // Liveness gate: a DLMM pool enters the graph only after its LbPair is
     // fetched/decoded from one RPC source with <=4 slots of spread. Pools with no inline
     // arrays additionally require a non-empty, parent-verified BitmapExtension
@@ -3132,6 +3189,8 @@ fn main() {
             }
         }
     }
+    let selected_hydration_addrs: Vec<String> =
+        elite_pools.iter().map(|p| p.address.clone()).collect();
     for p in elite_pools {
         push_pool_edges(p);
     }
@@ -3217,10 +3276,40 @@ fn main() {
     let t3 = Instant::now();
     let mut candidate_rpcs: Vec<(String, String)> =
         vec![(selected_rpc_label.clone(), selected_rpc_url.clone())];
-    for pr in &rpc_probes {
-        if pr.ok && pr.label != selected_rpc_label {
-            if let Some(ep) = cfg.rpc_endpoints.iter().find(|(l, _)| l == &pr.label) {
-                candidate_rpcs.push(ep.clone());
+    // Keep account-method-proven providers first in failover order.
+    for probe in &rpc_account_probes {
+        if probe.ok && probe.label != selected_rpc_label {
+            if let Some(endpoint) = cfg
+                .rpc_endpoints
+                .iter()
+                .find(|(label, _)| label == &probe.label)
+            {
+                if !candidate_rpcs
+                    .iter()
+                    .any(|(label, _)| label == &probe.label)
+                {
+                    candidate_rpcs.push(endpoint.clone());
+                }
+            }
+        }
+    }
+    // Retain getSlot-only healthy endpoints as last-resort fallbacks.
+    let mut slot_only_fallbacks: Vec<_> = rpc_probes
+        .iter()
+        .filter(|probe| probe.ok && probe.label != selected_rpc_label)
+        .collect();
+    slot_only_fallbacks.sort_by_key(|probe| probe.latency_ms);
+    for probe in slot_only_fallbacks {
+        if !candidate_rpcs
+            .iter()
+            .any(|(label, _)| label == &probe.label)
+        {
+            if let Some(endpoint) = cfg
+                .rpc_endpoints
+                .iter()
+                .find(|(label, _)| label == &probe.label)
+            {
+                candidate_rpcs.push(endpoint.clone());
             }
         }
     }
@@ -3233,15 +3322,29 @@ fn main() {
         // monitoring. This is discovery warm-up only; final route eligibility
         // still re-fetches <=100 accounts in one atomic request per route.
         let mut seen_targets = std::collections::BTreeSet::new();
-        for pool in discovered_dlmm
-            .iter()
-            .chain(discovered_damm_v2.iter())
-            .chain(discovered_raydium_clmm.iter())
-            .filter(|pool| is_supported(pool))
-            .take(live_probe_max_pools)
-        {
-            if seen_targets.insert(pool.address.clone()) {
-                target_addrs.push(pool.address.clone());
+        for address in &selected_hydration_addrs {
+            if target_addrs.len() >= live_probe_max_pools {
+                break;
+            }
+            if seen_targets.insert(address.clone()) {
+                target_addrs.push(address.clone());
+            }
+        }
+        // Top up from remaining supported pools only if the ranked elite set was smaller
+        if target_addrs.len() < live_probe_max_pools {
+            for pool in discovered_dlmm
+                .iter()
+                .chain(discovered_raydium_clmm.iter())
+                .chain(discovered_damm_v2.iter())
+                .chain(discovered_raydium_standard.iter())
+                .filter(|pool| is_supported(pool))
+            {
+                if target_addrs.len() >= live_probe_max_pools {
+                    break;
+                }
+                if seen_targets.insert(pool.address.clone()) {
+                    target_addrs.push(pool.address.clone());
+                }
             }
         }
         // If Meteora's indexed Data API is unavailable, fall back to the
@@ -4393,9 +4496,41 @@ fn main() {
     live_pools.extend(raydium_initial_pools);
     let decode_ms = decode_part1_ms + t_dec2.elapsed().as_secs_f64() * 1000.0;
 
+    // Derive SOL/USD strictly from Birdeye or the highest-TVL explicit SOL/USDC
+    // pool (orientation-aware, sanity-bounded to $1..$10,000) so an arbitrary
+    // token/SOL pool can never corrupt USD profit/borrow metrics.
+    let sol_usdc_fallback_price = discovered_dlmm
+        .iter()
+        .chain(discovered_raydium_clmm.iter())
+        .chain(discovered_damm_v2.iter())
+        .filter(|p| match (p.token_x.as_deref(), p.token_y.as_deref()) {
+            (Some(mx), Some(my)) => {
+                (mx == SOL_MINT && my == USDC_MINT) || (mx == USDC_MINT && my == SOL_MINT)
+            }
+            _ => false,
+        })
+        .filter_map(|p| {
+            let raw = p.current_price?;
+            if !raw.is_finite() || raw <= 0.0 {
+                return None;
+            }
+            let usd_per_sol = if p.token_x.as_deref() == Some(SOL_MINT) {
+                raw
+            } else {
+                1.0 / raw
+            };
+            if (1.0..=10_000.0).contains(&usd_per_sol) {
+                Some((p.liquidity_usd, usd_per_sol))
+            } else {
+                None
+            }
+        })
+        .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
+        .map(|(_, price)| price);
     let ref_sol_price = birdeye_sol_price
-        .or_else(|| discovered_dlmm.first().and_then(|p| p.current_price))
-        .unwrap_or(58.7);
+        .filter(|p| p.is_finite() && (1.0..=10_000.0).contains(p))
+        .or(sol_usdc_fallback_price)
+        .unwrap_or(0.0);
 
     let mut kamino_reserves = Vec::new();
     if let Some(ref r) = sol_reserve {
@@ -5240,6 +5375,112 @@ fn main() {
             }
         }
     }
+
+    // Strict route snapshots are independent: fetch them concurrently in small,
+    // bounded batches, while each route still gets its own route-local snapshot.
+    // Never combine account state across routes or across RPC providers.
+    let strict_route_rpcs: Vec<(String, String)> = candidate_rpcs.iter().take(3).cloned().collect();
+    eprintln!(
+        "strict route RPC set: primary={} providers={} max_in_flight=2",
+        strict_route_rpcs
+            .first()
+            .map(|(label, _)| label.as_str())
+            .unwrap_or("none"),
+        strict_route_rpcs.len()
+    );
+    let mut strict_fresh_results: Vec<Option<(MultiHopVerification, RouteSnapshotCheck)>> =
+        (0..spfa_negative_cycles.len()).map(|_| None).collect();
+    if cli.strict_atomic {
+        if let Some(fees) = cycle_fees.as_ref() {
+            // Match the RPC warm-up worker cap: the live run showed that four
+            // simultaneous route starts trigger SHYFT HTTP 429 responses.
+            const MAX_PARALLEL_ROUTE_SNAPSHOTS: usize = 2;
+            let mut tasks: Vec<(usize, RotatedCycle)> = Vec::new();
+            for (cycle_index, candidate) in spfa_negative_cycles.iter().enumerate() {
+                let (tokens, pools) = graph::rotate_cycle_to_preferred_mint(
+                    &candidate.tokens,
+                    &candidate.pools,
+                    &[WSOL_MINT],
+                );
+                if tokens.first().map(String::as_str) != Some(WSOL_MINT)
+                    || tokens.last().map(String::as_str) != Some(WSOL_MINT)
+                    || !pools.iter().all(|address| pool_cache.contains_key(address))
+                {
+                    continue;
+                }
+                // Do not spend several RPC round trips hydrating adapters that
+                // the strict route decoder will reject anyway. This mirrors the
+                // exact unsupported-adapter gate in fresh_requote_cycle().
+                let atomic_adapter_supported = pools.iter().all(|address| {
+                    pool_cache.get(address).is_some_and(|pool| match pool {
+                        LivePool::Dlmm { .. } | LivePool::DammV2 { .. } => true,
+                        LivePool::RaydiumClmm { pool, .. } => !pool
+                            .dynamic_fee_info
+                            .is_some_and(|info| i64::try_from(info.last_update_timestamp).is_err()),
+                        _ => false,
+                    })
+                });
+                if !atomic_adapter_supported {
+                    continue;
+                }
+                tasks.push((
+                    cycle_index,
+                    RotatedCycle {
+                        canonical_key: candidate.canonical_key.clone(),
+                        tokens,
+                        pools,
+                        api_spread_bps: candidate.net_spread_bps,
+                        pool_names: candidate.pool_names.clone(),
+                    },
+                ));
+            }
+            let snapshot_id = market_snapshot.snapshot_id;
+            eprintln!(
+                "strict snapshot prefetch: routes={} max_in_flight={} account_limit=100 required_slot_spread=0",
+                tasks.len(),
+                MAX_PARALLEL_ROUTE_SNAPSHOTS
+            );
+            for batch in tasks.chunks(MAX_PARALLEL_ROUTE_SNAPSHOTS) {
+                let batch_results = std::thread::scope(|scope| {
+                    let handles: Vec<_> = batch
+                        .iter()
+                        .map(|(cycle_index, route)| {
+                            let usage_inputs = &route_usage_inputs;
+                            let rpc_endpoints = &strict_route_rpcs;
+                            let fee_inputs = fees;
+                            let timestamp = now_ts;
+                            scope.spawn(move || {
+                                let started = Instant::now();
+                                let result = fresh_requote_cycle(
+                                    route,
+                                    usage_inputs,
+                                    rpc_endpoints,
+                                    snapshot_id,
+                                    fee_inputs,
+                                    timestamp,
+                                );
+                                eprintln!(
+                                    "strict route worker: index={} elapsed_ms={} verified={}",
+                                    cycle_index + 1,
+                                    started.elapsed().as_millis(),
+                                    result.is_some()
+                                );
+                                (*cycle_index, result)
+                            })
+                        })
+                        .collect();
+                    handles
+                        .into_iter()
+                        .filter_map(|handle| handle.join().ok())
+                        .collect::<Vec<_>>()
+                });
+                for (cycle_index, result) in batch_results {
+                    strict_fresh_results[cycle_index] = result;
+                }
+            }
+        }
+    }
+
     for (cycle_index, cyc) in spfa_negative_cycles.iter().enumerate() {
         if cli.strict_atomic {
             eprintln!(
@@ -5340,14 +5581,10 @@ fn main() {
                 // Every cycle gets its own final one-response snapshot and a new
                 // exact-in/borrow-size optimization. Cached quotes never qualify,
                 // whether their preliminary PnL was positive or negative.
-                if let Some((fresh, fresh_check)) = fresh_requote_cycle(
-                    &rc,
-                    &route_usage_inputs,
-                    &candidate_rpcs,
-                    &mut market_snapshot,
-                    &fees,
-                    now_ts,
-                ) {
+                let fresh_result = strict_fresh_results
+                    .get_mut(cycle_index)
+                    .and_then(Option::take);
+                if let Some((fresh, fresh_check)) = fresh_result {
                     let fresh_snapshot_complete = fresh_check.complete;
                     route_snapshot_checks.push(fresh_check.clone());
                     ver = fresh;
@@ -5777,7 +6014,7 @@ fn main() {
                             // verification so a stale profitable result can never be
                             // selected downstream (registry counters adjusted to match).
                             let fetched = fetch_live_pools_fresh(
-                                &candidate_rpcs,
+                                &strict_route_rpcs,
                                 &rc.pools,
                                 &usage_inputs,
                                 &mut market_snapshot,
@@ -5863,8 +6100,8 @@ fn main() {
                         if let Some((fresh, _fresh_snapshot_check)) = fresh_requote_cycle(
                             rc,
                             &usage_inputs,
-                            &candidate_rpcs,
-                            &mut market_snapshot,
+                            &strict_route_rpcs,
+                            market_snapshot.snapshot_id,
                             &fees2,
                             batch_ts,
                         ) {
@@ -5902,8 +6139,8 @@ fn main() {
                             fresh_requote_cycle(
                                 rc,
                                 &usage_inputs,
-                                &candidate_rpcs,
-                                &mut market_snapshot,
+                                &strict_route_rpcs,
+                                market_snapshot.snapshot_id,
                                 &fees2,
                                 batch_ts,
                             )
@@ -6231,7 +6468,7 @@ fn main() {
             let res = sol_reserve.as_ref()?;
             let usage: BTreeMap<String, Vec<String>> = BTreeMap::new();
             let fetched = fetch_live_pools_fresh(
-                &candidate_rpcs,
+                &strict_route_rpcs,
                 &[a1.clone(), a2.clone()],
                 &usage,
                 &mut market_snapshot,

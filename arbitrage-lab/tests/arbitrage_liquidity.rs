@@ -3,7 +3,9 @@ use std::collections::BTreeMap;
 
 use arbitrage_lab::borrow_optimizer::ExactRoute;
 use arbitrage_lab::dlmm::{quote_exact_in, BinState, LbPairParams};
-use arbitrage_lab::liquidity::{clmm_depth_curve, cpmm_net_reserves, damm_depth, dlmm_depth_curve};
+use arbitrage_lab::liquidity::{
+    calculate_directional_depth, clmm_depth_curve, cpmm_net_reserves, damm_depth, dlmm_depth_curve,
+};
 use arbitrage_lab::math::{dlmm_total_fee_rate, DLMM_MAX_FEE_RATE};
 use arbitrage_lab::venues::{
     ClmmTickBoundary, CpmmNetState, DammV2Route, DammV2State, RaydiumClmmMultiTickRoute,
@@ -72,7 +74,9 @@ fn dlmm_depth_curve_walk_cumulative_and_gap() {
     // Fee rate at the active bin matches the snapshot-volatility formula.
     let expected_rate = dlmm_total_fee_rate(
         params.base_fee_rate().expect("base fee"),
-        params.volatility_at(0, 0),
+        params
+            .volatility_at(0, 0)
+            .expect("snapshot volatility"),
         25,
         0,
         DLMM_MAX_FEE_RATE,
@@ -145,6 +149,106 @@ fn dlmm_depth_curve_directional_asymmetry() {
         vec![0, 1]
     );
     assert_eq!(y_to_x.total_mm_out_raw, 9_700);
+}
+
+fn full_array_bins(active: i32, entries: &[(i32, u128, u128)]) -> BTreeMap<i32, BinState> {
+    // Real decoded BinArrays always contribute all 70 bins; fixtures must
+    // mirror that shape (empty bins are present with zero amounts).
+    let mut bins: BTreeMap<i32, BinState> = BTreeMap::new();
+    let mut arrays: Vec<i64> = entries
+        .iter()
+        .map(|(id, _, _)| arbitrage_lab::dlmm::bin_array_index(*id))
+        .collect();
+    arrays.push(arbitrage_lab::dlmm::bin_array_index(active));
+    arrays.sort_unstable();
+    arrays.dedup();
+    for array_idx in arrays {
+        let first = (array_idx * 70) as i32;
+        for off in 0..70 {
+            let id = first + off;
+            bins.entry(id).or_insert_with(|| bin(id, 0, 0));
+        }
+    }
+    for &(id, ax, ay) in entries {
+        bins.insert(id, bin(id, ax, ay));
+    }
+    bins
+}
+
+#[test]
+fn directional_depth_counts_only_execution_direction() {
+    let params = dlmm_params(0);
+    let bins = full_array_bins(0, &[(0, 700, 1_500), (-1, 0, 5_000), (1, 9_000, 0)]);
+    // X->Y consumes amount_y descending; the 9_000 amount_x at bin +1 is
+    // opposite-direction liquidity and must not be counted.
+    let xy = calculate_directional_depth(&params, &bins, true, 0, Some(&[-1, 0]), true);
+    assert_eq!(xy.estimated_output_raw, 6_500);
+    assert!(xy.coverage_complete, "all populated arrays loaded: {xy:?}");
+    assert_eq!(xy.first_unloaded_bin_id, None);
+    assert_eq!(xy.last_loaded_bin_id, Some(-70));
+    let yx = calculate_directional_depth(&params, &bins, false, 0, Some(&[-1, 0]), true);
+    assert_eq!(yx.estimated_output_raw, 9_700);
+    assert!(yx.coverage_complete);
+    let max_in = xy.max_input_supported_by_snapshot.expect("inverse");
+    assert!(max_in > 0);
+    // Quote engine agrees the snapshot supports that input.
+    let q = quote_exact_in(&params, &bins, max_in, true, 0, 10, (0, None), (0, None))
+        .expect("quote at directional max input");
+    assert_eq!(q.amount_left_raw, 0);
+}
+
+#[test]
+fn directional_depth_missing_populated_array_is_not_zero_liquidity() {
+    let params = dlmm_params(0);
+    // Array -1 is bitmap-populated but only array 0 was fetched.
+    let bins = full_array_bins(0, &[(0, 0, 1_500)]);
+    let depth = calculate_directional_depth(&params, &bins, true, 0, Some(&[-1, 0]), true);
+    assert!(!depth.coverage_complete);
+    assert_eq!(
+        depth.failure_reason.as_deref(),
+        Some("populated_bin_array_not_loaded")
+    );
+    assert_eq!(depth.first_unloaded_bin_id, Some(-1));
+    assert_eq!(depth.estimated_output_raw, 1_500);
+}
+
+#[test]
+fn directional_depth_opposite_side_only_liquidity() {
+    let params = dlmm_params(0);
+    // Bins hold only amount_x: X->Y (needs amount_y) has zero depth even
+    // though pool TVL-style totals are large.
+    let bins = full_array_bins(0, &[(0, 10_000_000, 0), (-5, 20_000_000, 0)]);
+    let depth = calculate_directional_depth(&params, &bins, true, 0, Some(&[-1, 0]), true);
+    assert_eq!(depth.estimated_output_raw, 0);
+    assert_eq!(depth.available_input_raw, Some(0));
+    assert!(depth.coverage_complete);
+}
+
+#[test]
+fn directional_depth_skips_bitmap_unpopulated_active_array() {
+    let params = dlmm_params(0);
+    // Active array 0 is bitmap-unpopulated and unfetched; the nearest
+    // populated array in the X->Y direction is -1 (fully fetched). The
+    // walk must skip array 0 (on-chain traversal semantics), not report
+    // missing coverage.
+    let bins = full_array_bins(-1, &[(-1, 0, 5_000)]);
+    let depth = calculate_directional_depth(&params, &bins, true, 0, Some(&[-1]), true);
+    assert_eq!(depth.estimated_output_raw, 5_000);
+    assert!(depth.coverage_complete, "depth={depth:?}");
+    assert_eq!(depth.first_unloaded_bin_id, None);
+    assert_eq!(depth.last_loaded_bin_id, Some(-70));
+}
+
+#[test]
+fn directional_depth_without_extension_coverage_is_unproven() {
+    let params = dlmm_params(0);
+    let bins = full_array_bins(0, &[(0, 0, 1_500)]);
+    let depth = calculate_directional_depth(&params, &bins, true, 0, Some(&[0]), false);
+    assert!(!depth.coverage_complete);
+    assert_eq!(
+        depth.failure_reason.as_deref(),
+        Some("bitmap_extension_not_loaded")
+    );
 }
 
 #[test]

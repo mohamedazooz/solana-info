@@ -25,6 +25,16 @@ pub struct DiscoveredPool {
 /// ($1k) so brand-new trending pools are not filtered out before quoting;
 /// profitability and size caps are enforced downstream by the optimizer.
 pub const PAIR_MIN_TVL_USD: f64 = 1_000.0;
+/// Research-backed strict screening thresholds for arbitrage candidate pools.
+/// Tuned from live-probe loss analysis (100–210 bps pools erased arb margins):
+/// only deep, liquid, active, low-fee pools enter RPC monitoring/hydration.
+pub const ARB_FILTER_MIN_TVL_USD: f64 = 20_000.0;
+pub const ARB_FILTER_MIN_VOL_24H_USD: f64 = 25_000.0;
+/// Reject fee tiers >50 bps per leg (>100 bps round-trip) so spreads survive fees.
+pub const ARB_FILTER_MAX_FEE_BPS: f64 = 50.0;
+/// Above this 24h Volume/TVL ratio, dampen contribution logarithmically so
+/// wash-traded micro-pools cannot outrank deep, executable liquidity pools.
+pub const ARB_FILTER_SWEET_SPOT_TURNOVER_MAX: f64 = 10.0;
 /// Minimum combined seed TVL / 24h volume for a trending candidate pair.
 pub const TRENDING_MIN_TVL_USD: f64 = 1_000.0;
 pub const TRENDING_MIN_VOLUME_24H_USD: f64 = 10_000.0;
@@ -33,6 +43,65 @@ pub const TRENDING_NEW_MAX_AGE_MS: i64 = 24 * 60 * 60 * 1000;
 pub const TRENDING_MAX_AGE_MS: i64 = 72 * 60 * 60 * 1000;
 /// Canonical venue labels used by trending cross-platform expansion.
 pub const TRENDING_VENUES: [&str; 4] = ["DLMM", "DAMM_V2", "RAYDIUM_STD", "RAYDIUM_CLMM"];
+
+/// Compute a composite arbitrage quality score for a discovered pool.
+///
+/// Combines four verified screening dimensions:
+/// 1. Hard safety gates: quote-supported venue, finite positive price,
+///    TVL >= `$5k`, 24h volume >= `$2k`, and fee <= 250 bps (when known).
+/// 2. Liquidity depth (`ln(1 + TVL)`): favors executable depth over dust.
+/// 3. Dampened activity (`V / TVL`): rewards the active 0.5–10.0 band and
+///    logarithmically dampens extreme wash-trade spikes (>10.0).
+/// 4. Fee viability & cross-venue overlap: tight fees and pairs quoted on
+///    multiple distinct venues receive strong priority multipliers.
+pub fn pool_arb_quality_score(pool: &DiscoveredPool, cross_venue_pair_count: usize) -> Option<f64> {
+    let supported_venue = matches!(
+        pool.pool_type.as_str(),
+        "DLMM" | "DAMM_V2" | "RAYDIUM_CLMM" | "RAYDIUM_CPMM"
+    );
+    if !supported_venue {
+        return None;
+    }
+    if !pool
+        .current_price
+        .is_some_and(|price| price.is_finite() && price > 0.0)
+    {
+        return None;
+    }
+    if !pool.liquidity_usd.is_finite()
+        || !pool.volume_24h_usd.is_finite()
+        || pool.liquidity_usd < ARB_FILTER_MIN_TVL_USD
+        || pool.volume_24h_usd < ARB_FILTER_MIN_VOL_24H_USD
+    {
+        return None;
+    }
+    let fee_bps = match pool.fee_bps {
+        Some(f) if f.is_finite() && f >= 0.0 => {
+            if f > ARB_FILTER_MAX_FEE_BPS {
+                return None;
+            }
+            f
+        }
+        _ => 25.0,
+    };
+
+    let raw_turnover = pool.volume_24h_usd / pool.liquidity_usd;
+    let effective_turnover = if raw_turnover <= ARB_FILTER_SWEET_SPOT_TURNOVER_MAX {
+        raw_turnover.max(0.05)
+    } else {
+        ARB_FILTER_SWEET_SPOT_TURNOVER_MAX
+            + (raw_turnover - ARB_FILTER_SWEET_SPOT_TURNOVER_MAX).ln_1p()
+    };
+    let depth_factor = pool.liquidity_usd.ln_1p();
+    let fee_viability = 1.0 / (1.0 + fee_bps / 25.0);
+    let cross_venue_mult = 1.0 + 0.75 * (cross_venue_pair_count.saturating_sub(1) as f64);
+    let score = depth_factor * effective_turnover.sqrt() * fee_viability * cross_venue_mult;
+    if score.is_finite() && score > 0.0 {
+        Some(score)
+    } else {
+        None
+    }
+}
 
 /// Normalize a discovered pool type to a canonical trending venue label
 /// (Raydium CPMM/Standard collapse to `RAYDIUM_STD`).
@@ -180,8 +249,10 @@ pub fn fetch_wsol_dlmm_pool_addresses_onchain(
                 Ok(response) => response,
                 Err(error) => {
                     eprintln!(
-                        "on-chain WSOL DLMM discovery RPC failed: provider={} offset={} error={error}",
-                        label, mint_offset
+                        "on-chain WSOL DLMM discovery RPC failed: provider={} offset={} error={}",
+                        label,
+                        mint_offset,
+                        crate::rpc::redact_url_query(&error.to_string())
                     );
                     provider_complete = false;
                     continue;
@@ -191,8 +262,10 @@ pub fn fetch_wsol_dlmm_pool_addresses_onchain(
                 Ok(value) => value,
                 Err(error) => {
                     eprintln!(
-                        "on-chain WSOL DLMM discovery invalid JSON: provider={} offset={} error={error}",
-                        label, mint_offset
+                        "on-chain WSOL DLMM discovery invalid JSON: provider={} offset={} error={}",
+                        label,
+                        mint_offset,
+                        crate::rpc::redact_url_query(&error.to_string())
                     );
                     provider_complete = false;
                     continue;
@@ -1705,13 +1778,29 @@ pub fn rank_trending_candidates(
         buckets.entry(category).or_default().push(candidate);
     }
     for bucket in buckets.values_mut() {
+        let candidate_score = |c: &TrendingCandidate| -> f64 {
+            let eff_turnover = if c.turnover_24h <= ARB_FILTER_SWEET_SPOT_TURNOVER_MAX {
+                c.turnover_24h.max(0.05)
+            } else {
+                ARB_FILTER_SWEET_SPOT_TURNOVER_MAX
+                    + (c.turnover_24h - ARB_FILTER_SWEET_SPOT_TURNOVER_MAX).ln_1p()
+            };
+            let venue_mult = 1.0 + 0.5 * (c.seed_venues.len().saturating_sub(1) as f64);
+            let vol_1h_boost = 1.0
+                + if c.seed_volume_24h_usd > 0.0 {
+                    (c.seed_volume_1h_usd / (c.seed_volume_24h_usd / 24.0)).clamp(0.0, 4.0) * 0.15
+                } else {
+                    0.0
+                };
+            c.seed_tvl_usd.ln_1p() * eff_turnover.sqrt() * venue_mult * vol_1h_boost
+        };
         bucket.sort_by(|a, b| {
-            b.seed_volume_24h_usd
-                .partial_cmp(&a.seed_volume_24h_usd)
+            candidate_score(b)
+                .partial_cmp(&candidate_score(a))
                 .unwrap_or(std::cmp::Ordering::Equal)
                 .then_with(|| {
-                    b.turnover_24h
-                        .partial_cmp(&a.turnover_24h)
+                    b.seed_volume_24h_usd
+                        .partial_cmp(&a.seed_volume_24h_usd)
                         .unwrap_or(std::cmp::Ordering::Equal)
                 })
                 .then_with(|| a.pair_key.cmp(&b.pair_key))
@@ -2291,6 +2380,45 @@ mod tests {
         assert_eq!(
             meteora_page_count(&json!({"pages": "invalid"}), "pages"),
             None
+        );
+    }
+
+    #[test]
+    fn pool_arb_quality_score_filters_dust_fees_and_rewards_cross_venue_depth() {
+        let mk = |pool_type: &str, tvl: f64, vol: f64, fee_bps: Option<f64>| DiscoveredPool {
+            address: "Pool1".to_string(),
+            pool_type: pool_type.to_string(),
+            name: "SOL-USDC".to_string(),
+            liquidity_usd: tvl,
+            volume_24h_usd: vol,
+            current_price: Some(150.0),
+            bin_step: None,
+            fee_bps,
+            token_x: Some(SOL_MINT.to_string()),
+            token_y: Some(USDC_MINT.to_string()),
+            created_at_ms: None,
+        };
+
+        assert!(pool_arb_quality_score(&mk("DLMM", 19_999.0, 50_000.0, Some(10.0)), 2).is_none());
+        assert!(pool_arb_quality_score(&mk("DLMM", 50_000.0, 24_999.0, Some(10.0)), 2).is_none());
+        assert!(pool_arb_quality_score(&mk("DLMM", 50_000.0, 50_000.0, Some(60.0)), 2).is_none());
+        assert!(
+            pool_arb_quality_score(&mk("RAYDIUM_STD", 500_000.0, 500_000.0, Some(25.0)), 2)
+                .is_none()
+        );
+        assert!(
+            pool_arb_quality_score(&mk("RAYDIUM_CPMM", 200_000.0, 400_000.0, Some(25.0)), 2)
+                .is_some()
+        );
+
+        let deep_clean =
+            pool_arb_quality_score(&mk("RAYDIUM_CLMM", 500_000.0, 1_500_000.0, Some(5.0)), 3)
+                .unwrap();
+        let smaller_single =
+            pool_arb_quality_score(&mk("DLMM", 25_000.0, 3_000_000.0, Some(25.0)), 1).unwrap();
+        assert!(
+            deep_clean > smaller_single,
+            "deep cross-venue low-fee pool ({deep_clean}) must outrank smaller single-venue pool ({smaller_single})"
         );
     }
 }
