@@ -1724,3 +1724,44 @@ fn clmm_fee_on_output_deducts_from_output_not_input() {
     // Invalid fee_on byte fails closed.
     assert_eq!(mk(7).final_out(1_000_000), None);
 }
+
+
+/// Regression for multi-hop inverse boundary mapping: a second-leg boundary
+/// of 5,000 intermediate units maps through a 2x first leg to 2,500 borrow
+/// units, and its ±1 integer neighborhood must be retained for rounding.
+struct DoubleRoute;
+impl ExactRoute for DoubleRoute {
+    fn final_out(&self, input: u128) -> Option<u128> {
+        input.checked_mul(2)
+    }
+    fn liquidity_max_in(&self) -> Option<u128> {
+        Some(10_000)
+    }
+}
+
+struct BoundedIdentityRoute;
+impl ExactRoute for BoundedIdentityRoute {
+    fn final_out(&self, input: u128) -> Option<u128> {
+        (input <= 5_000).then_some(input)
+    }
+    fn boundary_inputs(&self) -> Vec<u128> {
+        vec![5_000]
+    }
+    fn liquidity_max_in(&self) -> Option<u128> {
+        Some(5_000)
+    }
+}
+
+#[test]
+fn multi_hop_maps_second_leg_boundaries_back_through_prefix() {
+    let first = DoubleRoute;
+    let second = BoundedIdentityRoute;
+    let route = MultiHopRoute { legs: vec![&first, &second] };
+    let boundaries = route.boundary_inputs();
+    assert!(boundaries.contains(&2_499));
+    assert!(boundaries.contains(&2_500));
+    assert!(boundaries.contains(&2_501));
+    assert_eq!(route.liquidity_max_in(), Some(2_500));
+    assert_eq!(route.final_out(2_500), Some(5_000));
+    assert_eq!(route.final_out(2_501), None);
+}

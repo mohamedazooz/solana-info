@@ -366,3 +366,40 @@ fn invalid_bin_step_is_rejected() {
     p.bin_step_bps = 401;
     assert!(quote_exact_in(&p, &bins(), 100, true, 0, 10, (0, None), (0, None)).is_err());
 }
+
+
+#[test]
+fn dlmm_quote_small_amount_sweep_is_monotone_and_fee_conserving() {
+    let p = base_params();
+    let mut deep = BTreeMap::new();
+    for id in 0..8 {
+        deep.insert(id, BinState {
+            bin_id: id,
+            amount_x: 100_000,
+            amount_y: 100_000,
+            liquidity_supply: 100_000,
+            open_order_amount: 0,
+            processed_order_remaining_amount: 0,
+            limit_order_ask_side: false,
+        });
+    }
+    let mut previous_out = 0u128;
+    for amount in 1..=10_000u128 {
+        let q = quote_exact_in(&p, &deep, amount, true, 0, 8, (0, None), (0, None))
+            .expect("deep fixture should fully consume small inputs");
+        assert_eq!(q.amount_left_raw, 0, "amount={amount}");
+        assert_eq!(q.consumed_input_raw, amount, "amount={amount}");
+        assert!(q.output_after_transfer_fee_raw >= previous_out, "output regressed at {amount}");
+        previous_out = q.output_after_transfer_fee_raw;
+        let split = q.fee_split.mm_lp_fee
+            .checked_add(q.fee_split.limit_order_maker_fee).unwrap()
+            .checked_add(q.fee_split.protocol_treasury_fee).unwrap()
+            .checked_add(q.fee_split.host_fee).unwrap();
+        assert_eq!(split, q.total_fee_raw, "fee split mismatch at {amount}");
+        assert_eq!(
+            q.output_before_transfer_fee_raw.checked_sub(q.output_transfer_fee_raw),
+            Some(q.output_after_transfer_fee_raw),
+            "transfer fee conservation at {amount}"
+        );
+    }
+}

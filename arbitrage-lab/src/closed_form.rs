@@ -54,6 +54,18 @@ pub fn two_leg_cpmm_candidate(
     if lo_raw == 0 || hi_raw < lo_raw || flash_fee_sf == u64::MAX {
         return None;
     }
+    // f64 cannot represent every integer above 2^53. Since this is only a
+    // seed (not an authoritative quote), decline to seed when reserve or
+    // bound values exceed the exact-integer range instead of returning a
+    // potentially materially displaced candidate. The integer optimizer
+    // still searches the full permitted interval without this hint.
+    const MAX_EXACT_F64_INTEGER: u128 = 1u128 << 53;
+    if [first.reserve_in, first.reserve_out, second.reserve_in, second.reserve_out, lo_raw, hi_raw]
+        .into_iter()
+        .any(|v| v > MAX_EXACT_F64_INTEGER)
+    {
+        return None;
+    }
     let g1 = first.effective_gamma()?;
     let g2 = second.effective_gamma()?;
     let scale = (1u128 << 60) as f64;
@@ -118,6 +130,31 @@ mod tests {
         )
         .expect("mispriced CP cycle should have a stationary point");
         assert!((1..=100_000).contains(&candidate));
+    }
+
+    #[test]
+    fn seed_is_skipped_when_raw_amounts_exceed_f64_exact_integer_range() {
+        let leg = |reserve_in, reserve_out| ConstantProductLeg {
+            reserve_in,
+            reserve_out,
+            input_fee_numerator: 3_000,
+            output_fee_numerator: 0,
+            fee_denominator: 1_000_000,
+        };
+        assert!(two_leg_cpmm_candidate(
+            leg((1u128 << 53) + 1, 5_000_000),
+            leg(5_000_000, 10_200_000),
+            0,
+            1,
+            100_000,
+        ).is_none());
+        assert!(two_leg_cpmm_candidate(
+            leg(10_000_000, 5_000_000),
+            leg(5_000_000, 10_200_000),
+            0,
+            1,
+            (1u128 << 53) + 1,
+        ).is_none());
     }
 
     #[test]
