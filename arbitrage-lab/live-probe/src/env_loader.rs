@@ -189,7 +189,11 @@ impl EnvConfig {
                 cfg.devnet_endpoints.push((label.to_string(), u));
             }
         };
-        for key in ["HELIUS_DEVNET_RPC_URL", "SOLANA_DEVNET_RPC_URL", "SHYFT_DEVNET_RPC_URL"] {
+        for key in [
+            "HELIUS_DEVNET_RPC_URL",
+            "SOLANA_DEVNET_RPC_URL",
+            "SHYFT_DEVNET_RPC_URL",
+        ] {
             if let Some(url) = map.get(key) {
                 push_devnet(&mut cfg, key, url.clone());
             }
@@ -339,9 +343,10 @@ impl EnvConfig {
         cfg.live_probe_max_pools = map
             .get("LIVE_PROBE_MAX_POOLS")
             .and_then(|v| v.parse::<usize>().ok())
-            .map(|v| v.clamp(1, 256));
+            .map(|v| v.clamp(1, 512));
         if cfg.live_probe_max_pools.is_some() {
-            cfg.loaded_key_names.push("LIVE_PROBE_MAX_POOLS".to_string());
+            cfg.loaded_key_names
+                .push("LIVE_PROBE_MAX_POOLS".to_string());
         }
         cfg.live_probe_max_rpc_providers = map
             .get("LIVE_PROBE_MAX_RPC_PROVIDERS")
@@ -362,15 +367,12 @@ mod tests {
 
     #[test]
     fn live_probe_limits_parse_and_clamp_safely() {
-        let cfg = EnvConfig::parse(
-            "LIVE_PROBE_MAX_POOLS=999\nLIVE_PROBE_MAX_RPC_PROVIDERS=0\n",
-        );
-        assert_eq!(cfg.live_probe_max_pools, Some(256));
+        let cfg = EnvConfig::parse("LIVE_PROBE_MAX_POOLS=999\nLIVE_PROBE_MAX_RPC_PROVIDERS=0\n");
+        assert_eq!(cfg.live_probe_max_pools, Some(512));
         assert_eq!(cfg.live_probe_max_rpc_providers, Some(1));
 
-        let invalid = EnvConfig::parse(
-            "LIVE_PROBE_MAX_POOLS=bad\nLIVE_PROBE_MAX_RPC_PROVIDERS=bad\n",
-        );
+        let invalid =
+            EnvConfig::parse("LIVE_PROBE_MAX_POOLS=bad\nLIVE_PROBE_MAX_RPC_PROVIDERS=bad\n");
         assert_eq!(invalid.live_probe_max_pools, None);
         assert_eq!(invalid.live_probe_max_rpc_providers, None);
     }

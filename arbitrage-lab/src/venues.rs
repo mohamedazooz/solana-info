@@ -232,7 +232,10 @@ pub fn dlmm_forward_boundaries(
         };
         let rate = match dlmm_total_fee_rate(
             base_fee,
-            params.volatility_at(now, bin_id),
+            match params.volatility_at(now, bin_id) {
+                Ok(v) => v,
+                Err(_) => break,
+            },
             u128::from(params.bin_step_bps),
             params.variable_fee_control,
             DLMM_MAX_FEE_RATE,

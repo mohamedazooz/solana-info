@@ -38,19 +38,37 @@ fn raydium_mul_shift_64(value: u128, factor: u64) -> Option<u128> {
 
 pub fn sqrt_price_x64_at_tick(tick: i32) -> Result<u128, String> {
     if !(RAYDIUM_MIN_TICK..=RAYDIUM_MAX_TICK).contains(&tick) {
-        return Err(format!("Raydium tick {tick} outside [{RAYDIUM_MIN_TICK}, {RAYDIUM_MAX_TICK}]"));
+        return Err(format!(
+            "Raydium tick {tick} outside [{RAYDIUM_MIN_TICK}, {RAYDIUM_MAX_TICK}]"
+        ));
     }
     const FACTORS: [u64; 19] = [
-        0xfffc_b933_bd6f_b800, 0xfff9_7272_373d_4000, 0xfff2_e50f_5f65_7000,
-        0xffe5_caca_7e10_f000, 0xffcb_9843_d60f_7000, 0xff97_3b41_fa98_e800,
-        0xff2e_a164_66c9_b000, 0xfe5d_ee04_6a9a_3800, 0xfcbe_86c7_900b_b000,
-        0xf987_a725_3ac6_5800, 0xf339_2b08_22bb_6000, 0xe715_9475_a2ca_f000,
-        0xd097_f3bd_fd2f_2000, 0xa9f7_4646_2d9f_8000, 0x70d8_69a1_56f3_1c00,
-        0x31be_135f_97ed_3200, 0x09aa_508b_5b85_a500, 0x005d_6af8_dedc_582c,
+        0xfffc_b933_bd6f_b800,
+        0xfff9_7272_373d_4000,
+        0xfff2_e50f_5f65_7000,
+        0xffe5_caca_7e10_f000,
+        0xffcb_9843_d60f_7000,
+        0xff97_3b41_fa98_e800,
+        0xff2e_a164_66c9_b000,
+        0xfe5d_ee04_6a9a_3800,
+        0xfcbe_86c7_900b_b000,
+        0xf987_a725_3ac6_5800,
+        0xf339_2b08_22bb_6000,
+        0xe715_9475_a2ca_f000,
+        0xd097_f3bd_fd2f_2000,
+        0xa9f7_4646_2d9f_8000,
+        0x70d8_69a1_56f3_1c00,
+        0x31be_135f_97ed_3200,
+        0x09aa_508b_5b85_a500,
+        0x005d_6af8_dedc_582c,
         0x0000_2216_e584_f5fa,
     ];
     let abs_tick = tick.unsigned_abs();
-    let mut ratio = if abs_tick & 1 != 0 { u128::from(FACTORS[0]) } else { 1u128 << 64 };
+    let mut ratio = if abs_tick & 1 != 0 {
+        u128::from(FACTORS[0])
+    } else {
+        1u128 << 64
+    };
     for (bit, factor) in FACTORS.iter().enumerate().skip(1) {
         if abs_tick & (1u32 << bit) != 0 {
             ratio = raydium_mul_shift_64(ratio, *factor)
@@ -61,7 +79,9 @@ pub fn sqrt_price_x64_at_tick(tick: i32) -> Result<u128, String> {
         ratio = u128::MAX / ratio;
     }
     if !(RAYDIUM_MIN_SQRT_PRICE_X64..=RAYDIUM_MAX_SQRT_PRICE_X64).contains(&ratio) {
-        return Err(format!("Raydium sqrt price {ratio} outside protocol bounds"));
+        return Err(format!(
+            "Raydium sqrt price {ratio} outside protocol bounds"
+        ));
     }
     Ok(ratio)
 }
@@ -218,9 +238,7 @@ pub fn clmm_effective_volatility(
         Ok(timestamp) => timestamp,
         Err(_) => return u128::from(info.max_volatility_accumulator),
     };
-    let dt = now_ts
-        .saturating_sub(last_update_timestamp)
-        .max(0) as u64;
+    let dt = now_ts.saturating_sub(last_update_timestamp).max(0) as u64;
     if dt >= u64::from(info.decay_period) {
         // Program `update_reference` resets BOTH the volatility reference
         // and the tick-spacing reference (to the current spacing index)
@@ -908,8 +926,14 @@ mod tests {
     #[test]
     fn raydium_tick_math_matches_protocol_bounds_and_supports_live_negative_ticks() {
         assert_eq!(sqrt_price_x64_at_tick(0).expect("tick zero"), 1u128 << 64);
-        assert_eq!(sqrt_price_x64_at_tick(RAYDIUM_MIN_TICK).expect("min tick"), RAYDIUM_MIN_SQRT_PRICE_X64);
-        assert_eq!(sqrt_price_x64_at_tick(RAYDIUM_MAX_TICK).expect("max tick"), RAYDIUM_MAX_SQRT_PRICE_X64);
+        assert_eq!(
+            sqrt_price_x64_at_tick(RAYDIUM_MIN_TICK).expect("min tick"),
+            RAYDIUM_MIN_SQRT_PRICE_X64
+        );
+        assert_eq!(
+            sqrt_price_x64_at_tick(RAYDIUM_MAX_TICK).expect("max tick"),
+            RAYDIUM_MAX_SQRT_PRICE_X64
+        );
         let lower = sqrt_price_x64_at_tick(-27_938).expect("lower live tick");
         let current = sqrt_price_x64_at_tick(-27_937).expect("current live tick");
         let upper = sqrt_price_x64_at_tick(-27_936).expect("upper live tick");

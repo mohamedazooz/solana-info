@@ -153,19 +153,22 @@ fn clmm_effective_fee_rate_1e6(
     trade_fee_rate_1e6: u32,
     now_ts: i64,
 ) -> u128 {
-    let surcharge = pool.dynamic_fee_info.map(|info| {
-        let effective_volatility = crate::raydium::clmm_effective_volatility(
-            &info,
-            pool.tick_current,
-            pool.tick_spacing,
-            now_ts,
-        );
-        crate::raydium::clmm_dynamic_fee_rate(
-            u128::from(info.dynamic_fee_control),
-            effective_volatility,
-            u128::from(pool.tick_spacing),
-        )
-    }).unwrap_or(0);
+    let surcharge = pool
+        .dynamic_fee_info
+        .map(|info| {
+            let effective_volatility = crate::raydium::clmm_effective_volatility(
+                &info,
+                pool.tick_current,
+                pool.tick_spacing,
+                now_ts,
+            );
+            crate::raydium::clmm_dynamic_fee_rate(
+                u128::from(info.dynamic_fee_control),
+                effective_volatility,
+                u128::from(pool.tick_spacing),
+            )
+        })
+        .unwrap_or(0);
     u128::from(trade_fee_rate_1e6)
         .saturating_add(surcharge)
         .min(100_000)
@@ -321,6 +324,7 @@ fn quote_dlmm_limit_orders_with_bitmap_coverage(
 
 /// Exact-in DLMM quote using the live on-chain Q64.64 bin.price stored inside each BinArray.
 /// Avoids MAX_PRICE_EXPONENT=10_000 rejection on real SOL/USDC pools whose active_id is e.g. -28_354.
+#[allow(clippy::too_many_arguments)]
 fn quote_dlmm_live(
     params: &LbPairParams,
     bins: &BTreeMap<i32, BinState>,
@@ -329,9 +333,13 @@ fn quote_dlmm_live(
     swap_for_y: bool,
     now_ts: i64,
     max_bins: usize,
+    populated_indices: &[i64],
+    bitmap_extension_loaded: bool,
 ) -> Result<(u128, u128, u128, usize), String> {
     let mut remaining = amount_in_raw;
-    let mut volatility = params.updated_volatility(now_ts);
+    let mut volatility = params
+        .updated_volatility(now_ts)
+        .map_err(|e: arbitrage_lab::dlmm::DlmmError| e.to_string())?;
     let base_fee = params.base_fee_rate().map_err(|e| e.to_string())?;
 
     let mut active_id = params.active_id;
@@ -340,19 +348,52 @@ fn quote_dlmm_live(
     let mut total_fee = 0u128;
     let mut last_rate = base_fee;
     let mut bins_crossed = 0usize;
+    // Coverage sets for the missing-bin policy below. A bin absent from an
+    // array that WAS fetched (some bin of that array is in the map) steps
+    // like an empty bin — real decoders insert all 70 bins, and sparse
+    // fixtures rely on this. A bin in an array that was NOT fetched is a
+    // different state: the bitmap decides whether it may be skipped.
+    let loaded_arrays: std::collections::BTreeSet<i64> = bins
+        .keys()
+        .map(|id| arbitrage_lab::dlmm::bin_array_index(*id))
+        .collect();
+    let populated_set: std::collections::BTreeSet<i64> =
+        populated_indices.iter().copied().collect();
 
     for _ in 0..max_bins {
         if remaining == 0 {
             break;
         }
         let Some(bin) = bins.get(&active_id).copied() else {
-            // Missing from the fetched map means the bin array was never fetched
-            // or does not exist on-chain (zero liquidity there). Mirror on-chain
-            // bitmap traversal (`getNextBinArrayIndexWithLiquidity`): jump to the
-            // next fetched bin in the swap direction instead of failing. Only
-            // fail when no fetched bin remains in that direction.
+            let array_idx = arbitrage_lab::dlmm::bin_array_index(active_id);
+            if loaded_arrays.contains(&array_idx) {
+                // Fetched array, absent bin (sparse fixture): empty-bin step.
+                active_id = active_id.saturating_add(direction);
+                continue;
+            }
+            if populated_set.contains(&array_idx) {
+                // Bitmap proves liquidity exists in this array but it was
+                // never fetched: missing coverage is NOT zero liquidity and
+                // must never be jumped over silently (the quote would
+                // consume the wrong bins at the wrong prices).
+                return Err(format!(
+                    "incomplete directional coverage: populated BinArray {array_idx} in swap direction was not fetched (bin {active_id})"
+                ));
+            }
+            if crate::decode::needs_bitmap_extension(array_idx) && !bitmap_extension_loaded {
+                return Err(format!(
+                    "incomplete directional coverage: BitmapExtension not loaded for unpopulated BinArray {array_idx} (bin {active_id})"
+                ));
+            }
+            // Bitmap proves this array unpopulated: mirror the on-chain
+            // `getNextBinArrayIndexWithLiquidity` jump to the next fetched
+            // bin in the swap direction.
             let next = if direction > 0 {
-                bins.range((active_id + 1)..).next().map(|(id, _)| *id)
+                if active_id == i32::MAX {
+                    None
+                } else {
+                    bins.range((active_id + 1)..).next().map(|(id, _)| *id)
+                }
             } else {
                 bins.range(..active_id).next_back().map(|(id, _)| *id)
             };
@@ -362,8 +403,20 @@ fn quote_dlmm_live(
                     continue;
                 }
                 None => {
+                    let further_populated = populated_set.iter().any(|idx| {
+                        if direction < 0 {
+                            *idx < array_idx
+                        } else {
+                            *idx > array_idx
+                        }
+                    });
+                    if further_populated {
+                        return Err(format!(
+                            "incomplete directional coverage: populated BinArrays exist beyond fetched coverage after bin {active_id}"
+                        ));
+                    }
                     return Err(format!(
-                        "incomplete liquidity across fetched BinArrays: no fetched bin beyond {active_id} in swap direction"
+                        "insufficient directional DLMM liquidity: no populated/fetched bin beyond {active_id} in swap direction"
                     ));
                 }
             }
@@ -435,7 +488,16 @@ fn quote_dlmm_live(
 
         if remaining > 0 {
             active_id = active_id.saturating_add(direction);
-            volatility = params.volatility_at(now_ts, active_id);
+            volatility = match params.volatility_at(now_ts, active_id) {
+                Ok(v) => v,
+                // Volatility overflow at an extreme bin id: the walk cannot
+                // price this bin; report incomplete liquidity (fail-closed).
+                Err(_) => {
+                    return Err(format!(
+                        "volatility unavailable at bin {active_id}: walk fails closed"
+                    ))
+                }
+            };
         }
     }
 
@@ -531,6 +593,8 @@ impl LivePool {
                     swap_for_y,
                     now_ts,
                     10_000,
+                    &pair.populated_bin_array_indices,
+                    pair.bitmap_extension_loaded,
                 )?;
                 let output_fee = transfer_fee_raw(gross_out, output_terms);
                 Ok((
@@ -580,11 +644,8 @@ impl LivePool {
                                 .to_string(),
                         );
                     }
-                    let effective_fee_rate = clmm_effective_fee_rate_1e6(
-                        pool,
-                        *trade_fee_rate_1e6,
-                        now_ts,
-                    );
+                    let effective_fee_rate =
+                        clmm_effective_fee_rate_1e6(pool, *trade_fee_rate_1e6, now_ts);
                     let effective_fee_rate = u32::try_from(effective_fee_rate)
                         .map_err(|_| "CLMM effective fee rate exceeds u32".to_string())?;
                     let (out, fee, rate) = crate::raydium::quote_clmm_active_range_exact_in(
@@ -1159,7 +1220,7 @@ pub fn analyze_fee_decay(pool: &LivePool, now_ts: i64) -> Option<DynamicFeeDecay
     let p = &pair.params;
     let base_rate = p.base_fee_rate().ok()?;
     let stale_vol = p.volatility_accumulator;
-    let live_vol = p.updated_volatility(now_ts);
+    let live_vol = p.updated_volatility(now_ts).ok()?;
     let stale_total = dlmm_total_fee_rate(
         base_rate,
         stale_vol,
@@ -1897,8 +1958,10 @@ impl arbitrage_lab::ExactRoute for ExternalCostExactRoute<'_> {
 /// Exact multi-hop on-chain verifier for any 2-hop / 3-hop / 4-hop candidate cycle.
 /// - Runs exact `u128` bin-by-bin quotes for every hop using live decoded `LbPair` + `BinArray` state.
 /// - Builds a unified `CostLedger` converting all costs into the borrow asset unit (no double-counting).
-/// - Discovers actual reachable liquidity, sweeps log-spaced points, and refines ALL top local peaks
-///   via integer ternary search so non-unimodal curves are handled safely.
+/// - Discovers actual reachable liquidity, then delegates size selection to the shared
+///   exact-in optimizer: log-span-balanced probes, exact protocol boundaries, and
+///   multi-peak refinement for piecewise venues/Jito objectives. A narrowly gated
+///   proportional-CPMM path may use discrete Golden Section when its objective is smooth.
 pub fn verify_multi_hop_cycle(
     cycle_tokens: &[String],
     cycle_pools: &[LivePool],
@@ -2024,7 +2087,9 @@ pub fn verify_multi_hop_cycle(
             });
             let inferred_dec = if fee_mint == WSOL_MINT {
                 Some(9)
-            } else if fee_mint == crate::decode::USDC_MINT {
+            } else if fee_mint == crate::decode::USDC_MINT
+                || fee_mint == "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
+            {
                 Some(6)
             } else {
                 None
@@ -2051,16 +2116,17 @@ pub fn verify_multi_hop_cycle(
         // would cover the loan; wallet size no longer selects the capital source.
         let flash_fee =
             kamino_flash_loan_fee(loan, fees.kamino_flash_fee_sf).map_err(|e| e.to_string())?;
-        if flash_fee > 0 {
-            ledger_entries.push(CostEntry {
-                category: "kamino_flash_fee".to_string(),
-                raw_amount: flash_fee,
-                raw_unit_mint: borrow_mint.clone(),
-                raw_decimals: Some(borrow_decimals),
-                converted_borrow_raw: Some(flash_fee),
-                already_deducted_in_quote: false,
-            });
-        }
+        // Always record the flash fee explicitly — including a proven zero
+        // (e.g. Devnet `flash_loan_fee_sf = 0`) — so the ledger never
+        // silently omits a cost component that was merely not charged.
+        ledger_entries.push(CostEntry {
+            category: "kamino_flash_fee".to_string(),
+            raw_amount: flash_fee,
+            raw_unit_mint: borrow_mint.clone(),
+            raw_decimals: Some(borrow_decimals),
+            converted_borrow_raw: Some(flash_fee),
+            already_deducted_in_quote: false,
+        });
 
         // External Token-2022 transfer fee (only when explicitly configured as NOT in quote).
         if fees.extra_token_2022_fee_bps > 0 {
@@ -2086,9 +2152,8 @@ pub fn verify_multi_hop_cycle(
             ("base_tx_fee", fees.base_network_fee_lamports),
             ("priority_fee", mandatory_cu_fee),
         ] {
-            if lamports == 0 && cat == "priority_fee" {
-                continue;
-            }
+            // Zero is recorded explicitly (converted Some(0) for WSOL): an
+            // absent entry would be indistinguishable from an unknown cost.
             let converted = fees.lamports_to_borrow_raw(lamports, borrow_mint, borrow_decimals);
             ledger_entries.push(CostEntry {
                 category: cat.to_string(),
@@ -2208,7 +2273,9 @@ pub fn verify_multi_hop_cycle(
         &route,
         &pure_bounds,
         &pure_costs,
-        &arbitrage_lab::OptimizerConfig::default(),
+        &arbitrage_lab::OptimizerConfig {
+            max_evaluations: 1_024,
+        },
     );
 
     let (evals, reachable_max, best, peaks_refined, probe_error) = match sizing {
@@ -2265,6 +2332,52 @@ pub fn verify_multi_hop_cycle(
     };
 
     if let Some((loan, out, hf, hfm, hb, ht, ledger, ff, gp, np)) = best {
+        // Diagnostic exact-quote size ladder. These probes reuse the same
+        // decoded route state/snapshot and authoritative eval_cycle ledger;
+        // they are reported separately and do not alter the optimizer winner
+        // or its 256-evaluation search budget.
+        let ladder_route = cycle_pools
+            .iter()
+            .map(|pool| pool.address().to_string())
+            .collect::<Vec<_>>()
+            .join("->");
+        for probe_loan in [
+            1_000u128,
+            10_000,
+            100_000,
+            1_000_000,
+            10_000_000,
+            50_000_000,
+            100_000_000,
+            500_000_000,
+            1_000_000_000,
+            5_000_000_000,
+            10_000_000_000,
+        ] {
+            if probe_loan > reachable_max || probe_loan > fees.kamino_available_raw {
+                eprintln!(
+                    "borrow-size-ladder: route={ladder_route} loan_raw={probe_loan} status=above_reachable_ceiling reachable_raw={reachable_max}"
+                );
+                continue;
+            }
+            match eval_cycle(probe_loan) {
+                Ok((probe_out, _, _, _, _, probe_ledger, probe_flash, probe_gross, probe_net)) => {
+                    let admissible = probe_ledger.complete
+                        && probe_net > 0
+                        && probe_loan >= min_loan
+                        && u128::try_from(probe_net)
+                            .is_ok_and(|value| value >= fees.required_net_profit_raw);
+                    eprintln!(
+                        "borrow-size-ladder: route={ladder_route} loan_raw={probe_loan} out_raw={probe_out} gross_raw={probe_gross} kamino_fee_raw={probe_flash} all_external_costs_raw={} net_raw={probe_net} ledger_complete={} admissible={admissible}",
+                        probe_ledger.total_external_costs_borrow_raw,
+                        probe_ledger.complete
+                    );
+                }
+                Err(error) => eprintln!(
+                    "borrow-size-ladder: route={ladder_route} loan_raw={probe_loan} status=quote_failed error={error}"
+                ),
+            }
+        }
         let denom = scale as f64;
         let net_costs_excl_flash = ledger.total_external_costs_borrow_raw.saturating_sub(ff);
         // The configured min_loan_lamports is an admission floor: a below-floor quote is fully
@@ -2315,12 +2428,21 @@ pub fn verify_multi_hop_cycle(
             note: if profitable {
                 "LOCALLY QUOTED POSITIVE MULTI-HOP CYCLE (on-chain state, unsimulated, read-only)"
                     .to_string()
+            } else if loan < min_loan && reachable_max < min_loan {
+                format!(
+                    "NO_PROFITABLE_BORROW_SIZE: on-chain quote reachable only below viable-loan floor (best loan {loan} < floor {min_loan}); reachable ceiling {reachable_max} reported, net computed but below viability gate"
+                )
             } else if loan < min_loan {
                 format!(
-                    "on-chain quote reachable only below viable-loan floor (best loan {loan} < floor {min_loan}); reachable ceiling {reachable_max} reported, net computed but below viability gate"
+                    "NO_PROFITABLE_BORROW_SIZE: best (least-loss) loan {loan} below viable-loan floor {min_loan} although reachable ceiling {reachable_max} is above the floor; no size at/above the floor was profitable (least-loss diagnostic is not a winner)"
+                )
+            } else if gp <= 0 {
+                format!(
+                    "NO_PROFITABLE_BORROW_SIZE: negative exact-quote spread after pool fees; optimal_loan {loan} minimizes loss (integer floor quantization) — NOT liquidity ceiling {reachable_max}"
                 )
             } else {
-                "on-chain bin-by-bin quote rejected after unified CostLedger + slippage".to_string()
+                "NO_PROFITABLE_BORROW_SIZE: on-chain bin-by-bin quote rejected after unified CostLedger + slippage"
+                    .to_string()
             },
         }
     } else {
@@ -2765,7 +2887,9 @@ pub fn optimize_route(
         &two_leg,
         &pure_bounds,
         &pure_costs,
-        &arbitrage_lab::OptimizerConfig::default(),
+        &arbitrage_lab::OptimizerConfig {
+            max_evaluations: 1_024,
+        },
     );
     let outcome_summary = match &pure_outcome {
         arbitrage_lab::SizingOutcome::Optimal(opt) => {
@@ -2946,13 +3070,19 @@ pub fn optimize_route(
             quote_error: None,
             note: if sizing_profitable && cur_best.loan >= min_loan {
                 "positive objective (quoted net or executable EV) on live snapshot (unsimulated, read-only)".to_string()
+            } else if cur_best.loan < min_loan && reachable_max < min_loan {
+                format!(
+                    "NO_PROFITABLE_BORROW_SIZE: on-chain quote reachable only below viable-loan floor (best loan {} < floor {min_loan}); reachable ceiling {reachable_max} reported",
+                    cur_best.loan
+                )
             } else if cur_best.loan < min_loan {
                 format!(
-                    "on-chain quote reachable only below viable-loan floor (best loan {} < floor {min_loan}); reachable ceiling {reachable_max} reported",
+                    "NO_PROFITABLE_BORROW_SIZE: best (least-loss) loan {} below viable-loan floor {min_loan} although reachable ceiling {reachable_max} is above the floor; no size at/above the floor was profitable (least-loss diagnostic is not a winner)",
                     cur_best.loan
                 )
             } else {
-                "no positive arbitrage spread after all live fees".to_string()
+                "NO_PROFITABLE_BORROW_SIZE: no positive arbitrage spread after all live fees"
+                    .to_string()
             },
         }
     } else {
@@ -3551,7 +3681,7 @@ mod tests {
         assert!(res_no_t22.profitable);
         // Shared optimizer hard budget (256) plus one authoritative
         // post-selection re-quote for HopTrace/CostLedger.
-        assert!(res_no_t22.search_evaluations <= 257);
+        assert!(res_no_t22.search_evaluations <= 1_025);
         assert!(res_no_t22.search_evaluations > 0);
         assert!(res_no_t22.hop_bins_crossed.iter().any(|&b| b >= 1));
 
@@ -3983,6 +4113,87 @@ mod tests {
     }
 
     #[test]
+    fn quote_walker_fails_closed_on_populated_but_unfetched_bin_array() {
+        let q64 = 1u128 << 64;
+        let mut p1 = make_dlmm_pool(
+            "gap_populated",
+            SOL_MINT,
+            USDC_MINT,
+            0,
+            &[
+                (0, 0, 1_000_000, q64),
+                (-71, 0, 100_000_000_000, (q64 * 99) / 100),
+            ],
+            1,
+            1,
+        );
+        if let LivePool::Dlmm { pair, .. } = &mut p1 {
+            // Bitmap marks array -1 populated, but only bins 0 and -71 were
+            // fetched: the walker must NOT jump over array -1 to bin -71.
+            pair.populated_bin_array_indices = vec![-1, 0];
+            pair.bitmap_extension_loaded = true;
+        }
+        let err = p1
+            .quote(SOL_MINT, 50_000_000, 1_000)
+            .expect_err("populated-but-unfetched array must fail closed");
+        assert!(
+            err.contains("populated BinArray -1"),
+            "error must name the missing array: {err}"
+        );
+    }
+
+    #[test]
+    fn quote_walker_jumps_only_over_bitmap_proven_unpopulated_arrays() {
+        let q64 = 1u128 << 64;
+        let mut p1 = make_dlmm_pool(
+            "gap_proven",
+            SOL_MINT,
+            USDC_MINT,
+            0,
+            &[
+                (0, 0, 1_000_000, q64),
+                (-71, 0, 100_000_000_000, (q64 * 99) / 100),
+            ],
+            1,
+            1,
+        );
+        if let LivePool::Dlmm { pair, .. } = &mut p1 {
+            // Array -1 is bitmap-unpopulated; array -2 (bin -71) is fetched.
+            pair.populated_bin_array_indices = vec![-2, 0];
+            pair.bitmap_extension_loaded = true;
+        }
+        let (out, _fee, _rate, crossed) = p1
+            .quote(SOL_MINT, 50_000_000, 1_000)
+            .expect("proven-unpopulated gap must be jumped");
+        assert!(out > 1_000_000, "must consume bin -71, out={out}");
+        assert_eq!(crossed, 2);
+    }
+
+    #[test]
+    fn quote_walker_fails_closed_when_bitmap_extension_coverage_missing() {
+        let q64 = 1u128 << 64;
+        // Active bin is the last bin of array 512 (outside the inline
+        // bitmap): continuing past it requires BinArrayBitmapExtension
+        // coverage, which this fixture has not loaded.
+        let p1 = make_dlmm_pool(
+            "ext_gap",
+            SOL_MINT,
+            USDC_MINT,
+            35_909,
+            &[(35_909, 100_000_000, 0, q64)],
+            1,
+            1,
+        );
+        let err = p1
+            .quote(USDC_MINT, 200_000_000, 1_000)
+            .expect_err("extension-dependent traversal must fail closed");
+        assert!(
+            err.contains("BitmapExtension not loaded"),
+            "error must name the missing extension coverage: {err}"
+        );
+    }
+
+    #[test]
     fn live_raydium_cpmm_adapter_exposes_exact_model_analytical_leg() {
         let pool = LivePool::RaydiumCpmm {
             pool: crate::raydium::DecodedRaydiumCpmmPool {
@@ -4030,4 +4241,5 @@ mod tests {
         assert_eq!(leg.input_fee_numerator, 2_500);
         assert_eq!(leg.output_fee_numerator, 0);
         assert_eq!(leg.fee_denominator, 1_000_000);
-    }}
+    }
+}

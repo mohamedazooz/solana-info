@@ -192,3 +192,97 @@ not a proof of the global optimum. The benchmark prints one timing per case;
 it does not calculate P50/P95, so no percentile latency claim is made.
 
 No signing, submission, commit, or push was performed.
+
+### Revalidation — 2026-12-26 (search-shape correction)
+
+The shared optimizer was corrected after reviewing the actual borrow-bound scale:
+
+- Coarse interval subdivision now prioritizes the largest **relative/logarithmic span**, not the largest absolute raw-amount gap. The previous rule could spend most of a fixed quote budget near a very large reserve/policy cap and undersample small but viable loan sizes.
+- Geometric probe placement uses floating point only to select candidate integer inputs. Every route quote, fee, cost and profit comparison remains exact integer arithmetic.
+- The narrowly gated proportional two-leg CPMM path now uses discrete golden-section narrowing (618034 / 1000000) with exact quote evaluations. Its analytical closed-form seed remains a hint, not a trusted quote.
+- DLMM, CLMM, DAMM v2, Jito/EV paths do not use global golden-section search. They retain multi-peak adaptive refinement and exact protocol liquidity-boundary candidates because bins, ticks, clamps, dynamic fees and integer rounding can make the objective piecewise or non-unimodal.
+- Added regressions for a small-scale peak under a 1e12 raw cap and for golden-section convergence on a smooth unimodal exact-quote objective.
+
+Validation on the Windows worktree:
+- arbitrage-lab cargo test --all-targets: 104 passed, 0 failed.
+- arbitrage-lab cargo clippy --all-targets -- -D warnings: clean.
+- live-probe cargo test --all-targets: 129 passed, 0 failed.
+- live-probe cargo clippy --all-targets -- -D warnings: clean.
+
+This corrects the search allocation and adds a valid golden-section path for the smooth CPMM family. It does not certify a global optimum for an arbitrary piecewise route: that still depends on complete boundary discovery, exact quote parity, and sufficient evaluation budget. No transaction was signed or submitted.
+### Live read-only validation — 2026-12-26 v20 (WSOL/USDC)
+
+The live-probe now calls the shared sizing engine with a 1,024 distinct-quote budget per route (the library default remains 256 for other callers). The exact size ladder runs after selection against the same decoded route state and uses the authoritative route evaluator/CostLedger; ladder probes are separately counted diagnostics and do not change the optimizer winner.
+
+Run mode: READ_ONLY_LIVE_PROBE_NO_BROADCAST, targeted WSOL/USDC, strict atomic route snapshots, Jito cost model, no transaction signing or broadcast.
+
+Observed:
+- 17 SPFA candidate cycles; 11 passed strict on-chain quote verification; 6 failed closed before a completed exact quote.
+- 11 verified routes used an average of about 997 evaluations; maximum was 1,024 (hard budget).
+- 139 exact size-ladder points were evaluated across verified routes. Every point had a complete cost ledger; none had positive gross or positive net profit.
+- Best reported optimizer candidate was still a loss: 402 raw WSOL lamports borrowed, gross -18 lamports, net -6,019 lamports. This is a least-loss diagnostic result, not a trade.
+- All 11 verified routes were rejected as NegativeSpotSpread; no profitable route was admitted.
+- Discovery was intentionally limited to the WSOL/USDC pair. The on-chain WSOL index returned zero addresses in this run, while the API candidate inventory supplied 13 pools. This is not a whole-market search and cannot prove that no other Solana pair is profitable.
+- Runtime log URL redaction was repaired and verified: provider query credentials no longer appear in the WSOL discovery error messages.
+
+Interpretation:
+- The previous 256-budget run saturated its search budget on most verified routes. The 1,024-budget run retained negative exact results and found no positive size in the tested ladder.
+- The active Jito objective has a min-tip activation discontinuity, so the global CPMM Golden Section shortcut remains disabled for this live mode. The live Jito path uses log-span-balanced, boundary-aware, multi-peak adaptive refinement instead.
+- No global-optimum claim is made for arbitrary piecewise liquidity: the result remains bounded by discovered BinArray/TickArray coverage and the hard 1,024 quote budget.
+
+Validation after the changes:
+- live-probe: 129 tests passed; Clippy clean.
+- shared arbitrage-lab optimizer: 104 tests passed; Clippy clean (validated after the Golden/log-span changes).
+
+## Devnet sizing validation — 2026-12-26
+
+A dedicated read-only mode was added to the live-probe binary and exercised against the configured Helius Devnet endpoint:
+
+```powershell
+cargo run -- --devnet-probe
+```
+
+This mode does not sign or broadcast. It discovers the WSOL Kamino reserve by mint under the Kamino KLend program, verifies the reserve's SPL vault owner/mint/balance, discovers WSOL Meteora DLMM LbPairs from on-chain program accounts, and then re-reads both route pools, both BitmapExtensions, selected directional BinArrays, and the Kamino reserve/vault in one `getMultipleAccounts` request (maximum 100 accounts) before constructing each two-leg DLMM quote.
+
+Observed Devnet snapshot:
+- Kamino WSOL reserve: `12d1nchZHTfirGfYPms4Txod173QUPze4F6LEwDjxXHT`.
+- Reserve available amount and SPL vault balance both reported `21,088,815,991` raw WSOL units (21.088815991 SOL).
+- `flash_loan_fee_sf = 0` on this Devnet reserve; this is the on-chain decoded Devnet value and must not be assumed to match Mainnet.
+- WSOL DLMM scan returned 9,247 unique LbPair accounts; 9,210 decoded with active status, across 6,981 counterpart mints.
+- A bounded sample of 12 candidate two-pool cycles was evaluated. Two completed exact quotes; zero produced positive net profit at or above the Devnet probe floor of 0.001 WSOL.
+- One completed route had only 138 raw lamports of quote reachability. Its optimizer's dust result was below the 0.001 WSOL viability floor and is not an opportunity.
+- Another completed route was quoteable through 20,000,000 raw WSOL (0.02 SOL), but returned net `-2,083,227` lamports at that size after the 5,000-lamport base fee; larger probes were rejected because additional populated BinArrays beyond the bounded snapshot coverage were not fetched. This is a conservative coverage rejection, not proof that the pool has no deeper liquidity.
+
+Interpretation: the observed Kamino reserve cap (21.09 SOL) is much larger than the executable depth of the sampled DLMM routes. The immediate bottleneck is route-side directional BinArray liquidity and/or negative round-trip price edge, not the Kamino reserve. The optimizer must report reserve cap, fetched quote-coverage cap, and true route liquidity separately; never present the optimizer's least-loss dust point as a profitable loan.
+
+The current Devnet probe is intentionally bounded to the top four WSOL counterpart-mint groups and at most four pools per group. It is a validation harness, not full-market coverage. It does not simulate the Kamino flash-borrow/repay transaction, so even a positive quote would remain diagnostic until the complete unsigned transaction is simulated against Devnet.
+
+## Directional-depth repair + Devnet revalidation — 2026-12-26 (later slice)
+
+Root-cause fixes implemented and measured on the same bounded Devnet harness (now top-8 counterpart groups × up to 6 pools/group):
+
+1. **Coverage-proven bin walking (`live-probe/src/optimizer.rs`, `quote_dlmm_live`).** The MM quote walker previously jumped over ANY bin absent from the fetched map — including bitmap-populated BinArrays that were simply never fetched — silently consuming the wrong bins. It now jumps only over arrays the bitmap proves unpopulated (or absent bins inside fetched arrays); a populated-but-unfetched array or a missing BitmapExtension beyond the inline range fails closed as `incomplete directional coverage`, distinct from insufficient liquidity. Regression tests: populated-but-unfetched fails closed, proven-unpopulated gap jumps, missing extension fails closed.
+2. **Explicit directional depth (`arbitrage-lab/src/liquidity.rs`, `calculate_directional_depth`).** New `DirectionalDepth` summary per leg: active bin, direction, reachable bins/arrays, input capacity supported by the snapshot (input-token raw), estimated output capacity (output-token raw — never compared across units), first unloaded bin, `coverage_complete`, and a machine-readable `failure_reason`. The walk skips bitmap-unpopulated arrays (including a stale-price unpopulated active array) and stops at the first populated-but-unfetched array.
+3. **Atomic snapshot completeness (`live-probe/src/devnet_probe.rs`).** The final ≤100-account snapshot now also carries both pool mints, the Kamino fee vault, both bitmap extensions, reserve and supply vault (9 fixed + ≤45 directional arrays/pool). Token-2022 transfer-fee terms are decoded from the snapshot mint accounts (epoch-selected; SPL mints proven by owner) instead of an assumed `(0, u128::MAX)`; transfer hooks are detected and reported. Snapshot rejections are printed and counted instead of silently skipped.
+4. **Optimizer budget allocation (`arbitrage-lab/src/borrow_optimizer.rs`).** Multi-peak refinement now selects the bracket with the largest logarithmic span (tie-break absolute width), matching the coarse phase: with a reserve-scale cap, absolute-width selection starved small/medium peaks behind one huge upper bracket.
+5. **No dust winners (`live-probe/src/optimizer.rs`).** Kamino/priority zero costs are recorded explicitly in the unified ledger (a proven zero is shown, an unknown stays fail-closed). Non-profitable results are labeled `NO_PROFITABLE_BORROW_SIZE`; the misleading "reachable only below floor" note now distinguishes *reachability* below the floor from a below-floor least-loss pick while the ceiling is above it.
+6. **Fail-closed Kamino authority (`live-probe/src/tx_builder.rs`).** `try_lending_market_authority_pda` returns `Err` on bad input; the atomic builder propagates it instead of silently substituting the market address.
+
+Devnet before → after (same reserve 21.088815991 SOL, `flash_loan_fee_sf = 0` on Devnet):
+
+| Metric | Before | After |
+|---|---:|---:|
+| Counterpart groups × pools/group | 4 × 4 | 8 × 6 |
+| Routes tested (atomic snapshots) | 12 | 48 |
+| Exact quotes completed | 2 | 4 |
+| Positive-net candidates | 0 | 0 |
+| Best reachable ceiling | 21,665,923 (0.0217 SOL) | 567,801,880 (0.5678 SOL) |
+| Best-route ladder gross | −10.4% at every size | negative at every size incl. 0.5 SOL |
+| Rejection accounting | silent skips | typed funnel (coverage / liquidity / no-feasible / below-floor / no-profitable-size) |
+| Unsigned tx simulation | none | built (1,273 B, 30 accounts, 6 ixs) and simulated |
+
+Simulation outcome (best completed route, diagnostic loan 49 raw): the unsigned V1 transaction (ATA creates → Kamino flash borrow → DLMM swap → DLMM swap → flash repay) was simulated on Devnet with `sigVerify=false`: **162,073 compute units consumed; ATA creation, flash borrow and both swaps executed; flash repay failed with Token `insufficient funds`** because the round trip returns less than the borrowed principal — the atomic protection rejecting a losing trade, exactly as designed. No profitable Devnet route exists in the sampled set, so no successful-repay simulation was possible; signing/broadcast remain disabled and were not performed.
+
+Interpretation: the reserve cap (21.09 SOL) still does not bind. Completed routes now prove their directional ceilings with complete bitmap coverage (94/94 leg-depth lines `coverage_complete=true` in the final run, with the active-array-skip correction), and every completed ladder point has negative gross spread — the binding constraint is negative round-trip price edge after DLMM fees on sampled Devnet pools, not quote coverage. `max_reachable_loan_raw` remains a *snapshot-coverage* ceiling and is now reported alongside `DirectionalDepth.available_input_raw` so the two are never conflated.
+
+Validation after this slice: `arbitrage-lab` 109 tests passed + Clippy clean; `live-probe` 136 tests passed + Clippy clean; touched files rustfmt-clean. No transaction was signed or broadcast; the only external state touch was a Devnet faucet *attempt* (Helius HTTP 500, public faucet HTTP 410 — both failed, no funds received); the successful simulation used an existing funded system account pubkey as fee payer inside the cloned simulation bank only.

@@ -579,24 +579,37 @@ pub struct SwapLegSpec {
 }
 
 /// KLend lending-market authority PDA: seeds `["lma", lending_market]`
-/// under the KLend program (klend-sdk `lendingMarketAuthPda`).
-/// Falls back to the market address itself if derivation fails (simulation
-/// will then fail closed at the Kamino borrow instruction).
+/// under the KLend program (klend-sdk `lendingMarketAuthPda`,
+/// SOURCE_CODE_VERIFIED Kamino-Finance/klend-interface helpers/flash.rs).
+/// Fail-closed: an unparsable market or failed PDA search is an `Err`,
+/// never silently replaced by the market address itself (that fallback
+/// would build a borrow instruction against the wrong authority and only
+/// fail obscurely at simulation time).
+pub fn try_lending_market_authority_pda(lending_market: &str) -> Result<String, String> {
+    let market_vec = bs58::decode(lending_market)
+        .into_vec()
+        .map_err(|e| format!("lending market {lending_market} is not valid base58: {e}"))?;
+    let market_bytes: [u8; 32] = market_vec
+        .try_into()
+        .map_err(|_| format!("lending market {lending_market} is not 32 bytes"))?;
+    let prog_vec = bs58::decode(KAMINO_KLEND_PROGRAM)
+        .into_vec()
+        .map_err(|e| format!("KLend program id decode failed: {e}"))?;
+    let prog: [u8; 32] = prog_vec
+        .try_into()
+        .map_err(|_| "KLend program id is not 32 bytes".to_string())?;
+    let (pda, _) = crate::decode::find_program_address(&[b"lma", &market_bytes], &prog)
+        .map_err(|e| format!("lending market authority PDA derivation failed: {e}"))?;
+    Ok(bs58::encode(pda).into_string())
+}
+
+/// Legacy convenience wrapper kept for existing callers: still falls back
+/// to the market address on derivation failure (diagnostics only — the
+/// transaction builders use [`try_lending_market_authority_pda`] and fail
+/// closed instead).
+#[allow(dead_code)]
 pub fn lending_market_authority_pda(lending_market: &str) -> String {
-    let market_bytes = match bs58::decode(lending_market).into_vec() {
-        Ok(b) if b.len() == 32 => b,
-        _ => return lending_market.to_string(),
-    };
-    let prog_bytes = match bs58::decode(KAMINO_KLEND_PROGRAM).into_vec() {
-        Ok(b) if b.len() == 32 => b,
-        _ => return lending_market.to_string(),
-    };
-    let mut prog = [0u8; 32];
-    prog.copy_from_slice(&prog_bytes);
-    match crate::decode::find_program_address(&[b"lma", &market_bytes], &prog) {
-        Ok((pda, _)) => bs58::encode(pda).into_string(),
-        Err(_) => lending_market.to_string(),
-    }
+    try_lending_market_authority_pda(lending_market).unwrap_or_else(|_| lending_market.to_string())
 }
 
 /// Build an N-hop atomic V1 flash-loan instruction sequence:
@@ -665,7 +678,7 @@ pub fn build_atomic_flash_arb_v1_multihop_instructions(
     //  sysvarInfo, tokenProgram]
     // lendingMarketAuthority PDA seeds ["lma", lending_market] under KLend
     // (SOURCE_CODE_VERIFIED klend-sdk@6a26d6f src/utils/seeds.ts).
-    let lending_market_authority = lending_market_authority_pda(&p.kamino_lending_market);
+    let lending_market_authority = try_lending_market_authority_pda(&p.kamino_lending_market)?;
     let kamino_accounts = vec![
         AccountMetaSpec {
             pubkey: p.payer.clone(),
@@ -957,4 +970,19 @@ pub fn benchmark_tx_v1_build_with_legs(
         },
         broadcast_performed: false,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lending_market_authority_derivation_fails_closed_on_bad_input() {
+        assert!(try_lending_market_authority_pda("!!!not-base58!!!").is_err());
+        assert!(try_lending_market_authority_pda("1111").is_err());
+        let ok = try_lending_market_authority_pda("7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF")
+            .expect("mainnet market derives");
+        assert_ne!(ok, "7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF");
+        assert_eq!(ok.len(), 44);
+    }
 }

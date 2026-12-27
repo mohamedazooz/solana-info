@@ -54,10 +54,7 @@ pub struct HeliusHealthCheck {
 
 /// Health-check one Helius HTTP endpoint with `getSlot` + `getEpochInfo`
 /// (both zero-credit standard RPC methods on Helius metering as of docs).
-pub fn helius_health_check(
-    endpoint_kind: &str,
-    url: &str,
-) -> HeliusHealthCheck {
+pub fn helius_health_check(endpoint_kind: &str, url: &str) -> HeliusHealthCheck {
     let start = Instant::now();
     let body = json!({
         "jsonrpc": "2.0",
@@ -140,10 +137,7 @@ pub struct DasBatchResult {
 
 /// DAS `getAssetBatch` (10 credits/request, max 1,000 ids) to enrich discovered
 /// mints with authoritative decimals/symbol instead of guessing. Read-only.
-pub fn das_get_asset_batch(
-    mainnet_rpc: &str,
-    mint_ids: &[String],
-) -> DasBatchResult {
+pub fn das_get_asset_batch(mainnet_rpc: &str, mint_ids: &[String]) -> DasBatchResult {
     let start = Instant::now();
     let mut out = DasBatchResult {
         requested: mint_ids.len(),

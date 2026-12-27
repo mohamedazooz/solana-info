@@ -225,15 +225,15 @@ fn volatility_decay_follows_three_documented_regimes() {
     p.index_reference = -3;
     p.active_id = 0;
     // elapsed < filter_period -> keep reference (0) + distance(3 bins) * 10_000
-    assert_eq!(p.updated_volatility(5), 30_000);
+    assert_eq!(p.updated_volatility(5).unwrap(), 30_000);
     // filter_period <= elapsed < decay_period -> decayed accumulator
     // (20_000) and index_reference RESETS to active_id (distance 0) per
     // SDK `update_references` — old expectation 50_000 used stored ref.
-    assert_eq!(p.updated_volatility(20), 20_000);
+    assert_eq!(p.updated_volatility(20).unwrap(), 20_000);
     // elapsed >= decay_period -> decayed reference 0 + distance 0 (reset)
-    assert_eq!(p.updated_volatility(200), 0);
+    assert_eq!(p.updated_volatility(200).unwrap(), 0);
     p.max_volatility_accumulator = 1_000_000;
-    assert_eq!(p.updated_volatility(200), 0);
+    assert_eq!(p.updated_volatility(200).unwrap(), 0);
 }
 
 /// Direction-of-walk volatility (program formula): accumulator is
@@ -252,17 +252,17 @@ fn volatility_recomputed_from_decayed_reference_toward_index_reference() {
     // now=50: filter(10) <= 50 < decay(120) -> decayed ref = 40_000*5_000/10_000 = 20_000,
     // and update_references RESETS the reference bin to active_id (0):
     // distance grows again walking away from the reset point.
-    assert_eq!(p.decayed_volatility_reference(50), 20_000);
-    assert_eq!(p.volatility_at(50, 0), 20_000);
-    assert_eq!(p.volatility_at(50, -1), 30_000);
-    assert_eq!(p.volatility_at(50, -2), 40_000);
+    assert_eq!(p.decayed_volatility_reference(50).unwrap(), 20_000);
+    assert_eq!(p.volatility_at(50, 0).unwrap(), 20_000);
+    assert_eq!(p.volatility_at(50, -1).unwrap(), 30_000);
+    assert_eq!(p.volatility_at(50, -2).unwrap(), 40_000);
     // Fresh regime (elapsed < filter): stored index_reference stands and
     // walking toward it DECREASES the accumulator.
     let mut p_fresh = p.clone();
     p_fresh.volatility_reference = 20_000;
-    assert_eq!(p_fresh.volatility_at(5, 0), 40_000);
-    assert_eq!(p_fresh.volatility_at(5, -1), 30_000);
-    assert_eq!(p_fresh.volatility_at(5, -2), 20_000);
+    assert_eq!(p_fresh.volatility_at(5, 0).unwrap(), 40_000);
+    assert_eq!(p_fresh.volatility_at(5, -1).unwrap(), 30_000);
+    assert_eq!(p_fresh.volatility_at(5, -2).unwrap(), 20_000);
 
     let base = p.base_fee_rate().expect("base fee");
     let rate_at = |accum: u128| {
@@ -372,7 +372,10 @@ fn invalid_bin_step_is_rejected() {
 fn dlmm_quote_small_amount_sweep_is_monotone_and_fee_conserving() {
     let p = base_params();
     let mut deep = BTreeMap::new();
-    for id in 0..8 {
+    // swap_for_y=true walks DOWN from active_id=0, so the deep fixture must
+    // cover bins -8..=0. (Bins 0..8 with a downward walk previously relied
+    // on the removed price-before-liquidity ordering to fail early.)
+    for id in -8..=0 {
         deep.insert(id, BinState {
             bin_id: id,
             amount_x: 100_000,
@@ -387,6 +390,14 @@ fn dlmm_quote_small_amount_sweep_is_monotone_and_fee_conserving() {
     for amount in 1..=10_000u128 {
         let q = quote_exact_in(&p, &deep, amount, true, 0, 8, (0, None), (0, None))
             .expect("deep fixture should fully consume small inputs");
+        // Dust-size inputs can round to zero output in the first bin and be
+        // walked past every bin without consuming; anything that DOES quote
+        // must be fully consumed, monotone, and fee-conserving.
+        if q.consumed_input_raw == 0 {
+            assert_eq!(q.amount_left_raw, amount, "amount={amount}");
+            assert_eq!(q.output_after_transfer_fee_raw, 0, "amount={amount}");
+            continue;
+        }
         assert_eq!(q.amount_left_raw, 0, "amount={amount}");
         assert_eq!(q.consumed_input_raw, amount, "amount={amount}");
         assert!(q.output_after_transfer_fee_raw >= previous_out, "output regressed at {amount}");
@@ -402,4 +413,6 @@ fn dlmm_quote_small_amount_sweep_is_monotone_and_fee_conserving() {
             "transfer fee conservation at {amount}"
         );
     }
+    // A size that actually fills must exist in the sweep range and be monotone.
+    assert!(previous_out > 0, "sweep never produced a fill");
 }

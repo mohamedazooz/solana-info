@@ -5,6 +5,50 @@ use base64::Engine;
 use serde::Serialize;
 use serde_json::{json, Value};
 
+/// Strip query strings (`?api_key=...`, `?api-key=...`, etc.) from any URL
+/// embedded in transport error text so secrets never leak to logs.
+pub fn redact_url_query(msg: &str) -> String {
+    let mut query_redacted = String::with_capacity(msg.len());
+    let mut rest = msg;
+    while let Some(pos) = rest.find('?') {
+        query_redacted.push_str(&rest[..pos]);
+        query_redacted.push_str("?<redacted>");
+        let after = &rest[pos + 1..];
+        let end = after
+            .find(|c: char| c.is_whitespace() || matches!(c, ':' | ',' | ')' | ']' | '"' | '\''))
+            .unwrap_or(after.len());
+        rest = &after[end..];
+    }
+    query_redacted.push_str(rest);
+
+    // Ankr embeds API credentials in the URL path (/solana/<key>), not the
+    // query string. Redact that credential segment in transport diagnostics too.
+    let marker = "rpc.ankr.com/solana/";
+    let mut out = String::with_capacity(query_redacted.len());
+    let mut path_rest = query_redacted.as_str();
+    while let Some(pos) = path_rest.find(marker) {
+        let key_start = pos + marker.len();
+        out.push_str(&path_rest[..key_start]);
+        let after = &path_rest[key_start..];
+        let end = after
+            .find(|c: char| {
+                c.is_whitespace() || matches!(c, ':' | ',' | ')' | ']' | '"' | '\'' | '/' | '?')
+            })
+            .unwrap_or(after.len());
+        if end == 0 {
+            out.push_str("<redacted>");
+        } else {
+            out.push_str("<redacted>");
+            path_rest = &after[end..];
+        }
+        if end == 0 {
+            path_rest = after;
+        }
+    }
+    out.push_str(path_rest);
+    out
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct RpcProbeResult {
     pub label: String,
@@ -150,6 +194,9 @@ pub struct ApiProbeResult {
 fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(4))
+        // timeout_read is an idle-between-reads limit and can reset whenever
+        // a slow provider dribbles bytes. Bound the entire RPC exchange too.
+        .timeout(Duration::from_secs(12))
         .timeout_read(Duration::from_secs(8))
         .timeout_write(Duration::from_secs(4))
         .build()
@@ -240,6 +287,127 @@ pub fn probe_all_rpcs(
     (results, best)
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct RpcAccountProbeResult {
+    pub label: String,
+    pub ok: bool,
+    pub slot: Option<u64>,
+    pub latency_ms: u64,
+    pub accounts_present: usize,
+    pub accounts_total: usize,
+    pub error: Option<String>,
+}
+
+/// Rank RPC providers using the actual account method used by the scanner,
+/// not only getSlot latency. The tiny well-known account batch measures
+/// getMultipleAccounts availability, coverage and response latency.
+pub fn probe_all_rpcs_by_account_batch(
+    endpoints: &[(String, String)],
+    pubkeys: &[String],
+) -> (Vec<RpcAccountProbeResult>, Option<(String, String)>) {
+    if endpoints.is_empty() || pubkeys.is_empty() {
+        return (Vec::new(), None);
+    }
+    let mut results: Vec<RpcAccountProbeResult> = std::thread::scope(|scope| {
+        let handles: Vec<_> = endpoints
+            .iter()
+            .map(|(label, url)| {
+                scope.spawn(move || {
+                    let started = Instant::now();
+                    match get_multiple_accounts(url, pubkeys, "confirmed") {
+                        Ok(fetch) => {
+                            let present = fetch
+                                .accounts
+                                .iter()
+                                .filter(|account| account.is_some())
+                                .count();
+                            let complete =
+                                fetch.accounts.len() == pubkeys.len() && present == pubkeys.len();
+                            RpcAccountProbeResult {
+                                label: label.clone(),
+                                ok: complete,
+                                slot: Some(fetch.slot),
+                                latency_ms: started.elapsed().as_millis() as u64,
+                                accounts_present: present,
+                                accounts_total: pubkeys.len(),
+                                error: if complete {
+                                    None
+                                } else {
+                                    Some(format!(
+                                        "account probe coverage {present}/{}",
+                                        pubkeys.len()
+                                    ))
+                                },
+                            }
+                        }
+                        Err(error) => RpcAccountProbeResult {
+                            label: label.clone(),
+                            ok: false,
+                            slot: None,
+                            latency_ms: started.elapsed().as_millis() as u64,
+                            accounts_present: 0,
+                            accounts_total: pubkeys.len(),
+                            error: Some(error),
+                        },
+                    }
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .filter_map(|handle| handle.join().ok())
+            .collect()
+    });
+
+    let max_slot = results
+        .iter()
+        .filter(|result| result.ok)
+        .filter_map(|result| result.slot)
+        .max()
+        .unwrap_or(0);
+    // Mark stale endpoints ineligible for both primary selection and failover;
+    // otherwise a fast but lagging RPC could re-enter the candidate list later.
+    for result in &mut results {
+        if result.ok
+            && result
+                .slot
+                .is_some_and(|slot| slot.saturating_add(20) < max_slot)
+        {
+            result.ok = false;
+            result.error = Some(format!(
+                "account probe slot lag exceeds 20 slots (max_slot={max_slot})"
+            ));
+        }
+    }
+    let best = results
+        .iter()
+        .filter(|result| {
+            result.ok
+                && result
+                    .slot
+                    // Probe calls run concurrently; a provider can be several slots ahead
+                    // simply because its response arrived later. Keep a bounded 12-slot
+                    // freshness window so a faster account endpoint is not discarded by
+                    // a narrow cross-provider probe race.
+                    .is_some_and(|slot| slot.saturating_add(12) >= max_slot)
+        })
+        .min_by_key(|result| (result.label == "SOLANA_PUBLIC_MAINNET", result.latency_ms))
+        .and_then(|result| {
+            endpoints
+                .iter()
+                .find(|(label, _)| label == &result.label)
+                .cloned()
+        });
+    results.sort_by_key(|result| {
+        (
+            !result.ok,
+            result.label == "SOLANA_PUBLIC_MAINNET",
+            result.latency_ms,
+        )
+    });
+    (results, best)
+}
+
 pub fn get_multiple_accounts(
     url: &str,
     pubkeys: &[String],
@@ -264,7 +432,10 @@ pub fn get_multiple_accounts(
     });
     let resp = agent().post(url).send_json(body).map_err(|e| match e {
         ureq::Error::Status(code, _) => format!("getMultipleAccounts HTTP {code}"),
-        ureq::Error::Transport(t) => format!("getMultipleAccounts transport: {t}"),
+        ureq::Error::Transport(t) => format!(
+            "getMultipleAccounts transport: {}",
+            redact_url_query(&t.to_string())
+        ),
     })?;
     let v: Value = resp
         .into_json()
@@ -342,6 +513,24 @@ pub fn get_multiple_accounts_with_failover(
     Ok((fetch, lbl, url))
 }
 
+fn get_multiple_accounts_with_429_retry(
+    url: &str,
+    pubkeys: &[String],
+    commitment: &str,
+) -> Result<AccountFetch, String> {
+    const RETRY_DELAYS_MS: [u64; 3] = [250, 500, 1_000];
+    for (attempt, delay_ms) in RETRY_DELAYS_MS.iter().enumerate() {
+        match get_multiple_accounts(url, pubkeys, commitment) {
+            Ok(fetch) => return Ok(fetch),
+            Err(error) if error.contains("HTTP 429") && attempt < RETRY_DELAYS_MS.len() => {
+                std::thread::sleep(Duration::from_millis(*delay_ms));
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    get_multiple_accounts(url, pubkeys, commitment)
+}
+
 /// Fetch >100 accounts in chunks pinned to a SINGLE RPC endpoint to prevent cross-RPC slot skew.
 /// Returns `(accounts, min_slot, max_slot)`.
 pub fn get_multiple_accounts_batched_single_rpc(
@@ -358,7 +547,7 @@ pub fn get_multiple_accounts_batched_single_rpc(
     let mut min_slot = u64::MAX;
     let mut max_slot = 0u64;
     for chunk in pubkeys.chunks(cs) {
-        let f = get_multiple_accounts(url, chunk, commitment)?;
+        let f = get_multiple_accounts_with_429_retry(url, chunk, commitment)?;
         min_slot = min_slot.min(f.slot);
         max_slot = max_slot.max(f.slot);
         all.extend(f.accounts);
@@ -440,7 +629,12 @@ pub fn get_latest_blockhash(url: &str) -> Result<(String, u64), String> {
     let v: Value = agent()
         .post(url)
         .send_json(body)
-        .map_err(|e| format!("getLatestBlockhash failed: {e}"))?
+        .map_err(|e| {
+            format!(
+                "getLatestBlockhash failed: {}",
+                redact_url_query(&e.to_string())
+            )
+        })?
         .into_json()
         .map_err(|e| format!("getLatestBlockhash json: {e}"))?;
     let bh = v["result"]["value"]["blockhash"]
@@ -472,7 +666,7 @@ pub fn get_current_epoch(url: &str) -> Result<u64, String> {
     let v: Value = agent()
         .post(url)
         .send_json(body)
-        .map_err(|e| format!("getEpochInfo failed: {e}"))?
+        .map_err(|e| format!("getEpochInfo failed: {}", redact_url_query(&e.to_string())))?
         .into_json()
         .map_err(|e| format!("getEpochInfo json: {e}"))?;
     parse_epoch_info_response(&v).ok_or_else(|| "missing epoch".to_string())
@@ -492,7 +686,12 @@ pub fn get_priority_fee_microlamports(
     let v: Value = agent()
         .post(url)
         .send_json(body)
-        .map_err(|e| format!("getRecentPrioritizationFees failed: {e}"))?
+        .map_err(|e| {
+            format!(
+                "getRecentPrioritizationFees failed: {}",
+                redact_url_query(&e.to_string())
+            )
+        })?
         .into_json()
         .map_err(|e| format!("getRecentPrioritizationFees json: {e}"))?;
     let mut fees: Vec<u64> = v["result"]
@@ -700,7 +899,12 @@ pub fn simulate_v1_transaction(url: &str, wire_b64: &str) -> Result<SimulationRe
     let v: Value = agent()
         .post(url)
         .send_json(body)
-        .map_err(|e| format!("simulateTransaction failed: {e}"))?
+        .map_err(|e| {
+            format!(
+                "simulateTransaction failed: {}",
+                redact_url_query(&e.to_string())
+            )
+        })?
         .into_json()
         .map_err(|e| format!("simulateTransaction json: {e}"))?;
     Ok(parse_simulation_response(
@@ -875,5 +1079,26 @@ mod tests {
         assert!(!sim_err.ok);
         assert_eq!(sim_err.units_consumed, Some(23_000));
         assert!(sim_err.err.unwrap().contains("InstructionError"));
+    }
+
+    #[test]
+    fn redact_url_query_strips_api_keys_from_transport_errors() {
+        let raw =
+            "https://rpc.example.com/sol?api_key=secret123&foo=bar: Connection Failed: tls EOF";
+        let clean = redact_url_query(raw);
+        assert!(!clean.contains("secret123"));
+        assert!(!clean.contains("foo=bar"));
+        assert!(
+            clean.contains("https://rpc.example.com/sol?<redacted>: Connection Failed: tls EOF")
+        );
+    }
+
+    #[test]
+    fn redact_url_query_strips_ankr_path_credentials() {
+        let raw = "https://rpc.ankr.com/solana/path_secret_123: Connection Failed: timeout";
+        let clean = redact_url_query(raw);
+        assert!(!clean.contains("path_secret_123"));
+        assert!(clean.contains("https://rpc.ankr.com/solana/<redacted>"));
+        assert!(clean.contains("Connection Failed: timeout"));
     }
 }

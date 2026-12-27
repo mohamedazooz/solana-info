@@ -241,8 +241,12 @@ pub fn evaluate_route(
         let gross = to_i128(final_out) - to_i128(initial);
         gross_profit_raw = Some(gross);
         if ledger.unknown_components().is_empty() {
-            let explicit = ledger.explicit_total_raw(&quote_token);
-            net_profit_raw = Some(gross - to_i128(explicit));
+            // Checked variant (PR #11 deprecation): a None here means an
+            // explicit component could not be summed (u128 overflow) and the
+            // net stays unknown instead of silently saturating.
+            if let Some(explicit) = ledger.checked_explicit_total_raw(&quote_token) {
+                net_profit_raw = Some(gross - to_i128(explicit));
+            }
         }
     }
 
